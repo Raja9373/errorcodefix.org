@@ -87,14 +87,19 @@
       ]
     }
   ],
+  "functions": {
+    "api/fix.js": {
+      "includeFiles": "index.html"
+    }
+  },
   "rewrites": [
     {
       "source": "/fix/:path*",
-      "destination": "/index.html"
+      "destination": "/api/fix?path=/fix/:path*"
     },
     {
-      "source": "/((?!assets/|sitemap|robots\\.txt|favicon|apple-touch-icon|_redirects).+)",
-      "destination": "/index.html"
+      "source": "/(?!api/|assets/|sitemap|robots\\.txt|favicon|apple-touch-icon|_redirects)(.+)",
+      "destination": "/api/fix?path=/$1"
     }
   ]
 }

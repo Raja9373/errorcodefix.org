@@ -4,6 +4,7 @@ import fs from 'fs';
 import path from 'path';
 import zlib from 'zlib';
 import {defineConfig} from 'vite';
+import {renderFixHtml} from './api/fix.js';
 
 const rootDir = import.meta.dirname;
 
@@ -99,9 +100,26 @@ export default defineConfig(() => {
               return next();
             }
 
-            // Stream the fast minified index.html with 7-day caching + gzip compression
+            // Stream the fast minified index.html (with SSR pre-rendered SEO/content for fix routes) + gzip compression
             const indexPath = path.join(rootDir, 'index.html');
             if (fs.existsSync(indexPath)) {
+              const normPath = urlPath.replace(/\/+$/, '') || '/';
+              const isFixRoute = normPath !== '/' && normPath !== '/index.html' && normPath !== '/ecf-ops-9x7k';
+              if (isFixRoute) {
+                const rawHtml = fs.readFileSync(indexPath, 'utf8');
+                const ssrHtml = renderFixHtml(rawHtml, normPath);
+                res.statusCode = 200;
+                res.setHeader('Content-Type', 'text/html; charset=utf-8');
+                res.setHeader('Cache-Control', 'public, max-age=3600, s-maxage=86400, stale-while-revalidate=604800');
+                res.setHeader('Vary', 'Accept-Encoding');
+                if (supportsGzip) {
+                  res.setHeader('Content-Encoding', 'gzip');
+                  res.end(zlib.gzipSync(ssrHtml));
+                  return;
+                }
+                res.end(ssrHtml);
+                return;
+              }
               res.statusCode = 200;
               res.setHeader('Content-Type', 'text/html; charset=utf-8');
               res.setHeader('Cache-Control', 'public, max-age=604800, s-maxage=604800, stale-while-revalidate=86400');
