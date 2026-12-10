@@ -92,6 +92,19 @@
       "includeFiles": "index.html"
     }
   },
+  "redirects": [
+    {
+      "source": "/:path*",
+      "has": [
+        {
+          "type": "host",
+          "value": "errorcodefix.org"
+        }
+      ],
+      "destination": "https://www.errorcodefix.org/:path*",
+      "permanent": true
+    }
+  ],
   "rewrites": [
     {
       "source": "/fix/:path*",

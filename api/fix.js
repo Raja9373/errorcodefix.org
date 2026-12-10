@@ -92,7 +92,7 @@ export function parseFixSlug(reqPath) {
 
 export function renderFixHtml(baseHtml, reqPath) {
   const { cleanPath, brand, group, model, code } = parseFixSlug(reqPath);
-  const canonicalUrl = `https://errorcodefix.org${cleanPath}`;
+  const canonicalUrl = `https://www.errorcodefix.org${cleanPath}`;
   const metaTitle = `${brand} ${group} ${model} ${code} Error Fix - errorcodefix.org`;
   const metaDescription = `Fix ${brand} ${group} ${model} ${code} Error in 3 minutes. Official manual steps, causes, and solution on errorcodefix.org. No technician needed.`;
   const meaning = `${code} Diagnostic Fault`;
