@@ -1,0 +1,109 @@
+{
+  "hubs": [
+    {
+      "id": "appliances",
+      "title": "Appliances",
+      "badge": "Washers, AC & Kitchen",
+      "links": [
+        { "slug": "/fix/foxsky-washing-machine-error-codes", "brand": "Foxsky", "group": "Washing Machine", "code": "E1–UE", "label": "Foxsky Washing Machine Error Codes" },
+        { "slug": "/fix/samsung-washing-machine-wa70bg4582-4c", "brand": "Samsung", "group": "Washing Machine", "code": "4C", "label": "Samsung Washing Machine 4C Water Supply Error" },
+        { "slug": "/fix/lg-washing-machine-fhm1408bdw-oe", "brand": "LG", "group": "Washing Machine", "code": "OE", "label": "LG Washing Machine OE Drain Error" },
+        { "slug": "/fix/bosch-dishwasher-sms6-e15", "brand": "Bosch", "group": "Dishwasher", "code": "E15", "label": "Bosch Dishwasher E15 Water Leak Error" },
+        { "slug": "/fix/daikin-ac-ftky50-u4", "brand": "Daikin", "group": "AC", "code": "U4", "label": "Daikin AC U4 Communication Error" }
+      ],
+      "extraRelated": [
+        { "slug": "/fix/lg-washing-machine-fhm1408bdw-ie", "brand": "LG", "group": "Washing Machine", "code": "IE", "label": "LG Washing Machine IE Water Inlet Error" },
+        { "slug": "/fix/samsung-ac-ar18-e1", "brand": "Samsung", "group": "AC", "code": "E1", "label": "Samsung AC E1 Indoor Sensor Fault" },
+        { "slug": "/fix/lg-ac-s3-q18ja3za-ch05", "brand": "LG", "group": "AC", "code": "CH05", "label": "LG AC CH05 Communication Error" },
+        { "slug": "/fix/whirlpool-washing-machine-360-bloomwash-e1", "brand": "Whirlpool", "group": "Washing Machine", "code": "E1", "label": "Whirlpool Washing Machine E1 Water Fault" },
+        { "slug": "/fix/voltas-ac-183v-vectra-e1", "brand": "Voltas", "group": "AC", "code": "E1", "label": "Voltas AC E1 Indoor Sensor Error" },
+        { "slug": "/fix/samsung-refrigerator-rt28-22e", "brand": "Samsung", "group": "Refrigerator", "code": "22E", "label": "Samsung Refrigerator 22E Fan Motor Error" }
+      ]
+    },
+    {
+      "id": "windows-macos",
+      "title": "Windows / macOS",
+      "badge": "PC, Mac & OS Errors",
+      "links": [
+        { "slug": "/fix/error-code-minus-11", "brand": "Apple", "group": "macOS", "code": "-11", "label": "Error Code -11 Fix Guide" },
+        { "slug": "/fix/windows-laptop-hp-pavilion-15-0x80070005", "brand": "Windows", "group": "Laptop", "code": "0x80070005", "label": "Windows 11 Update Error 0x80070005" },
+        { "slug": "/fix/windows-laptop-dell-inspiron-15-0x80070002", "brand": "Windows", "group": "Laptop", "code": "0x80070002", "label": "Windows File Not Found Error 0x80070002" },
+        { "slug": "/fix/macbook-air-m1-1005f", "brand": "Apple", "group": "MacBook", "code": "-1005F", "label": "MacBook Internet Recovery Error -1005F" },
+        { "slug": "/fix/apple-macos-macos-big-sur-11-6-8-apple-silicon-legacy-keychain-error-25291", "brand": "Apple", "group": "macOS", "code": "-25291", "label": "macOS Big Sur Keychain Error -25291" }
+      ],
+      "extraRelated": [
+        { "slug": "/fix/windows-pc-bsod-critical-process-died", "brand": "Windows", "group": "Desktop PC", "code": "BSOD", "label": "Windows Critical Process Died BSOD Fix" },
+        { "slug": "/fix/apple-iphone-iphone-14-error-4013", "brand": "Apple", "group": "iPhone", "code": "4013", "label": "Apple iTunes & Finder Restore Error 4013" },
+        { "slug": "/fix/hp-laptop-pavilion-bsod-0x0000007b", "brand": "HP", "group": "Laptop", "code": "0x7B", "label": "HP Laptop Inaccessible Boot Device 0x7B" }
+      ]
+    },
+    {
+      "id": "routers-networking",
+      "title": "Routers / Networking",
+      "badge": "Wi-Fi, DNS & Modems",
+      "links": [
+        { "slug": "/fix/router-tp-link-archer-c6-no-internet-orange-light", "brand": "TP-Link", "group": "Router Modem", "code": "Orange LED", "label": "TP-Link Archer C6 Orange Light No Internet" },
+        { "slug": "/fix/netgear-router-nighthawk-r7000-red-internet-led", "brand": "Netgear", "group": "Router Modem", "code": "Red LED", "label": "Netgear Nighthawk Red Internet LED Fix" },
+        { "slug": "/fix/microsoft-google-browser-software-windows-11-chrome-dns-probe-finished-nxdomain", "brand": "Chrome", "group": "Router Modem", "code": "NXDOMAIN", "label": "DNS_PROBE_FINISHED_NXDOMAIN Fix Guide" },
+        { "slug": "/fix/asus-router-rt-ax58u-wan-disconnected", "brand": "Asus", "group": "Router Modem", "code": "WAN Down", "label": "Asus RT-AX58U WAN Disconnected Error" },
+        { "slug": "/fix/d-link-router-dir-825-no-internet-error", "brand": "D-Link", "group": "Router Modem", "code": "No Internet", "label": "D-Link DIR-825 No Internet Connection Fix" }
+      ],
+      "extraRelated": [
+        { "slug": "/fix/error-code-minus-11", "brand": "Router", "group": "Router Modem", "code": "-11", "label": "Router & Electronics Error Code -11 Fix" },
+        { "slug": "/fix/tp-link-router-archer-ax23-wan-dhcp-error", "brand": "TP-Link", "group": "Router Modem", "code": "DHCP", "label": "TP-Link Archer AX23 WAN DHCP Error" },
+        { "slug": "/fix/linksys-router-ea7500-no-internet-blinking-amber", "brand": "Linksys", "group": "Router Modem", "code": "Amber LED", "label": "Linksys Router Blinking Amber Internet Fix" }
+      ]
+    },
+    {
+      "id": "printers",
+      "title": "Printers",
+      "badge": "LaserJet, InkTank & Wi-Fi",
+      "links": [
+        { "slug": "/fix/hp-printer-laserjet-m232dw-e3", "brand": "HP", "group": "Printer", "code": "E3", "label": "HP LaserJet M232dw E3 Paper Jam Fix" },
+        { "slug": "/fix/canon-printer-pixma-g3010-e03", "brand": "Canon", "group": "Printer", "code": "E03", "label": "Canon PIXMA G3010 E03 Paper Jam Guide" },
+        { "slug": "/fix/epson-printer-l3210-e-01", "brand": "Epson", "group": "Printer", "code": "E-01", "label": "Epson EcoTank L3210 E-01 Carriage Error" },
+        { "slug": "/fix/brother-printer-mfc-l2710dw-drum-error", "brand": "Brother", "group": "Printer", "code": "Drum", "label": "Brother MFC-L2710DW Drum Error Fix" },
+        { "slug": "/fix/hp-printer-deskjet-2723-e0", "brand": "HP", "group": "Printer", "code": "E0", "label": "HP DeskJet 2723 E0 Cartridge Error Fix" }
+      ],
+      "extraRelated": [
+        { "slug": "/fix/canon-printer-pixma-g2010-e05", "brand": "Canon", "group": "Printer", "code": "E05", "label": "Canon PIXMA E05 Fine Cartridge Error" },
+        { "slug": "/fix/epson-printer-l3150-ink-pad-error", "brand": "Epson", "group": "Printer", "code": "Ink Pad", "label": "Epson L3150 Ink Pad Service Required Fix" },
+        { "slug": "/fix/hp-printer-smart-tank-580-e4", "brand": "HP", "group": "Printer", "code": "E4", "label": "HP Smart Tank 580 E4 Paper Jam Fix" }
+      ]
+    },
+    {
+      "id": "smart-tvs",
+      "title": "Smart TVs",
+      "badge": "QLED, OLED & Android TV",
+      "links": [
+        { "slug": "/fix/samsung-smart-tv-qa55q60b-error-012", "brand": "Samsung", "group": "Smart TV", "code": "012", "label": "Samsung QLED TV No Signal Error 012" },
+        { "slug": "/fix/lg-smart-tv-43up7550-error-106", "brand": "LG", "group": "Smart TV", "code": "106", "label": "LG Smart TV Error 106 Wi-Fi Network Fix" },
+        { "slug": "/fix/sony-tv-kd-55x80k-2200", "brand": "Sony", "group": "Smart TV", "code": "2200", "label": "Sony Bravia TV Error 2200 Connection Fix" },
+        { "slug": "/fix/tcl-smart-tv-c645-black-screen", "brand": "TCL", "group": "Smart TV", "code": "Black Screen", "label": "TCL Google TV Black Screen Boot Fix" },
+        { "slug": "/fix/xiaomi-smart-tv-4x-hdmi-arc-error", "brand": "Xiaomi", "group": "Smart TV", "code": "HDMI ARC", "label": "Xiaomi Mi TV HDMI ARC Audio Error Fix" }
+      ],
+      "extraRelated": [
+        { "slug": "/fix/samsung-smart-tv-au7700-error-107", "brand": "Samsung", "group": "Smart TV", "code": "107", "label": "Samsung Smart TV Error 107 Network Fix" },
+        { "slug": "/fix/sony-tv-bravia-6-red-blinks", "brand": "Sony", "group": "Smart TV", "code": "6 Blinks", "label": "Sony Bravia TV 6 Red Blinks Backlight Fix" },
+        { "slug": "/fix/lg-smart-tv-c2-oled-no-signal-hdmi", "brand": "LG", "group": "Smart TV", "code": "HDMI", "label": "LG OLED TV HDMI No Signal Fix" }
+      ]
+    },
+    {
+      "id": "ev-inverters",
+      "title": "EV / Inverters",
+      "badge": "UPS, Solar & EV Chargers",
+      "links": [
+        { "slug": "/fix/luminous-ups-ld-1000-online-1kva-pure-sine-a02", "brand": "Luminous", "group": "UPS", "code": "A02", "label": "Luminous Online UPS 1kVA A02 Fault Fix" },
+        { "slug": "/fix/microtek-inverter-ups-eb-1100-overload", "brand": "Microtek", "group": "Inverter", "code": "Overload", "label": "Microtek Inverter Overload Beep Error" },
+        { "slug": "/fix/apc-ups-bx1100c-f02", "brand": "APC", "group": "UPS", "code": "F02", "label": "APC Back-UPS F02 Output Short Error" },
+        { "slug": "/fix/ola-ev-scooter-display-s1-pro-bms-error", "brand": "Ola", "group": "EV Scooter", "code": "BMS", "label": "Ola EV Scooter S1 Pro BMS Thermal Fault" },
+        { "slug": "/fix/wallbox-ev-charger-pulsar-plus-error-14", "brand": "Wallbox", "group": "EV Charger", "code": "Error 14", "label": "Wallbox Pulsar Plus EV Charger Error 14" }
+      ],
+      "extraRelated": [
+        { "slug": "/fix/luminous-inverter-zelio-1100-low-battery", "brand": "Luminous", "group": "Inverter", "code": "Low Batt", "label": "Luminous Zelio 1100 Low Battery Error Fix" },
+        { "slug": "/fix/microtek-inverter-ups-24x7-short-circuit", "brand": "Microtek", "group": "Inverter", "code": "Short", "label": "Microtek Inverter Short Circuit Fault Fix" },
+        { "slug": "/fix/apc-ups-br1500g-f04", "brand": "APC", "group": "UPS", "code": "F04", "label": "APC Back-UPS Pro F04 Clamp Short Fix" }
+      ]
+    }
+  ]
+}

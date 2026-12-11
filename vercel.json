@@ -85,11 +85,24 @@
           "value": "public, max-age=86400"
         }
       ]
+    },
+    {
+      "source": "/da/(.*)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=3600, s-maxage=86400, stale-while-revalidate=86400"
+        },
+        {
+          "key": "CDN-Cache-Control",
+          "value": "public, max-age=86400"
+        }
+      ]
     }
   ],
   "functions": {
     "api/fix.js": {
-      "includeFiles": "index.html"
+      "includeFiles": "{index.html,src/data/highIntentFixes.json,src/data/brandDeviceHubs.json}"
     }
   },
   "redirects": [
@@ -109,6 +122,10 @@
     {
       "source": "/fix/:path*",
       "destination": "/api/fix?path=/fix/:path*"
+    },
+    {
+      "source": "/da/:path*",
+      "destination": "/api/fix?path=/da/:path*"
     },
     {
       "source": "/(?!api/|assets/|sitemap|robots\\.txt|favicon|apple-touch-icon|_redirects)(.+)",

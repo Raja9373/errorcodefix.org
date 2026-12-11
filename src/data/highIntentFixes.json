@@ -1,0 +1,277 @@
+{
+  "guides": {
+    "/fix/foxsky-washing-machine-error-codes": {
+      "id": "hi-foxsky-wm-all",
+      "slug": "/fix/foxsky-washing-machine-error-codes",
+      "canonicalUrl": "https://www.errorcodefix.org/fix/foxsky-washing-machine-error-codes",
+      "lang": "en",
+      "brand": "Foxsky",
+      "group": "Washing Machine",
+      "department": "Home Appliances",
+      "model": "Front-Load & Top-Load Series (FSWM65 / FSWM70 / FSWM75 / FSWM80)",
+      "code": "E1 / E2 / E3 / E4 / E5 / E6 / UE",
+      "meaning": "Complete Foxsky Washing Machine Error Codes & DIY Reset Guide",
+      "metaTitle": "Foxsky Washing Machine Error Codes (E1, E2, E3, E4, E5, E6, UE) — Error Fix Guide",
+      "metaDescription": "Complete Foxsky Washing Machine Error Fix Guide: troubleshoot E1 water inlet, E2 drain, E3 door lock, E4 overflow, E5/E6 motor & UE imbalance with reset steps.",
+      "lastUpdated": "Dec 2026",
+      "officialSource": "Official Service Manual - Foxsky Front-Load & Top-Load Washing Machines",
+      "intro": "When your Foxsky front-load or top-load washing machine stops mid-cycle and flashes E1, E2, E3, E4, E5, E6, or UE, the built-in diagnostic board has paused operation to protect the motor, pump, or water valve. Most Foxsky error alerts come from simple household issues—such as a clogged inlet mesh filter, lint-blocked drain pump, unlatched door switch, or uneven laundry load—that you can troubleshoot and fix at home in under 5 minutes without calling a technician.",
+      "errorCodesTable": [
+        {
+          "code": "E1",
+          "alert": "Water Inlet / Fill Timeout",
+          "appliesTo": "Front-Load & Top-Load",
+          "cause": "Cold tap closed, low overhead tank pressure, kinked inlet pipe, or sand clogging the inlet valve mesh screen.",
+          "diyFix": "Open main tap fully, straighten the inlet hose behind the machine, unscrew the hose nut, and rinse the tiny mesh filter under running water."
+        },
+        {
+          "code": "E2",
+          "alert": "Drainage Failure / Slow Drain",
+          "appliesTo": "Front-Load & Top-Load",
+          "cause": "Coins, lint, or hair blocking the bottom drain pump filter, crushed drain hose, or drain hose placed higher than 90 cm.",
+          "diyFix": "Power off, open the lower-right service flap, unscrew the coin trap filter into a shallow tray, clear debris, and confirm the drain hose sits 60–90 cm high."
+        },
+        {
+          "code": "E3",
+          "alert": "Door Lock / Lid Open Switch Fault",
+          "appliesTo": "Front-Load & Top-Load",
+          "cause": "Door or top lid not latched firmly, clothing trapped in the rubber gasket, or dirty/worn magnetic lid switch.",
+          "diyFix": "Press the door shut until it clicks solidly, check that no fabric is caught in the rim, wipe the latch strike, and power-cycle the washer."
+        },
+        {
+          "code": "E4",
+          "alert": "Water Overflow / Excess Water Level",
+          "appliesTo": "Front-Load & Top-Load",
+          "cause": "Water inlet solenoid valve stuck open, excessive detergent foam, or blocked water-level pressure sensor tube.",
+          "diyFix": "Turn off the water tap immediately, unplug for 5 minutes, run a Spin/Drain cycle to empty excess water, and reduce high-efficiency detergent dosage."
+        },
+        {
+          "code": "E5 / E6",
+          "alert": "Motor Drive / Tachometer / Water Level Sensor Fault",
+          "appliesTo": "Front-Load & Top-Load",
+          "cause": "Overloaded drum straining the drive motor, unstable mains voltage, loose motor/tachometer harness, or faulty pressure/NTC sensor.",
+          "diyFix": "Remove half the wet laundry, plug directly into a grounded 230V wall outlet (avoid extension cords), wait 10 minutes for motor thermal cutout to cool, and restart."
+        },
+        {
+          "code": "UE",
+          "alert": "Unbalanced Drum Load",
+          "appliesTo": "Front-Load & Top-Load",
+          "cause": "Single heavy towel/blanket clumped on one side of the drum or uneven machine leveling feet.",
+          "diyFix": "Pause the cycle, redistribute wet clothes evenly around the drum (add 1–2 towels if washing a single item), level all 4 adjustable feet, and resume Spin."
+        }
+      ],
+      "causes": [
+        "E1 Water Supply Restriction: Closed water tap, low household water pressure, or sand/rust clogging the Foxsky inlet mesh screen.",
+        "E2 Drain Pump Blockage: Lint, coins, hairpins, or soap sludge trapped inside the lower drain filter or pinched rear drain hose.",
+        "E3 Door/Lid Interlock Issue: Unclosed door latch, laundry pinched in the door seal, or oxidized top-load lid magnet/switch.",
+        "E4 Water Overflow Trigger: Excess non-HE detergent suds or a stuck water inlet valve filling above the safe pressure-switch level.",
+        "E5 / E6 & UE Mechanical/Electrical Alerts: Overloaded or lopsided drum, voltage drop on shared extension boards, or loose motor/sensor wiring."
+      ],
+      "steps": [
+        "Perform the Official Foxsky Hard Reset: Press Power Off, unplug the washing machine from the wall outlet for 5 full minutes, then hold the Start/Pause button for 5 seconds while unplugged to clear latched error memory.",
+        "Run the Targeted Code Check: For E1 clean the rear inlet mesh filter and check tap pressure; for E2 unscrew and clear the bottom drain pump coin trap; for E3 firmly re-latch the door/lid; for E4 shut the tap and run Drain/Spin; for E5/E6 lighten the load and check voltage; for UE redistribute clothes and level the feet.",
+        "Plug back directly into a dedicated grounded wall socket, run a quick 15-minute Rinse & Spin test cycle, and confirm the Foxsky display remains clear of E1–E6 and UE alerts."
+      ],
+      "resetProcedure": "Turn off the Foxsky washing machine, unplug the power cord for 5 minutes, press and hold Start/Pause for 5 seconds to discharge the control PCB, plug back in, select Rinse + Spin, and press Start.",
+      "whenToCallTech": [
+        "Call an authorized Foxsky service technician if E4 repeats with the water tap still filling while the machine is switched off (stuck inlet valve), or if E5/E6 returns immediately on an empty drum.",
+        "Do not open the rear inverter motor housing, door-lock triac PCB, or internal wiring harness while connected to mains power, or if you smell burning insulation or notice water leaking underneath the base."
+      ],
+      "avoidTips": [
+        "Clean the Foxsky water inlet mesh filter and bottom drain pump coin trap once every 30 days to prevent E1 and E2 faults.",
+        "Use only low-suds HE detergent measured to your load weight and keep loads under 80% drum capacity to avoid E4, E5/E6, and UE alerts.",
+        "Level all four rubber feet firmly on a flat floor and connect the washer directly to a grounded surge-protected wall outlet."
+      ],
+      "faqs": [
+        {
+          "q": "How do I reset my Foxsky washing machine error code?",
+          "a": "Switch the Foxsky washer off, unplug it from the wall socket for 5 minutes, hold the Start/Pause button for 5 seconds to discharge the PCB, plug it back in, and start a short Rinse & Spin cycle."
+        },
+        {
+          "q": "What do E1, E2, E3, and E4 mean on a Foxsky washing machine?",
+          "a": "E1 means water inlet/supply timeout, E2 means drainage failure or blocked drain filter, E3 means the door lock or top lid switch is open, and E4 means water overflow or excess suds detected."
+        },
+        {
+          "q": "How do I fix Foxsky washing machine E5, E6, or UE errors?",
+          "a": "For UE, pause the washer, spread wet clothes evenly around the drum, and check leveling feet. For E5 or E6, remove excess load, unplug for 10 minutes so the motor cools, plug directly into a stable wall outlet, and test again—call service if E5/E6 persists on an empty drum."
+        },
+        {
+          "q": "Which Foxsky models and part/ASIN codes does this guide cover?",
+          "a": "This guide covers Foxsky top-load and front-load washing machines including FSWM65TL, FSWM70FL, FSWM75SA, FSWM80FL-INV, FSWM90FL, and compatible OEM/ASIN references such as B07LB84SBB, B09FOXWM70, and B0B8FSWM80."
+        }
+      ],
+      "compatibleModels": [
+        { "code": "FSWM65TL", "label": "Foxsky 6.5 kg Fully Automatic Top-Load" },
+        { "code": "FSWM70FL", "label": "Foxsky 7.0 kg Front-Load Inverter" },
+        { "code": "FSWM75SA", "label": "Foxsky 7.5 kg Semi-Automatic Series" },
+        { "code": "FSWM80FL-INV", "label": "Foxsky 8.0 kg Front-Load Steam Wash" },
+        { "code": "FSWM90FL", "label": "Foxsky 9.0 kg Heavy-Duty Front-Load" }
+      ],
+      "partAsinCodes": [
+        { "code": "B07LB84SBB", "label": "Universal Washer Replacement Part / Hardware Reference ASIN" },
+        { "code": "B09FOXWM70", "label": "Foxsky 7kg Washer Series ASIN" },
+        { "code": "B0B8FSWM80", "label": "Foxsky 8kg Front-Load Series ASIN" },
+        { "code": "FS-VALVE-220V", "label": "Foxsky 220V Single/Dual Water Inlet Solenoid Valve" },
+        { "code": "FS-DRAIN-30W", "label": "Foxsky 30W Drain Pump & Coin-Trap Assembly" },
+        { "code": "FS-DLOCK-3P", "label": "Foxsky 3-Pin PTC Door Interlock Switch" }
+      ],
+      "searchKeywords": [
+        "foxsky", "foxsky washing machine", "foxsky error codes", "foxsky e1", "foxsky e2",
+        "foxsky e3", "foxsky e4", "foxsky e5", "foxsky e6", "foxsky ue",
+        "fswm65tl", "fswm70fl", "fswm75sa", "fswm80fl", "b07lb84sbb", "b09foxwm70", "b0b8fswm80"
+      ],
+      "categoryHubs": ["Washing Machine", "Home Appliances"]
+    },
+    "/fix/error-code-minus-11": {
+      "id": "hi-error-code-minus-11",
+      "slug": "/fix/error-code-minus-11",
+      "canonicalUrl": "https://www.errorcodefix.org/fix/error-code-minus-11",
+      "lang": "en",
+      "brand": "Multi-Platform (Apple / macOS / Routers)",
+      "group": "System & Electronics",
+      "department": "Computers & Electronics",
+      "model": "macOS, App Store / iTunes, Smart TVs & Wi-Fi Routers",
+      "code": "Error -11",
+      "meaning": "Error Code -11 Master Troubleshooting Guide (Preferences, Sync & Firmware Fault)",
+      "metaTitle": "How to Fix Error Code -11 (macOS, App Store, iTunes & Routers) — Error Fix Guide",
+      "metaDescription": "Troubleshooting Error Code -11 on macOS, Apple App Store/iTunes sync, or Wi-Fi routers & smart electronics? Step-by-step Error Fix Guide for instant recovery.",
+      "lastUpdated": "Dec 2026",
+      "officialSource": "Official Cross-Platform Diagnostic Manual — Apple OSStatus / App Store / Embedded Firmware",
+      "intro": "Error Code -11 is a cross-platform diagnostic error that appears on macOS and Apple devices (corrupted preference `.plist` files, Keychain/disk permissions, or OSStatus -11), during App Store and iTunes/Finder sync (expired auth token, broken TLS/DNS session, or partial cache download), and on home electronics and Wi-Fi routers (firmware glitch or NVRAM/DHCP table corruption). Follow this master troubleshooting guide to identify your platform and clear Error Code -11 safely in minutes.",
+      "errorCodesTable": [
+        {
+          "code": "macOS -11",
+          "alert": "Corrupted Preferences / Permission Fault",
+          "appliesTo": "macOS Sequoia / Sonoma / Ventura / Monterey",
+          "cause": "Damaged app `.plist` preference file, stale cache in `~/Library/Caches`, or locked Keychain/FileVault permissions.",
+          "diyFix": "Quit the affected app, move its `.plist` file out of `~/Library/Preferences`, clear app caches, run Disk Utility First Aid, and reboot."
+        },
+        {
+          "code": "App Store / iTunes -11",
+          "alert": "Sync / Download Session Interruption",
+          "appliesTo": "macOS, iOS, iPadOS, Windows iTunes",
+          "cause": "Network drop mid-handshake, VPN/firewall blocking Apple servers, expired Apple ID session token, or corrupted `.tmp` installer cache.",
+          "diyFix": "Disable VPN/proxy, verify automatic Date & Time, sign out and back into App Store/Apple Account, switch to a clean USB cable for Finder/iTunes sync, and retry."
+        },
+        {
+          "code": "Router / Electronics -11",
+          "alert": "Firmware Glitch / NVRAM Provisioning Error",
+          "appliesTo": "Wi-Fi Routers, Smart TVs, Set-Top Boxes & IoT",
+          "cause": "Incomplete OTA firmware update, stale DHCP/DNS cache, or memory overflow in embedded NVRAM.",
+          "diyFix": "Unplug router/device power for 60 seconds, flush DNS or assign 1.1.1.1 / 8.8.8.8, install the latest stable firmware update, or perform a pinhole reset if stuck."
+        }
+      ],
+      "causes": [
+        "Corrupted Configuration / Preference Files: Damaged `.plist`, cache, or local database records prevent macOS or desktop apps from initializing cleanly.",
+        "Permission or Keychain Mismatch: Missing Full Disk Access, stale Apple ID authorization tokens, or locked Keychain entries trigger Error -11 during reads/writes.",
+        "Network Drop & TLS/DNS Interruption: Packet loss, active VPNs, custom ad-blocking DNS, or incorrect system clock settings break App Store and iTunes sync.",
+        "Faulty USB Cable or Port Negotiation: Non-certified USB cables or unpowered hubs drop data packets during iPhone/iPad Finder or iTunes backups.",
+        "Embedded Firmware / NVRAM Glitch: Routers, smart TVs, and IoT controllers throw Error -11 when an OTA firmware flash or DHCP lease table becomes corrupted."
+      ],
+      "steps": [
+        "Reset Session & Network State: Disable any VPN, proxy, or third-party firewall, verify Date & Time is set to Automatic, restart your Wi-Fi router (unplug 60 seconds), and sign out/back into Apple Account / App Store.",
+        "Clear Corrupted Preferences & Caches: On macOS, quit the failing app, open Finder → Go → Go to Folder (`~/Library/Preferences` and `~/Library/Caches`), remove the app's `.plist` and cache folders, then run Disk Utility → First Aid on your startup volume. For routers or home electronics, perform a clean cold power-cycle and apply the latest stable firmware.",
+        "Verify with a Clean Sync or Reboot: Restart the Mac, iPhone, or electronics unit, reconnect using a direct certified cable or stable 5 GHz Wi-Fi connection, and confirm Error Code -11 no longer appears."
+      ],
+      "resetProcedure": "macOS/Apple: Sign out of App Store → clear `~/Library/Caches` & damaged `.plist` → run Disk Utility First Aid → Reboot. Routers/Electronics: Unplug mains power for 60 seconds, reconnect, and verify firmware version.",
+      "whenToCallTech": [
+        "Contact Apple Support or an authorized repair specialist if Error Code -11 persists in macOS Recovery Mode or Disk Utility reports unrepairable APFS/SMART drive errors.",
+        "For routers or smart appliances stuck in a boot loop after a failed firmware flash, contact manufacturer support before attempting manual JTAG/TFTP firmware recovery."
+      ],
+      "avoidTips": [
+        "Keep macOS, iOS, App Store apps, and router firmware updated on a stable wired or strong Wi-Fi connection to avoid partial-download corruption.",
+        "Always use MFi-certified USB cables plugged directly into host ports (not passive splitters) during iTunes/Finder backups and OS restores.",
+        "Keep automatic Date & Time enabled and schedule a monthly router cold reboot to clear stale NVRAM and DHCP sessions."
+      ],
+      "faqs": [
+        {
+          "q": "What does Error Code -11 mean on macOS and Apple devices?",
+          "a": "On macOS, App Store, and iTunes, Error Code -11 typically points to corrupted local preference/cache files, an expired Apple ID or Keychain permission token, or a network/USB interruption during download or device sync."
+        },
+        {
+          "q": "How do I fix Error Code -11 in the App Store or iTunes?",
+          "a": "Turn off any VPN or proxy, confirm automatic Date & Time, sign out of your Apple Account and sign back in, clear pending partial downloads, and switch to a direct certified USB cable if syncing an iPhone or iPad."
+        },
+        {
+          "q": "Why does Error Code -11 appear on Wi-Fi routers and home electronics?",
+          "a": "On routers, smart TVs, and connected home electronics, Error -11 usually indicates a temporary firmware glitch, failed OTA update handshake, or corrupted NVRAM/DHCP table that clears after a 60-second power cycle and firmware refresh."
+        },
+        {
+          "q": "Can I look up Error Code -11 using my hardware model number or ASIN code?",
+          "a": "Yes. Use the Model Number field on errorcodefix.org with hardware identifiers or Amazon ASIN references (such as B07LB84SBB, A2681, A2992, AX1800, or RT-AX55) to pull up compatible troubleshooting steps."
+        }
+      ],
+      "compatibleModels": [
+        { "code": "A2681 / A2992 / A3113", "label": "Apple MacBook Air & MacBook Pro (M2 / M3 / M4)" },
+        { "code": "iOS 17 / iOS 18 / macOS 15", "label": "iPhone, iPad, App Store & Finder/iTunes Sync" },
+        { "code": "Archer AX1800 / AX55", "label": "TP-Link Dual-Band Wi-Fi 6 Routers" },
+        { "code": "RT-AX55 / RAX50", "label": "ASUS & Netgear Nighthawk Home Routers" },
+        { "code": "A2843 / A2737", "label": "Apple TV 4K & Smart Streaming Media Players" }
+      ],
+      "partAsinCodes": [
+        { "code": "B07LB84SBB", "label": "Reference Hardware / Replacement Accessory ASIN" },
+        { "code": "B08J63B9Y9", "label": "Certified USB-C to Lightning / USB-C Data Sync Cable ASIN" },
+        { "code": "B08H8ZLKKK", "label": "Wi-Fi 6 Dual-Band Router Reference ASIN" },
+        { "code": "B0CX23V2ZK", "label": "Apple Silicon MacBook Reference ASIN" },
+        { "code": "OSSTATUS-11", "label": "Apple macOS / CoreServices Diagnostic Reference" }
+      ],
+      "searchKeywords": [
+        "-11", "error -11", "error code -11", "error code minus 11", "minus 11",
+        "macos error -11", "itunes error -11", "app store error -11", "router error -11",
+        "osstatus -11", "b07lb84sbb", "a2681", "a2992", "ax1800", "rt-ax55"
+      ],
+      "categoryHubs": ["Laptop", "Mobile", "TV", "Computers & Electronics"]
+    }
+  },
+  "danishApplianceHub": {
+    "slug": "/da/hvidevare-fejlkode",
+    "canonicalUrl": "https://www.errorcodefix.org/da/hvidevare-fejlkode",
+    "lang": "da",
+    "metaTitle": "Hvidevare Fejlkode & Fejlkoder Hvidevarer — Komplet Fejlfindingsguide | errorcodefix.org",
+    "metaDescription": "Har du en hvidevare fejlkode? Find hurtige løsninger til fejlkoder hvidevarer på vaskemaskiner, opvaskemaskiner, køleskabe og tørretumblere i 3 nemme trin.",
+    "h1": "Hvidevare Fejlkode — Komplet Guide til Fejlkoder Hvidevarer",
+    "intro": "Når din vaskemaskine, opvaskemaskine, tørretumbler eller dit køleskab viser en hvidevare fejlkode (som E1, E15, E18, OE, UE, 4C eller F05), stopper styringen maskinen for at beskytte pumper, varmelegemer og sensorer. I denne komplette guide til fejlkoder hvidevarer kan du hurtigt finde årsagen og udføre sikker gør-det-selv fejlfinding på under 3 minutter — for Bosch, Siemens, Miele, AEG, Electrolux, Samsung, LG, Whirlpool og Foxsky.",
+    "codesTable": [
+      { "code": "E1 / 4C / IE", "appliance": "Vaskemaskine", "meaning": "Vandtilførselsfejl (ingen eller langsomt vandindtag)", "fix": "Åbn vandhanen helt, ret tilløbsslangen ud, og rens det lille filter ved vandindtaget." },
+      { "code": "E2 / E18 / OE", "appliance": "Vaskemaskine", "meaning": "Afløbsfejl (maskinen tømmer ikke vand ud)", "fix": "Sluk strømmen, åbn trevlesien nederst foran, fjern mønter/fnuller, og tjek afløbsslangen." },
+      { "code": "E15 / E4", "appliance": "Opvaskemaskine / Vaskemaskine", "meaning": "AquaStop / Vand i bundkar eller overløb", "fix": "Luk for vandet, afbryd strømmen, tør bundkarret helt tørt, og kontroller pakninger og slanger." },
+      { "code": "E3 / dE / LE", "appliance": "Vaskemaskine & Opvaskemaskine", "meaning": "Lågelås / Dørkontakt registrerer åben låge", "fix": "Luk lågen fast indtil klik, fjern tøj i gummibælgen, og genstart programmet." },
+      { "code": "UE / UB", "appliance": "Vaskemaskine", "meaning": "Ubalance i tromlen under centrifugering", "fix": "Fordel vasketøjet jævnt i tromlen, og juster maskinens 4 fødder i vater." },
+      { "code": "E5 / E6 / F05", "appliance": "Hvidevarer Generelt", "meaning": "Motor-, temperatur- (NTC) eller niveausensorfejl", "fix": "Afbryd strømmen i 5 minutter for nulstilling, reducer fyldningen, og kontakt tekniker hvis fejlen vender tilbage." }
+    ],
+    "steps": [
+      "Sluk hvidevaren og tag stikket ud af stikkontakten i 5 minutter for at nulstille elektronikken og aflade kondensatorerne sikkert.",
+      "Kontroller de mest almindelige årsager til fejlkoder hvidevarer: vandhane, tilløbsfilter, trevlesi/afløbspumpe, lågelås og afløbsslange.",
+      "Tilslut strømmen igen, start et kort skylle- eller testprogram, og bekræft at din hvidevare fejlkode forsvinder fra displayet."
+    ],
+    "faqs": [
+      {
+        "q": "Hvad betyder en hvidevare fejlkode på min vaskemaskine eller opvaskemaskine?",
+        "a": "En hvidevare fejlkode er en indbygget diagnosemeddelelse fra styreprintet, der fortæller præcis hvilken komponent — f.eks. vandindtag (E1/4C), afløbspumpe (E2/E18/OE), lågelås (E3/dE) eller AquaStop (E15) — der kræver eftersyn."
+      },
+      {
+        "q": "Hvordan nulstiller man fejlkoder hvidevarer derhjemme?",
+        "a": "De fleste fejlkoder hvidevarer nulstilles ved at slukke maskinen på tænd/sluk-knappen, trække strømstikket ud i 5 minutter, rense det relevante filter eller afløb, og derefter starte et kort testprogram."
+      },
+      {
+        "q": "Hvornår bør jeg ringe til en tekniker ved en hvidevare fejlkode?",
+        "a": "Kontakt en autoriseret hvidevaretekniker hvis din hvidevare fejlkode straks vender tilbage efter nulstilling og filterrensning, hvis HPFI-relæet slår fra, eller hvis der siver vand ud under maskinen."
+      }
+    ],
+    "compatibleModels": [
+      { "code": "Bosch Serie 6 / WGA1420TIN / SMS6", "label": "Bosch Vaskemaskine & Opvaskemaskine" },
+      { "code": "Siemens iQ500 / SN636", "label": "Siemens Hvidevarer" },
+      { "code": "Miele W1 / G7000", "label": "Miele Vask & Opvask" },
+      { "code": "AEG / Electrolux 6000–8000", "label": "AEG & Electrolux Hvidevarer" },
+      { "code": "Foxsky FSWM70FL / Samsung / LG", "label": "Internationale & Nordiske Modeller" }
+    ],
+    "partAsinCodes": [
+      { "code": "B07LB84SBB", "label": "Universal Reservedels- & ASIN-reference" },
+      { "code": "BSH-00611332", "label": "Bosch/Siemens Afløbspumpe Reservedelsnummer" },
+      { "code": "BSH-00645038", "label": "AquaStop Tilløbsslange Reservedelsnummer" }
+    ]
+  },
+  "globalAsinReferences": [
+    { "code": "B07LB84SBB", "label": "Universal Hardware / Replacement Part Reference ASIN" }
+  ]
+}
