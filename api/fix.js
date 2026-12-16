@@ -1,6 +1,8 @@
 import fs from "fs";
 import path from "path";
 
+const CANONICAL_ORIGIN = "https://www.errorcodefix.org";
+
 const KNOWN_PRODUCTS = [
   "washing-machine","air-conditioner","electric-kettle","air-purifier","air-fryer","coffee-machine",
   "rice-cooker","food-processor","vacuum-cleaner","hair-dryer","hair-straightener","electric-toothbrush",
@@ -20,19 +22,6 @@ const KNOWN_PRODUCTS = [
   "chimney","toaster","juicer","iron","fan","treadmill","exercise-cycle","massager","trimmer",
   "nebulizer","thermometer","glucometer","inverter","ups","power-bank","headphones","earbuds",
   "microphones","soundbar","kindle","keyboard","mouse","ssd","radio","ac","ro","tv"
-];
-
-const RELATED_POPULAR_LINKS = [
-  { slug: "/fix/foxsky-washing-machine-error-codes", brand: "Foxsky", model: "Washing Machine", code: "E1–UE", label: "Foxsky Washing Machine Error Codes" },
-  { slug: "/fix/error-code-minus-11", brand: "Apple / Router", model: "Master Guide", code: "-11", label: "Error Code -11 Fix Guide" },
-  { slug: "/fix/samsung-washing-machine-wa70bg4582-4c", brand: "Samsung", model: "Washing Machine", code: "4C", label: "Samsung Washing Machine 4C Water Supply Error" },
-  { slug: "/fix/lg-washing-machine-fhm1408bdw-oe", brand: "LG", model: "Washing Machine", code: "OE", label: "LG Washing Machine OE Drain Error" },
-  { slug: "/fix/bosch-dishwasher-sms6-e15", brand: "Bosch", model: "Dishwasher", code: "E15", label: "Bosch Dishwasher E15 Water Leak Error" },
-  { slug: "/fix/daikin-ac-ftky50-u4", brand: "Daikin", model: "AC", code: "U4", label: "Daikin AC U4 Communication Error" },
-  { slug: "/fix/hp-printer-laserjet-m232dw-e3", brand: "HP", model: "Printer", code: "E3", label: "HP LaserJet M232dw E3 Paper Jam Fix" },
-  { slug: "/fix/router-tp-link-archer-c6-no-internet-orange-light", brand: "TP-Link", model: "Router Modem", code: "Orange LED", label: "TP-Link Archer C6 Orange Light No Internet" },
-  { slug: "/fix/samsung-smart-tv-qa55q60b-error-012", brand: "Samsung", model: "Smart TV", code: "012", label: "Samsung QLED TV No Signal Error 012" },
-  { slug: "/fix/luminous-ups-ld-1000-online-1kva-pure-sine-a02", brand: "Luminous", model: "UPS", code: "A02", label: "Luminous Online UPS 1kVA A02 Fault Fix" }
 ];
 
 let cachedHighIntentData = null;
@@ -83,13 +72,103 @@ function loadTrustAndCategories() {
   return { safetyDisclaimer: null, trustPages: {}, categories: [] };
 }
 
+let cachedCuratedData = null;
+let cachedCuratedIndexes = null;
+function loadCuratedCatalog() {
+  if (cachedCuratedData) return cachedCuratedData;
+  const candidates = [
+    path.join(process.cwd(), "src", "data", "curatedCatalog.json"),
+    path.join(process.cwd(), "curatedCatalog.json")
+  ];
+  for (const p of candidates) {
+    if (fs.existsSync(p)) {
+      cachedCuratedData = JSON.parse(fs.readFileSync(p, "utf8"));
+      return cachedCuratedData;
+    }
+  }
+  return { catalog: {}, longRedirects: {} };
+}
+
+function getCuratedIndexes() {
+  if (cachedCuratedIndexes) return cachedCuratedIndexes;
+  const data = loadCuratedCatalog();
+  const catalog = data.catalog || {};
+  const byBrandCat = new Map();
+  const byBrand = new Map();
+  const byCat = new Map();
+  const byBrandCode = new Map();
+
+  for (const entry of Object.values(catalog)) {
+    if (!entry || !entry.slug) continue;
+    const b = String(entry.brand || "").trim().toLowerCase();
+    const cat = String(entry.cat || detectHubCategory(entry.brand, entry.group, entry.slug)).toLowerCase();
+    const code = String(entry.code || "").trim().toLowerCase().replace(/[^a-z0-9]+/g, "");
+    const bcKey = `${b}|${cat}`;
+    if (!byBrandCat.has(bcKey)) byBrandCat.set(bcKey, []);
+    byBrandCat.get(bcKey).push(entry);
+    if (!byBrand.has(b)) byBrand.set(b, []);
+    byBrand.get(b).push(entry);
+    if (!byCat.has(cat)) byCat.set(cat, []);
+    byCat.get(cat).push(entry);
+    if (code) {
+      const bcode = `${b}|${code}`;
+      if (!byBrandCode.has(bcode)) byBrandCode.set(bcode, []);
+      byBrandCode.get(bcode).push(entry);
+    }
+  }
+  cachedCuratedIndexes = { catalog, longRedirects: data.longRedirects || {}, byBrandCat, byBrand, byCat, byBrandCode };
+  return cachedCuratedIndexes;
+}
+
+function slugToken(str) {
+  return String(str || "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+}
+
+function findLongSlugRedirectTarget(normPath) {
+  const { catalog, longRedirects, byBrandCode } = getCuratedIndexes();
+  if (catalog[normPath]) return null;
+  if (longRedirects[normPath]) return longRedirects[normPath];
+  if (!normPath.startsWith("/fix/") && longRedirects["/fix" + normPath]) {
+    return longRedirects["/fix" + normPath];
+  }
+  if (!normPath.startsWith("/fix/") && catalog["/fix" + normPath]) {
+    return "/fix" + normPath;
+  }
+
+  // Fallback for overly long model-stuffed slugs not enumerated in longRedirects
+  if (normPath.startsWith("/fix/") && !catalog[normPath]) {
+    const parsed = parseFixSlug(normPath);
+    const bLow = String(parsed.brand || "").toLowerCase();
+    const gSlug = slugToken(parsed.group);
+    const cClean = String(parsed.code || "").toLowerCase().replace(/[^a-z0-9]+/g, "");
+    if (bLow && cClean) {
+      const candidates = byBrandCode.get(`${bLow}|${cClean}`);
+      if (candidates && candidates.length) {
+        const gMatch = candidates.find(e => slugToken(e.group) === gSlug) || candidates[0];
+        if (gMatch && gMatch.slug && gMatch.slug !== normPath && normPath.length > gMatch.slug.length) {
+          return gMatch.slug;
+        }
+      }
+      // Also test direct short slug pattern if code wasn't split with hyphen
+      const directShort = `/fix/${slugToken(parsed.brand)}-${gSlug}-${slugToken(parsed.code)}-error`;
+      if (catalog[directShort] && directShort !== normPath) return directShort;
+    }
+  }
+  return null;
+}
+
 function detectHubCategory(brand, group, pathStr) {
   const hay = `${brand || ""} ${group || ""} ${pathStr || ""}`.toLowerCase();
-  if (/(error-code-minus-11|macos|macbook|windows-laptop|keychain|0x8007|bsod)/.test(hay)) return "windows-macos";
+  if (/(error-code-minus-11|macos|macbook|windows-laptop|desktop-pc|keychain|0x8007|bsod)/.test(hay)) return "windows-macos";
   if (/(printer|laserjet|pixma|ecotank|deskjet|ink-pad|paper-jam|drum-error|canon|epson|brother)/.test(hay)) return "printers";
   if (/(router|modem|wifi|wi-fi|dns|nxdomain|wan|tp-link|netgear|asus-router|d-link|linksys|cisco|ethernet|network)/.test(hay)) return "routers-networking";
   if (/(smart-tv|smart tv|qled|oled|bravia|hdmi|tcl|sony-tv|led-tv|soundbar|fire-tv|\btv\b)/.test(hay)) return "smart-tvs";
   if (/(ups|inverter|ev-charger|ev charger|ev-scooter|ev scooter|bms|solar|luminous|microtek|apc|wallbox|ola|ather)/.test(hay)) return "ev-inverters";
+  if (/(omron|dr-trust|glucometer|bp-machine|bp-monitor|pulse-oximeter|nebulizer|thermometer)/.test(hay)) return "medical";
+  if (/(maruti|hyundai|car|obd2|p0)/.test(hay)) return "automotive";
   if (/(windows|laptop|desktop|chromebook|itunes|app-store|iphone|apple)/.test(hay)) return "windows-macos";
   return "appliances";
 }
@@ -101,54 +180,87 @@ function getCategoryDisplayTitle(catId) {
     "routers-networking": "Routers & Networking",
     "printers": "Printers",
     "smart-tvs": "Smart TVs",
-    "ev-inverters": "EV & Inverters"
+    "ev-inverters": "EV & Inverters",
+    "medical": "Medical Devices",
+    "automotive": "Car & OBD2"
   };
   return map[catId] || "Appliances";
 }
 
-function getRelatedSameBrandCategoryLinks(currentPath, brand, group, count = 6) {
+function getRelatedSameBrandCategoryLinks(currentPath, brand, group, catHint, count = 6) {
   const normCurrent = "/" + String(currentPath || "").split("?")[0].replace(/^\/+/, "").replace(/\/+$/, "").toLowerCase();
   const normBrand = String(brand || "").trim().toLowerCase();
-  const catId = detectHubCategory(brand, group, normCurrent);
+  const normGroup = String(group || "").trim().toLowerCase();
+  const catId = (catHint || detectHubCategory(brand, group, normCurrent)).toLowerCase();
+  const { byBrandCat, byBrand, byCat, catalog } = getCuratedIndexes();
   const hubsData = loadBrandDeviceHubs();
-  const pool = [];
+
   const seen = new Set([normCurrent]);
+  const selected = [];
 
-  for (const hub of (hubsData.hubs || [])) {
-    const allItems = [].concat(hub.links || [], hub.extraRelated || []);
-    for (const item of allItems) {
-      const slugNorm = "/" + String(item.slug || "").replace(/^\/+/, "").replace(/\/+$/, "").toLowerCase();
-      if (!slugNorm || seen.has(slugNorm)) continue;
-      seen.add(slugNorm);
-      const itemBrand = String(item.brand || "").toLowerCase();
-      const sameBrand = normBrand.length >= 2 && (itemBrand === normBrand || itemBrand.includes(normBrand) || normBrand.includes(itemBrand));
-      const sameCat = hub.id === catId;
-      let score = 10;
-      if (sameBrand && sameCat) score = 120;
-      else if (sameBrand) score = 85;
-      else if (sameCat) score = 65;
-      pool.push({
-        slug: item.slug,
-        brand: item.brand,
-        model: item.group || "",
-        code: item.code,
-        label: item.label || `${item.brand} ${item.group || ""} ${item.code} Error Fix`,
-        score
-      });
-    }
-  }
+  const pushEntry = (e) => {
+    if (!e || !e.slug) return;
+    const s = "/" + String(e.slug).replace(/^\/+/, "").replace(/\/+$/, "").toLowerCase();
+    if (!catalog[s] || seen.has(s)) return;
+    seen.add(s);
+    selected.push({
+      slug: s,
+      brand: e.brand,
+      model: e.group || e.model || "",
+      code: e.code,
+      label: e.label || `${e.brand} ${e.group || ""} ${e.code} Error Fix`
+    });
+  };
 
-  pool.sort((a, b) => b.score - a.score);
-  const selected = pool.slice(0, count);
-  if (selected.length < count) {
-    for (const fb of RELATED_POPULAR_LINKS) {
-      const slugNorm = fb.slug.toLowerCase();
-      if (seen.has(slugNorm)) continue;
-      seen.add(slugNorm);
-      selected.push(fb);
+  // 1. Prioritize exact same brand + same group/appliance
+  const brandPool = byBrand.get(normBrand) || [];
+  for (const e of brandPool) {
+    if (String(e.group || "").toLowerCase() === normGroup) {
+      pushEntry(e);
       if (selected.length >= count) break;
     }
   }
+  // 2. Same brand + same category
+  if (selected.length < count) {
+    for (const e of (byBrandCat.get(`${normBrand}|${catId}`) || [])) {
+      pushEntry(e);
+      if (selected.length >= count) break;
+    }
+  }
+  // 3. Same brand (any category)
+  if (selected.length < count) {
+    for (const e of brandPool) {
+      pushEntry(e);
+      if (selected.length >= count) break;
+    }
+  }
+  // 4. Same category (top curated entries, preferring same group)
+  if (selected.length < count) {
+    const catPool = byCat.get(catId) || [];
+    for (const e of catPool) {
+      if (String(e.group || "").toLowerCase() === normGroup) {
+        pushEntry(e);
+        if (selected.length >= count) break;
+      }
+    }
+    if (selected.length < count) {
+      for (const e of catPool) {
+        pushEntry(e);
+        if (selected.length >= count) break;
+      }
+    }
+  }
+  // 5. Fallback from brandDeviceHubs (all verified in curatedCatalog)
+  if (selected.length < count) {
+    for (const hub of (hubsData.hubs || [])) {
+      for (const item of [].concat(hub.links || [], hub.extraRelated || [])) {
+        pushEntry(item);
+        if (selected.length >= count) break;
+      }
+      if (selected.length >= count) break;
+    }
+  }
+
   return { catId, catTitle: getCategoryDisplayTitle(catId), links: selected.slice(0, count) };
 }
 
@@ -194,20 +306,213 @@ export function parseFixSlug(reqPath) {
   let code = tail.length ? tail[tail.length - 1].toUpperCase() : "ERROR";
   let modelParts = tail.slice(0, -1);
   if (tail.length >= 2 && /^(error|err|code|fault|fail|blink|flash|smart|van|f0|e0|h0|c0|p0|u0)$/i.test(tail[tail.length - 2])) {
-    code = (tail[tail.length - 2] + "-" + tail[tail.length - 1]).toUpperCase();
-    modelParts = tail.slice(0, -2);
+    if (tail[tail.length - 1].toLowerCase() === "error") {
+      code = tail[tail.length - 2].toUpperCase();
+      modelParts = tail.slice(0, -2);
+    } else {
+      code = (tail[tail.length - 2] + "-" + tail[tail.length - 1]).toUpperCase();
+      modelParts = tail.slice(0, -2);
+    }
   }
   const model = modelParts.length ? modelParts.map(capToken).join(" ") : `${brand} ${group}`;
 
   return { cleanPath, brand, group, model, code };
 }
 
+function buildFixTitle({ brand, group, code }) {
+  const b = String(brand || "Device").trim();
+  const g = String(group || "Appliance").trim();
+  let c = String(code || "Error").trim();
+  const bLower = b.toLowerCase();
+  const gLower = g.toLowerCase();
+  const lead = bLower.includes(gLower) ? b : `${b} ${g}`;
+  if (/^error\b/i.test(c)) {
+    c = c.replace(/^error\s+/i, "").trim();
+  }
+  return `${lead} ${c} Error Fix (2026) — 3-Step Reset Guide`;
+}
+
+function clampDescription145to155(text) {
+  let clean = String(text || "").replace(/\s+/g, " ").trim();
+  const extra = " Follow verified DIY troubleshooting steps, safety checks, and reset tips safely at home today.";
+  if (clean.length < 145) {
+    clean = clean.replace(/[.!?]+$/, "") + "." + extra;
+  }
+  if (clean.length > 155) {
+    let cut = clean.slice(0, 154);
+    const lastSpace = cut.lastIndexOf(" ");
+    if (lastSpace > 130) {
+      cut = cut.slice(0, lastSpace);
+    }
+    cut = cut.replace(/[,;:\-–—]+$/, "").trim();
+    if (!cut.endsWith(".")) cut += ".";
+    // If trimming pushed slightly below 145, pad cleanly
+    const padWords = [" Verified.", " Step guide.", " Quick DIY fix.", " Home repair guide."];
+    for (const pw of padWords) {
+      if (cut.length < 145 && cut.length + pw.length <= 155) {
+        cut = cut.replace(/\.$/, "") + pw;
+      }
+    }
+    clean = cut;
+  }
+  // Guarantee bounds even for edge-case short strings
+  if (clean.length < 145) {
+    const need = 148 - clean.length;
+    const filler = " Safe official DIY guide at home.";
+    clean = clean.replace(/\.$/, "") + filler.slice(0, need + 1);
+    if (!clean.endsWith(".")) clean = clean.slice(0, 154).trim() + ".";
+  }
+  return clean;
+}
+
+function buildMetaDesc145to155({ brand, group, code, meaning }) {
+  const b = String(brand || "Device").trim();
+  const g = String(group || "Appliance").trim();
+  const c = String(code || "Error").trim();
+  const m = String(meaning || "fault alert")
+    .replace(/>/g, "over ")
+    .replace(/</g, "under ")
+    .replace(/\s+/g, " ")
+    .trim();
+  const lead = b.toLowerCase().includes(g.toLowerCase()) ? b : `${b} ${g}`;
+
+  const candidates = [
+    `Fix ${lead} ${c} (${m}) in 3 steps. Root cause, DIY reset guide, tools needed, FAQs & electrical safety checklist.`,
+    `Fix ${lead} ${c} error in 3 steps. Learn root causes, DIY reset steps, parts & tools needed, and safety checks.`,
+    `Troubleshoot ${lead} ${c} error in 3 steps. Verified DIY reset instructions, root causes, parts list & safety guide.`
+  ];
+  for (const cand of candidates) {
+    if (cand.length >= 145 && cand.length <= 155) return cand;
+  }
+  const primary = m.length <= 42 ? candidates[0] : candidates[1];
+  return clampDescription145to155(primary);
+}
+
+function buildPartsAndToolsList(entry) {
+  if (Array.isArray(entry.partsTools) && entry.partsTools.length >= 3) {
+    return entry.partsTools;
+  }
+  const cat = String(entry.cat || detectHubCategory(entry.brand, entry.group, entry.slug)).toLowerCase();
+  const hay = `${entry.group || ""} ${entry.meaning || ""} ${entry.slug || ""}`.toLowerCase();
+  const brand = entry.brand || "OEM";
+  const group = entry.group || "Device";
+
+  if (/wash|dish/.test(hay)) {
+    return [
+      "Phillips #2 & Torx screwdriver set",
+      "Clean microfiber towel & shallow drain tray",
+      "Soft bristle brush for mesh filter & coin trap",
+      `${brand} OEM Inlet Valve / Drain Pump / Sensor Assembly (Ref: B07LB84SBB)`
+    ];
+  }
+  if (/ac|air conditioner|refrigerator|fridge|geyser/.test(hay)) {
+    return [
+      "Digital multimeter (for thermistor continuity check)",
+      "Insulated Phillips screwdriver & soft fin brush",
+      "Voltage stabilizer / surge protector tester",
+      `${brand} ${group} OEM NTC Thermistor / PCB Module (Ref: B07LB84SBB)`
+    ];
+  }
+  if (cat === "printers" || /printer|scanner/.test(hay)) {
+    return [
+      "Lint-free optical wipes & distilled water",
+      "Small LED flashlight for paper path inspection",
+      "Rubber roller cleaning pad",
+      `${brand} Replacement Pick-up Roller / Ink Cartridge / Encoder Strip`
+    ];
+  }
+  if (cat === "routers-networking" || /router|modem/.test(hay)) {
+    return [
+      "Cat6 Ethernet patch cable (known-good test lead)",
+      "Paperclip or SIM ejector pin (for 10s pinhole reset)",
+      "Matching 12V DC regulated power adapter",
+      `${brand} Official Stable Firmware Image (.bin/.chk)`
+    ];
+  }
+  if (cat === "windows-macos" || /laptop|macbook|desktop|iphone|smartphone/.test(hay)) {
+    return [
+      "MFi-certified / OEM shielded USB-C or Lightning cable",
+      "Minimum 10 GB free internal startup disk space",
+      "Stable direct Wi-Fi or wired Ethernet internet link",
+      `${brand} Built-in Recovery / Disk First Aid / System Diagnostics`
+    ];
+  }
+  if (cat === "ev-inverters" || /ups|inverter|ev/.test(hay)) {
+    return [
+      "True-RMS digital clamp meter / voltmeter",
+      "Insulated safety gloves & wire terminal brush",
+      "Distilled battery top-up water (tubular batteries only)",
+      `${brand} Rated Fast-Blow Fuse / Battery Harness Kit`
+    ];
+  }
+  if (cat === "medical") {
+    return [
+      "Fresh 1.5V AA/AAA alkaline batteries (matched set)",
+      "Soft dry microfiber lens & cuff wipe",
+      "Unexpired manufacturer-calibrated test strips / cuff",
+      `${brand} Replacement Air Hose & Arm Cuff Assembly`
+    ];
+  }
+  if (cat === "automotive") {
+    return [
+      "OBD2 Bluetooth / USB diagnostic code scanner",
+      "10mm socket wrench for battery terminal check",
+      "Mass airflow / throttle sensor safe contact cleaner",
+      `${brand} OEM Sensor / Ignition Coil / Gasket Reference`
+    ];
+  }
+  return [
+    "Insulated precision screwdriver set",
+    "Dry microfiber cloth & soft cleaning brush",
+    "Surge-protected grounded wall outlet tester",
+    `${brand} ${group} Verified OEM Service Part Reference (B07LB84SBB)`
+  ];
+}
+
+function buildFourFaqs(entry) {
+  const brand = entry.brand || "Device";
+  const group = entry.group || "Device";
+  const model = entry.model || `${brand} ${group}`;
+  const code = entry.code || "Error";
+  const meaning = entry.meaning || "diagnostic protection fault";
+  const base = Array.isArray(entry.faqs) ? entry.faqs.slice() : [];
+
+  const supplements = [
+    {
+      q: `What does error code ${code} mean on ${brand} ${group} (${model})?`,
+      a: `Error code ${code} on your ${brand} ${group} (${model}) signals a ${meaning}. The internal controller pauses normal operation automatically to protect sensitive electrical and mechanical assemblies.`
+    },
+    {
+      q: `How do I reset ${brand} ${group} ${code} safely at home?`,
+      a: `Switch off mains power (and close water/gas valves if applicable) for 5 full minutes, inspect and clean external filters, sensors, vents, or cables, then reconnect power and run a brief test cycle.`
+    },
+    {
+      q: `What parts or tools are needed to fix ${brand} ${code}?`,
+      a: `Most DIY checks require only a clean microfiber cloth, soft brush, and basic screwdriver to clear blockages or re-seat external connectors. Persistent hardware faults may require an OEM ${brand} sensor or module.`
+    },
+    {
+      q: `Is it safe to keep running my ${brand} ${group} while ${code} is flashing?`,
+      a: `No. Continuing operation during an active ${code} fault can overheat components or trip household breakers. Always clear the root cause first or call a certified ${brand} technician if the code immediately returns.`
+    }
+  ];
+
+  const seenQ = new Set(base.map(f => String(f.q || "").toLowerCase()));
+  for (const s of supplements) {
+    if (base.length >= 4) break;
+    if (!seenQ.has(s.q.toLowerCase())) {
+      seenQ.add(s.q.toLowerCase());
+      base.push(s);
+    }
+  }
+  return base.slice(0, 4);
+}
+
 function buildCompatibleModelAsinHtml(brand, group, model, compatibleModels, partAsinCodes, headingText) {
   const modelsList = Array.isArray(compatibleModels) && compatibleModels.length
     ? compatibleModels
     : [
-        { code: model, label: `${brand} ${group} Primary Model` },
-        { code: `${brand.slice(0, 3).toUpperCase()}-${group.replace(/[^A-Za-z0-9]/g, "").slice(0, 4).toUpperCase()}-SERIES`, label: `${brand} ${group} Compatible Series` }
+        { code: model, label: `${brand} ${group} Primary Series` },
+        { code: `${brand.slice(0, 3).toUpperCase()}-${group.replace(/[^A-Za-z0-9]/g, "").slice(0, 4).toUpperCase()}-SERIES`, label: `${brand} ${group} Compatible Variants` }
       ];
   const asinList = Array.isArray(partAsinCodes) && partAsinCodes.length
     ? partAsinCodes
@@ -218,7 +523,7 @@ function buildCompatibleModelAsinHtml(brand, group, model, compatibleModels, par
   const heading = headingText || "Compatible Model Numbers & Part/ASIN Codes";
   return `<div class="fix-content-card" aria-label="${escapeHtml(heading)}">
     <h2 class="fix-section-h2">${escapeHtml(heading)}</h2>
-    <p style="font-size:0.9rem; color:var(--text-muted); margin-bottom:12px;">Match the sticker on the back panel, battery bay, or retail listing (Model / Part / Amazon ASIN code) to confirm exact compatibility:</p>
+    <p style="font-size:0.9rem; color:var(--text-muted); margin-bottom:12px;">Match the sticker on the back panel, battery bay, or retail listing (Model / Part / ASIN code) to confirm exact compatibility:</p>
     <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(240px, 1fr)); gap:12px;">
       <div style="background:var(--ivory); border:1px solid rgba(201,162,39,0.45); border-radius:10px; padding:12px 14px;">
         <div style="font-size:0.78rem; font-weight:700; text-transform:uppercase; letter-spacing:0.04em; color:var(--navy-deep); margin-bottom:8px;">Compatible Model Numbers</div>
@@ -236,6 +541,15 @@ function buildCompatibleModelAsinHtml(brand, group, model, compatibleModels, par
   </div>`;
 }
 
+function buildPartsToolsHtml(partsList) {
+  return `<div class="fix-content-card" aria-label="Parts &amp; Tools Needed">
+    <h2 class="fix-section-h2">Parts &amp; Tools Needed</h2>
+    <ul class="fix-causes-list">
+      ${partsList.map(item => `<li>${escapeHtml(item)}</li>`).join("")}
+    </ul>
+  </div>`;
+}
+
 function renderLinksHtml(list) {
   return list.map(s => {
     const labelHtml = s.label
@@ -245,13 +559,15 @@ function renderLinksHtml(list) {
   }).join("");
 }
 
-function buildRelatedSameBrandCategoryHtml(currentPath, brand, group) {
-  const rel = getRelatedSameBrandCategoryLinks(currentPath, brand, group, 4);
-  const first2 = rel.links.slice(0, 2);
-  const next2 = rel.links.slice(2, 4);
+function buildRelatedSameBrandCategoryHtml(currentPath, brand, group, catHint) {
+  const rel = getRelatedSameBrandCategoryLinks(currentPath, brand, group, catHint, 6);
+  const col1 = rel.links.slice(0, 2);
+  const col2 = rel.links.slice(2, 4);
+  const col3 = rel.links.slice(4, 6);
   return `<div class="internal-links-wrap" aria-label="Related ${escapeHtml(brand)} &amp; ${escapeHtml(rel.catTitle)} Error Codes" data-related-count="${rel.links.length}">
-      <div class="internal-link-card"><h4>Related ${escapeHtml(brand)} &amp; ${escapeHtml(rel.catTitle)} Guides</h4><ul class="internal-link-list">${renderLinksHtml(first2)}</ul></div>
-      <div class="internal-link-card"><h4>More ${escapeHtml(rel.catTitle)} Error Code Fixes</h4><ul class="internal-link-list">${renderLinksHtml(next2)}</ul></div>
+      <div class="internal-link-card"><h4>Related ${escapeHtml(brand)} Fixes</h4><ul class="internal-link-list">${renderLinksHtml(col1)}</ul></div>
+      <div class="internal-link-card"><h4>Same ${escapeHtml(rel.catTitle)} Guides</h4><ul class="internal-link-list">${renderLinksHtml(col2)}</ul></div>
+      <div class="internal-link-card"><h4>Popular ${escapeHtml(rel.catTitle)} Codes</h4><ul class="internal-link-list">${renderLinksHtml(col3)}</ul></div>
     </div>`;
 }
 
@@ -265,7 +581,12 @@ function buildSafetyDisclaimerHtml() {
     </div>`;
 }
 
-function applySeoShell(baseHtml, { lang, metaTitle, metaDescription, canonicalUrl, schemaJson, modalTitleHtml, fixBodyHtml, hreflangExtra }) {
+function injectRobotsMeta(html, content) {
+  let out = html.replace(/<meta\s+name=["']robots["'][^>]*>/gi, "");
+  return out.replace("<head>", `<head><meta name="robots" content="${escapeHtml(content)}" />`);
+}
+
+function applySeoShell(baseHtml, { lang, metaTitle, metaDescription, canonicalUrl, schemaJson, modalTitleHtml, fixBodyHtml, hreflangExtra, robotsContent }) {
   let out = baseHtml;
   if (lang && lang !== "en") {
     out = out.replace(/<html lang="[^"]*">/i, `<html lang="${escapeHtml(lang)}">`);
@@ -278,12 +599,16 @@ function applySeoShell(baseHtml, { lang, metaTitle, metaDescription, canonicalUr
   out = out.replace(/<meta property="og:url" content="[^"]*"\s*\/?>/i, `<meta property="og:url" content="${escapeHtml(canonicalUrl)}" />`);
   out = out.replace(/<meta name="twitter:title" content="[^"]*"\s*\/?>/i, `<meta name="twitter:title" content="${escapeHtml(metaTitle)}" />`);
   out = out.replace(/<meta name="twitter:description" content="[^"]*"\s*\/?>/i, `<meta name="twitter:description" content="${escapeHtml(metaDescription)}" />`);
-  out = out.replace("</head>", `${hreflangExtra || ""}<script id="dynamicFixSchema" type="application/ld+json">${schemaJson}</script></head>`);
+  if (robotsContent) {
+    out = injectRobotsMeta(out, robotsContent);
+  }
+  if (schemaJson) {
+    out = out.replace("</head>", `${hreflangExtra || ""}<script id="dynamicFixSchema" type="application/ld+json">${schemaJson}</script></head>`);
+  } else if (hreflangExtra) {
+    out = out.replace("</head>", `${hreflangExtra}</head>`);
+  }
 
-  // Ensure single semantic <h1> matching the target SSR page
   out = out.replace(/<h1 id="i18nHeroTitle"([^>]*)>([\s\S]*?)<\/h1>/i, `<h2 id="i18nHeroTitle"$1>$2</h2>`);
-
-  // Pre-open modal & clear closed-state hidden / aria-hidden attributes
   out = out.replace(
     /<div id="royalModalBackdrop" class="modal-backdrop"[^>]*>/i,
     '<div id="royalModalBackdrop" class="modal-backdrop open" role="dialog" aria-modal="true" aria-labelledby="royalModalTitle" onclick="handleBackdropClick(event)">'
@@ -300,20 +625,33 @@ function applySeoShell(baseHtml, { lang, metaTitle, metaDescription, canonicalUr
   return out;
 }
 
-function renderCuratedGuideHtml(baseHtml, guide) {
+function renderCuratedGuideHtml(baseHtml, guide, robotsContent) {
+  const brandShort = guide.slug === "/fix/error-code-minus-11" ? "Apple / Router" : guide.brand;
+  const groupShort = guide.slug === "/fix/error-code-minus-11" ? "macOS & Wi-Fi" : guide.group;
+  const codeShort = guide.slug === "/fix/foxsky-washing-machine-error-codes" ? "E1–UE" : (guide.slug === "/fix/error-code-minus-11" ? "-11" : guide.code);
+  const metaTitle = buildFixTitle({ brand: brandShort, group: groupShort, code: codeShort });
+  const metaDescription = buildMetaDesc145to155({
+    brand: brandShort,
+    group: groupShort,
+    code: codeShort,
+    meaning: guide.meaning
+  });
+  const faqs = buildFourFaqs({ ...guide, brand: brandShort, group: groupShort, code: codeShort });
+  const partsTools = buildPartsAndToolsList({ ...guide, cat: detectHubCategory(brandShort, groupShort, guide.slug) });
+
   const schemaJson = JSON.stringify({
     "@context": "https://schema.org",
     "@graph": [
       {
         "@type": "HowTo",
-        name: guide.metaTitle,
-        description: guide.metaDescription,
+        name: metaTitle,
+        description: metaDescription,
         totalTime: "PT5M",
         step: guide.steps.map((text, idx) => ({ "@type": "HowToStep", position: idx + 1, text }))
       },
       {
         "@type": "FAQPage",
-        mainEntity: guide.faqs.map(f => ({
+        mainEntity: faqs.map(f => ({
           "@type": "Question",
           name: f.q,
           acceptedAnswer: { "@type": "Answer", text: f.a }
@@ -322,7 +660,7 @@ function renderCuratedGuideHtml(baseHtml, guide) {
     ]
   });
 
-  const modalTitleHtml = `<span translate="no" class="error-code-tag notranslate">${escapeHtml(guide.code)}</span> ${escapeHtml(guide.brand)} — ${escapeHtml(guide.group)}`;
+  const modalTitleHtml = `<span translate="no" class="error-code-tag notranslate">${escapeHtml(codeShort)}</span> ${escapeHtml(guide.brand)} — ${escapeHtml(guide.group)}`;
 
   const errorTableHtml = Array.isArray(guide.errorCodesTable) && guide.errorCodesTable.length
     ? `<div class="fix-content-card">
@@ -346,7 +684,10 @@ function renderCuratedGuideHtml(baseHtml, guide) {
     : "";
 
   const fixBodyHtml = `<div style="max-width:1000px; margin:0 auto;">
-    <h1 class="fix-h1">${escapeHtml(guide.metaTitle.replace(/\s*[—–-]\s*Error Fix Guide$/i, ""))} — Error Fix Guide</h1>
+    <nav aria-label="Breadcrumb" style="font-size:0.84rem; color:var(--text-muted); margin-bottom:10px;">
+      <a href="/" style="color:var(--navy-deep); font-weight:700; text-decoration:none;" onclick="event.preventDefault(); closeRoyalModal();">Home</a> &rsaquo; <span>${escapeHtml(brandShort)} ${escapeHtml(codeShort)} Fix</span>
+    </nav>
+    <h1 class="fix-h1">${escapeHtml(metaTitle)}</h1>
     <div class="fix-last-updated-bar">
       <span><strong>Last Updated:</strong> <time id="fixLastUpdatedDate">${escapeHtml(guide.lastUpdated || "Dec 2026")}</time></span>
       <span><span class="badge-verified">Verified Official Manual Fix</span></span>
@@ -355,20 +696,19 @@ function renderCuratedGuideHtml(baseHtml, guide) {
     ${errorTableHtml}
     ${resetBoxHtml}
     <div class="fix-content-card">
-      <h2 class="fix-section-h2">Why This Error Comes?</h2>
+      <h2 class="fix-section-h2">Root Cause Explanation — Why ${escapeHtml(codeShort)} Appears</h2>
       <ul class="fix-causes-list">${guide.causes.map(c => `<li>${escapeHtml(c)}</li>`).join("")}</ul>
     </div>
     <div style="margin-bottom:22px;">
-      <h2 class="fix-section-h2">Step-by-Step DIY Troubleshooting Guide</h2>
-      <div style="display:grid; gap:14px;">
-        <div style="background:var(--navy-deep); color:var(--white); border:1px solid var(--gold); border-radius:var(--radius-md); padding:18px;">
-          <div style="margin-bottom:14px;"><strong style="color:var(--gold-light); font-size:1.02rem;">Follow All ${guide.steps.length} Verified Steps</strong></div>
-          <div style="display:grid; gap:10px;">
-            ${guide.steps.map((st, idx) => `<div class="step-item-row"><div style="font-size:0.91rem; color:#F1F5F9; line-height:1.55;"><strong style="color:var(--gold-light);">Step ${idx + 1}:</strong> ${escapeHtml(st)}</div></div>`).join("")}
-          </div>
+      <h2 class="fix-section-h2">3-Step DIY Fix &amp; Reset Procedure</h2>
+      <div style="background:var(--navy-deep); color:var(--white); border:1px solid var(--gold); border-radius:var(--radius-md); padding:18px;">
+        <div style="margin-bottom:14px;"><strong style="color:var(--gold-light); font-size:1.02rem;">Follow All ${guide.steps.length} Verified Steps</strong></div>
+        <div style="display:grid; gap:10px;">
+          ${guide.steps.map((st, idx) => `<div class="step-item-row"><div style="font-size:0.91rem; color:#F1F5F9; line-height:1.55;"><strong style="color:var(--gold-light);">Step ${idx + 1}:</strong> ${escapeHtml(st)}</div></div>`).join("")}
         </div>
       </div>
     </div>
+    ${buildPartsToolsHtml(partsTools)}
     ${buildCompatibleModelAsinHtml(guide.brand, guide.group, guide.model, guide.compatibleModels, guide.partAsinCodes)}
     <div class="fix-tech-box">
       <h2 class="fix-section-h2" style="margin-bottom:8px;">When to Call Technician?</h2>
@@ -379,27 +719,142 @@ function renderCuratedGuideHtml(baseHtml, guide) {
       <ul class="fix-avoid-list">${guide.avoidTips.map(t => `<li>${escapeHtml(t)}</li>`).join("")}</ul>
     </div>
     <div class="fix-content-card">
-      <h2 class="fix-section-h2">Frequently Asked Questions</h2>
-      <div class="fix-faq-list">${guide.faqs.map(f => `<div class="fix-faq-item"><div class="fix-faq-q">${escapeHtml(f.q)}</div><div class="fix-faq-a">${escapeHtml(f.a)}</div></div>`).join("")}</div>
+      <h2 class="fix-section-h2">Frequently Asked Questions (${faqs.length})</h2>
+      <div class="fix-faq-list">${faqs.map(f => `<div class="fix-faq-item"><div class="fix-faq-q">${escapeHtml(f.q)}</div><div class="fix-faq-a">${escapeHtml(f.a)}</div></div>`).join("")}</div>
     </div>
     ${buildSafetyDisclaimerHtml()}
-    ${buildRelatedSameBrandCategoryHtml(guide.slug, guide.brand, guide.group)}
+    ${buildRelatedSameBrandCategoryHtml(guide.slug, brandShort, groupShort, detectHubCategory(brandShort, groupShort, guide.slug))}
   </div>`;
 
   return applySeoShell(baseHtml, {
     lang: guide.lang || "en",
-    metaTitle: guide.metaTitle,
-    metaDescription: guide.metaDescription,
-    canonicalUrl: guide.canonicalUrl,
+    metaTitle,
+    metaDescription,
+    canonicalUrl: `${CANONICAL_ORIGIN}${guide.slug}`,
     schemaJson,
     modalTitleHtml,
-    fixBodyHtml
+    fixBodyHtml,
+    robotsContent
   });
 }
 
-function renderDanishHubHtml(baseHtml, hub, reqPath) {
+function renderCuratedCatalogEntryHtml(baseHtml, entry, robotsContent) {
+  const canonicalUrl = `${CANONICAL_ORIGIN}${entry.slug}`;
+  const brand = entry.brand || "Device";
+  const group = entry.group || "Appliance";
+  const model = entry.model || `${brand} ${group} Series`;
+  const code = entry.code || "Error";
+  const meaning = entry.meaning || `${code} Diagnostic Fault`;
+  const metaTitle = buildFixTitle({ brand, group, code });
+  const metaDescription = buildMetaDesc145to155({ brand, group, code, meaning });
+
+  const causes = Array.isArray(entry.causes) && entry.causes.length
+    ? entry.causes
+    : [
+        `Primary sensor, intake filter, or signal line on the ${brand} ${model} is obstructed, loose, or oxidized.`,
+        `Sudden household power fluctuation latched the ${brand} ${group} control board into fault ${code}.`,
+        `Wiring harness plug or external cable connector between sub-assemblies requires firm re-seating.`,
+        `Internal safety threshold triggered ${meaning} to prevent overheating or motor stress.`
+      ];
+  const steps = Array.isArray(entry.steps) && entry.steps.length
+    ? entry.steps
+    : [
+        `Switch off the ${brand} ${group} and disconnect mains power (and water/gas lines if applicable) for 5 full minutes to reset the PCB.`,
+        `Inspect and clean external filters, vents, hoses, and connectors linked to ${meaning}, re-seating every plug firmly.`,
+        `Restore power directly to a grounded wall socket and run a short confirmation cycle to verify ${code} stays cleared.`
+      ];
+  const partsTools = buildPartsAndToolsList(entry);
+  const faqs = buildFourFaqs(entry);
+  const stillNotFixed = entry.stillNotFixed || `Call a certified ${brand} service technician if error code ${code} immediately returns after completing all three steps or if breakers trip.`;
+  const step3Check = entry.step3Check || `Run a 5-minute confirmation cycle under normal operating load and verify error code ${code} stays off the display.`;
+
+  const schemaJson = JSON.stringify({
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "HowTo",
+        name: metaTitle,
+        description: metaDescription,
+        totalTime: "PT3M",
+        step: steps.map((text, idx) => ({ "@type": "HowToStep", position: idx + 1, text }))
+      },
+      {
+        "@type": "FAQPage",
+        mainEntity: faqs.map(f => ({
+          "@type": "Question",
+          name: f.q,
+          acceptedAnswer: { "@type": "Answer", text: f.a }
+        }))
+      }
+    ]
+  });
+
+  const modalTitleHtml = `<span translate="no" class="error-code-tag notranslate">${escapeHtml(code)}</span> ${escapeHtml(brand)} — ${escapeHtml(group)}`;
+
+  const fixBodyHtml = `<div style="max-width:1000px; margin:0 auto;">
+    <nav aria-label="Breadcrumb" style="font-size:0.84rem; color:var(--text-muted); margin-bottom:10px;">
+      <a href="/" style="color:var(--navy-deep); font-weight:700; text-decoration:none;" onclick="event.preventDefault(); closeRoyalModal();">Home</a> &rsaquo; <span>${escapeHtml(brand)} ${escapeHtml(group)} ${escapeHtml(code)}</span>
+    </nav>
+    <h1 class="fix-h1">${escapeHtml(metaTitle)}</h1>
+    <div class="fix-last-updated-bar">
+      <span><strong>Last Updated:</strong> <time id="fixLastUpdatedDate">Dec 2026</time></span>
+      <span><span class="badge-verified">Verified Official Manual Fix</span></span>
+    </div>
+    <p class="fix-intro-para">${escapeHtml(entry.step1Problem || `When your ${brand} ${group} displays error code ${code}, it indicates ${meaning}.`)} The diagnostic controller paused operation to protect internal components, and in most households you can clear it safely at home in three steps.</p>
+    <div class="table-responsive" style="margin-bottom:22px;">
+      <table class="royal-table">
+        <thead><tr><th>Brand</th><th>Appliance</th><th>Compatible Series</th><th>Error Code</th><th>Meaning</th><th>Status</th></tr></thead>
+        <tbody><tr><td><strong>${escapeHtml(brand)}</strong></td><td>${escapeHtml(group)}</td><td><code translate="no" class="notranslate">${escapeHtml(model)}</code></td><td><span translate="no" class="error-code-tag notranslate">${escapeHtml(code)}</span></td><td><strong>${escapeHtml(meaning)}</strong></td><td><span class="badge-verified">Verified</span></td></tr></tbody>
+      </table>
+    </div>
+    <div class="fix-content-card">
+      <h2 class="fix-section-h2">Root Cause Explanation — Why ${escapeHtml(brand)} ${escapeHtml(code)} Occurs</h2>
+      <ul class="fix-causes-list">${causes.map(c => `<li>${escapeHtml(c)}</li>`).join("")}</ul>
+    </div>
+    <div style="margin-bottom:22px;">
+      <h2 class="fix-section-h2">3-Step DIY Fix for ${escapeHtml(brand)} ${escapeHtml(group)} ${escapeHtml(code)}</h2>
+      <div style="display:grid; gap:14px;">
+        <div style="background:var(--navy-deep); color:var(--white); border:1px solid var(--gold); border-radius:var(--radius-md); padding:18px;">
+          <div style="margin-bottom:14px;"><strong style="color:var(--gold-light); font-size:1.02rem;">Follow All 3 Verified Steps</strong></div>
+          <div style="display:grid; gap:10px;">
+            ${steps.map((st, idx) => `<div class="step-item-row"><div style="font-size:0.91rem; color:#F1F5F9; line-height:1.55;"><strong style="color:var(--gold-light);">Step ${idx + 1}:</strong> ${escapeHtml(st)}</div></div>`).join("")}
+          </div>
+        </div>
+        <div style="background:var(--verified-green-bg); border:1px solid var(--verified-green); border-radius:var(--radius-md); padding:16px;">
+          <strong style="color:var(--verified-green); font-size:0.98rem;">Verification Check</strong>
+          <p style="font-size:0.92rem; line-height:1.65; color:var(--text-main); margin-top:6px;">${escapeHtml(step3Check)}</p>
+        </div>
+      </div>
+    </div>
+    ${buildPartsToolsHtml(partsTools)}
+    ${buildCompatibleModelAsinHtml(brand, group, model)}
+    <div class="fix-tech-box">
+      <h2 class="fix-section-h2" style="margin-bottom:8px;">When to Call Technician?</h2>
+      <p style="margin-bottom:6px;">${escapeHtml(stillNotFixed)}</p>
+    </div>
+    <div class="fix-content-card">
+      <h2 class="fix-section-h2">Frequently Asked Questions (${faqs.length})</h2>
+      <div class="fix-faq-list">${faqs.map(f => `<div class="fix-faq-item"><div class="fix-faq-q">${escapeHtml(f.q)}</div><div class="fix-faq-a">${escapeHtml(f.a)}</div></div>`).join("")}</div>
+    </div>
+    ${buildSafetyDisclaimerHtml()}
+    ${buildRelatedSameBrandCategoryHtml(entry.slug, brand, group, entry.cat)}
+  </div>`;
+
+  return applySeoShell(baseHtml, {
+    lang: "en",
+    metaTitle,
+    metaDescription,
+    canonicalUrl,
+    schemaJson,
+    modalTitleHtml,
+    fixBodyHtml,
+    robotsContent
+  });
+}
+
+function renderDanishHubHtml(baseHtml, hub, reqPath, robotsContent) {
   const cleanPath = "/" + String(reqPath || hub.slug).split("?")[0].replace(/^\/+/, "").replace(/\/+$/, "");
-  const canonicalUrl = `https://www.errorcodefix.org${cleanPath === "/da" ? hub.slug : cleanPath}`;
+  const canonicalUrl = `${CANONICAL_ORIGIN}${hub.slug}`;
   const schemaJson = JSON.stringify({
     "@context": "https://schema.org",
     "@graph": [
@@ -457,7 +912,7 @@ function renderDanishHubHtml(baseHtml, hub, reqPath) {
       <div class="fix-faq-list">${hub.faqs.map(f => `<div class="fix-faq-item"><div class="fix-faq-q">${escapeHtml(f.q)}</div><div class="fix-faq-a">${escapeHtml(f.a)}</div></div>`).join("")}</div>
     </div>
     ${buildSafetyDisclaimerHtml()}
-    ${buildRelatedSameBrandCategoryHtml(cleanPath, "Hvidevarer", "Washing Machine")}
+    ${buildRelatedSameBrandCategoryHtml(cleanPath, "Bosch", "Washing Machine", "appliances")}
   </div>`;
 
   const hreflangExtra = `<link rel="alternate" hreflang="da" href="${escapeHtml(canonicalUrl)}" />`;
@@ -470,11 +925,12 @@ function renderDanishHubHtml(baseHtml, hub, reqPath) {
     schemaJson,
     modalTitleHtml,
     fixBodyHtml,
-    hreflangExtra
+    hreflangExtra,
+    robotsContent
   });
 }
 
-function renderTrustPageHtml(baseHtml, page) {
+function renderTrustPageHtml(baseHtml, page, robotsContent) {
   const schemaJson = JSON.stringify({
     "@context": "https://schema.org",
     "@graph": [
@@ -486,14 +942,14 @@ function renderTrustPageHtml(baseHtml, page) {
         publisher: {
           "@type": "Organization",
           name: "errorcodefix.org",
-          url: "https://www.errorcodefix.org/",
+          url: `${CANONICAL_ORIGIN}/`,
           email: "info@errorcodefix.org"
         }
       },
       {
         "@type": "BreadcrumbList",
         itemListElement: [
-          { "@type": "ListItem", position: 1, name: "Home", item: "https://www.errorcodefix.org/" },
+          { "@type": "ListItem", position: 1, name: "Home", item: `${CANONICAL_ORIGIN}/` },
           { "@type": "ListItem", position: 2, name: page.h1, item: page.canonicalUrl }
         ]
       }
@@ -539,12 +995,13 @@ function renderTrustPageHtml(baseHtml, page) {
     canonicalUrl: page.canonicalUrl,
     schemaJson,
     modalTitleHtml,
-    fixBodyHtml
+    fixBodyHtml,
+    robotsContent
   });
 }
 
-function renderCategoryHubHtml(baseHtml, cat, allCats) {
-  const canonicalUrl = `https://www.errorcodefix.org${cat.slug}`;
+function renderCategoryHubHtml(baseHtml, cat, allCats, robotsContent) {
+  const canonicalUrl = `${CANONICAL_ORIGIN}${cat.slug}`;
   const faqs = [
     {
       q: `How do I fix a ${cat.name} error code safely?`,
@@ -571,7 +1028,7 @@ function renderCategoryHubHtml(baseHtml, cat, allCats) {
           "@type": "ListItem",
           position: idx + 1,
           name: `${f.brand} ${f.model} ${f.code}`,
-          url: `https://www.errorcodefix.org${f.slug}`
+          url: `${CANONICAL_ORIGIN}${f.slug}`
         }))
       },
       {
@@ -624,170 +1081,78 @@ function renderCategoryHubHtml(baseHtml, cat, allCats) {
     canonicalUrl,
     schemaJson,
     modalTitleHtml,
-    fixBodyHtml
+    fixBodyHtml,
+    robotsContent
   });
 }
 
-export function renderFixHtml(baseHtml, reqPath) {
-  const normPath = "/" + String(reqPath || "").split("?")[0].replace(/^\/+/, "").replace(/\/+$/, "").toLowerCase();
-  const hiData = loadHighIntentData();
-  const tcData = loadTrustAndCategories();
-
-  if (normPath === "/hi" || normPath.startsWith("/hi/")) {
-    let out = baseHtml;
-    out = out.replace(/<html lang="[^"]*">/i, `<html lang="hi">`);
-    out = out.replace(/<title>[\s\S]*?<\/title>/i, `<title>किसी भी उपकरण और डिवाइस का एरर कोड 3 आसान चरणों में ठीक करें (2026) | errorcodefix.org</title>`);
-    out = out.replace(/<link rel="canonical" href="[^"]*"\s*\/?>/i, `<link rel="canonical" href="https://www.errorcodefix.org/hi" />`);
-    out = out.replace(/<meta property="og:url" content="[^"]*"\s*\/?>/i, `<meta property="og:url" content="https://www.errorcodefix.org/hi" />`);
-    out = out.replace("</head>", `<link rel="alternate" hreflang="hi" href="https://www.errorcodefix.org/hi" /></head>`);
-    return out;
-  }
-  if (tcData.trustPages && tcData.trustPages[normPath]) {
-    return renderTrustPageHtml(baseHtml, tcData.trustPages[normPath]);
-  }
-  if (normPath.startsWith("/category/") && Array.isArray(tcData.categories)) {
-    const matchedCat = tcData.categories.find(c =>
-      c.slug === normPath || (Array.isArray(c.aliases) && c.aliases.includes(normPath))
-    );
-    if (matchedCat) {
-      return renderCategoryHubHtml(baseHtml, matchedCat, tcData.categories);
-    }
-  }
-  if (hiData.guides && hiData.guides[normPath]) {
-    return renderCuratedGuideHtml(baseHtml, hiData.guides[normPath]);
-  }
-  if ((normPath === "/da" || normPath.startsWith("/da/")) && hiData.danishApplianceHub) {
-    return renderDanishHubHtml(baseHtml, hiData.danishApplianceHub, normPath);
-  }
-
-  const { cleanPath, brand, group, model, code } = parseFixSlug(reqPath);
-  const canonicalPath = cleanPath.toLowerCase();
-  const canonicalUrl = `https://www.errorcodefix.org${canonicalPath}`;
-  const metaTitle = `${brand} ${group} ${model} ${code} Error Fix - errorcodefix.org`;
-  const metaDescription = `Fix ${brand} ${group} ${model} ${code} Error in 3 minutes. Official manual steps, causes, and solution on errorcodefix.org. No technician needed.`;
-  const meaning = `${code} Diagnostic Fault`;
-
-  const causes = [
-    `Primary sensor, intake filter, or signal line attached to the ${brand} ${model} is obstructed, loose, or oxidized.`,
-    `Temporary microcontroller latch or sudden household power voltage fluctuation triggered error ${code}.`,
-    `Internal safety threshold (temperature, pressure, load, or communication timeout) exceeded normal ${group} operating limits.`,
-    `Control harness plug or external cable port between sub-assemblies needs re-seating and pin inspection.`,
-    `Firmware state or calibration memory requires a 5-minute full power-off discharge reset to clear ${code}.`
-  ];
-
-  const steps = [
-    `Switch off the ${brand} ${group} (${model}) completely and unplug it from the wall outlet for 5 full minutes to discharge internal capacitors and reset the control board.`,
-    `Inspect and clean any accessible filters, vents, cables, trays, or external connectors related to ${meaning}, ensuring every plug is seated firmly without moisture or debris.`,
-    `Reconnect mains power directly to a stable socket, start a standard operating cycle, and verify that error code ${code} clears from the panel.`
-  ];
-
-  const tips = [
-    `Clean intake filters, cooling vents, and connector contacts on your ${brand} ${model} once a month to stop recurring ${code} alerts.`,
-    `Connect the ${group} through a properly grounded surge-protected socket so voltage spikes cannot lock the controller.`,
-    `Keep firmware and accessory cables in good condition and avoid interrupting mid-cycle operations.`
-  ];
-
-  const faqs = [
-    {
-      q: `What does ${code} mean on ${brand} ${group} ${model}?`,
-      a: `Error ${code} on your ${brand} ${group} (${model}) indicates a ${meaning}. It is a built-in diagnostic safeguard triggered when a sensor, connection, or operating threshold moves outside factory limits.`
-    },
-    {
-      q: `How to fix ${code} on ${brand} ${group} ${model}?`,
-      a: `First power off and unplug the ${brand} ${model} for 5 minutes to reset the controller. Next inspect and clean external filters, vents, hoses, or cable ports, then restart a normal cycle to confirm ${code} stays cleared.`
-    },
-    {
-      q: `Is it safe to keep using my ${brand} ${model} while ${code} is flashing?`,
-      a: `No. Clear error ${code} before continuing normal operation. Ignoring repeated protective fault codes can overheat components or worsen minor sensor or wiring issues.`
-    }
-  ];
-
-  const schemaJson = JSON.stringify({
-    "@context": "https://schema.org",
-    "@graph": [
-      {
-        "@type": "HowTo",
-        name: metaTitle,
-        description: metaDescription,
-        totalTime: "PT3M",
-        step: steps.map((text, idx) => ({ "@type": "HowToStep", position: idx + 1, text }))
-      },
-      {
-        "@type": "FAQPage",
-        mainEntity: faqs.map(f => ({
-          "@type": "Question",
-          name: f.q,
-          acceptedAnswer: { "@type": "Answer", text: f.a }
-        }))
-      }
-    ]
-  });
-
-  const modalTitleHtml = `<span translate="no" class="error-code-tag notranslate">${escapeHtml(code)}</span> ${escapeHtml(brand)} <span translate="no" class="notranslate">${escapeHtml(model)}</span> (${escapeHtml(group)})`;
-
-  const fixBodyHtml = `<div style="max-width:1000px; margin:0 auto;">
-    <h1 class="fix-h1">${escapeHtml(group)} ${escapeHtml(brand)} <span translate="no" class="notranslate">${escapeHtml(model)}</span> <span translate="no" class="notranslate">${escapeHtml(code)}</span> Error Fix</h1>
-    <div class="fix-last-updated-bar">
-      <span><strong>Last Updated:</strong> <time id="fixLastUpdatedDate">Dec 2026</time></span>
-      <span><span class="badge-verified">Verified Official Manual Fix</span></span>
+function renderNotFoundHtml(baseHtml, normPath) {
+  const modalTitleHtml = `<span translate="no" class="error-code-tag notranslate">404</span> Error Code Guide Not Found`;
+  const fixBodyHtml = `<main style="max-width:820px; margin:0 auto; text-align:center; padding:12px 0;">
+    <h1 class="fix-h1">404 — Error Code Guide Not Found</h1>
+    <p class="fix-intro-para" style="text-align:left;">The page <code translate="no" class="notranslate">${escapeHtml(normPath)}</code> does not match an active verified guide in our curated index. Use the 3-step error lookup on the homepage or browse our verified device hubs below.</p>
+    <div style="display:flex; flex-wrap:wrap; justify-content:center; gap:12px; margin:22px 0;">
+      <a href="/" class="btn-gold" style="text-decoration:none;">Return to Error Lookup</a>
+      <a href="/category/washing-machine" class="btn-gold" style="text-decoration:none; background:var(--ivory); border:1px solid var(--gold);">Washing Machine Hub</a>
+      <a href="/category/air-conditioner" class="btn-gold" style="text-decoration:none; background:var(--ivory); border:1px solid var(--gold);">Air Conditioner Hub</a>
     </div>
-    <p class="fix-intro-para">When your <strong>${escapeHtml(brand)} ${escapeHtml(group)}</strong> (<span translate="no" class="notranslate">${escapeHtml(model)}</span>) shows error code <strong translate="no" class="notranslate">${escapeHtml(code)}</strong>, it means <strong>${escapeHtml(meaning)}</strong>. In simple terms, the built-in diagnostic controller detected an abnormal operating reading and paused the device to protect sensitive internal hardware from further stress. The good news is that this fault is frequently caused by a simple blockage, loose connection, or temporary sensor glitch you can safely inspect and fix at home in under three minutes.</p>
-    <div class="table-responsive" style="margin-bottom:22px;">
-      <table class="royal-table">
-        <thead><tr><th>Category</th><th>Brand</th><th>Model</th><th>Error Code</th><th>Meaning</th><th>Status</th></tr></thead>
-        <tbody><tr><td>${escapeHtml(group)}</td><td><strong>${escapeHtml(brand)}</strong></td><td><code translate="no" class="notranslate">${escapeHtml(model)}</code></td><td><span translate="no" class="error-code-tag notranslate">${escapeHtml(code)}</span></td><td><strong>${escapeHtml(meaning)}</strong></td><td><span class="badge-verified">Verified</span></td></tr></tbody>
-      </table>
-    </div>
-    <div class="fix-content-card">
-      <h2 class="fix-section-h2">Why This Error Comes?</h2>
-      <ul class="fix-causes-list">${causes.map(c => `<li>${escapeHtml(c)}</li>`).join("")}</ul>
-    </div>
-    <div style="margin-bottom:22px;">
-      <h2 class="fix-section-h2">3-Step Fix for ${escapeHtml(brand)} <span translate="no" class="notranslate">${escapeHtml(model)}</span> <span translate="no" class="notranslate">${escapeHtml(code)}</span></h2>
-      <div style="display:grid; gap:14px;">
-        <div style="background:var(--ivory); border:1px solid var(--gold); border-radius:var(--radius-md); padding:16px;">
-          <strong style="color:var(--navy-deep); font-size:0.98rem;">Step 1: What Happened &amp; Safe Power Reset</strong>
-          <p style="font-size:0.92rem; line-height:1.65; margin-top:6px;">${escapeHtml(steps[0])}</p>
-        </div>
-        <div style="background:var(--navy-deep); color:var(--white); border:1px solid var(--gold); border-radius:var(--radius-md); padding:18px;">
-          <div style="margin-bottom:14px;"><strong style="color:var(--gold-light); font-size:1.02rem;">Step 2: Follow All 3 Verified Steps</strong></div>
-          <div style="display:grid; gap:10px;">
-            ${steps.map((st, idx) => `<div class="step-item-row"><div style="font-size:0.91rem; color:#F1F5F9; line-height:1.55;"><strong style="color:var(--gold-light);">Step ${idx + 1}:</strong> ${escapeHtml(st)}</div></div>`).join("")}
-          </div>
-        </div>
-        <div style="background:var(--verified-green-bg); border:1px solid var(--verified-green); border-radius:var(--radius-md); padding:16px;">
-          <strong style="color:var(--verified-green); font-size:0.98rem;">Step 3: Verify &amp; Confirm Fix</strong>
-          <p style="font-size:0.92rem; line-height:1.65; color:var(--text-main); margin-top:6px;">Allow the ${escapeHtml(brand)} <span translate="no" class="notranslate">${escapeHtml(model)}</span> to run for five minutes under normal load and verify that code <strong translate="no" class="notranslate">${escapeHtml(code)}</strong> stays cleared without abnormal noise or overheating.</p>
-        </div>
-      </div>
-    </div>
-    ${buildCompatibleModelAsinHtml(brand, group, model)}
-    <div class="fix-tech-box">
-      <h2 class="fix-section-h2" style="margin-bottom:8px;">When to Call Technician?</h2>
-      <p style="margin-bottom:6px;">Call an authorized ${escapeHtml(brand)} service technician if error code <strong translate="no" class="notranslate">${escapeHtml(code)}</strong> immediately returns after completing all three steps or if you detect burning odors, tripped breakers, or leaks.</p>
-      <p>Do not attempt high-voltage PCB or sealed-system internal repairs yourself on the ${escapeHtml(brand)} <span translate="no" class="notranslate">${escapeHtml(model)}</span>.</p>
-    </div>
-    <div class="fix-content-card">
-      <h2 class="fix-section-h2">How to Avoid This Error Again?</h2>
-      <ul class="fix-avoid-list">${tips.map(t => `<li>${escapeHtml(t)}</li>`).join("")}</ul>
-    </div>
-    <div class="fix-content-card">
-      <h2 class="fix-section-h2">Frequently Asked Questions</h2>
-      <div class="fix-faq-list">${faqs.map(f => `<div class="fix-faq-item"><div class="fix-faq-q">${escapeHtml(f.q)}</div><div class="fix-faq-a">${escapeHtml(f.a)}</div></div>`).join("")}</div>
-    </div>
-    ${buildSafetyDisclaimerHtml()}
-    ${buildRelatedSameBrandCategoryHtml(canonicalPath, brand, group)}
-  </div>`;
+  </main>`;
 
   return applySeoShell(baseHtml, {
     lang: "en",
-    metaTitle,
-    metaDescription,
-    canonicalUrl,
-    schemaJson,
+    metaTitle: "404 — Page Not Found | errorcodefix.org",
+    metaDescription: "The requested page was not found. Use errorcodefix.org to look up verified brand and model error code guides across appliances and devices.",
+    canonicalUrl: `${CANONICAL_ORIGIN}/`,
+    schemaJson: "",
     modalTitleHtml,
-    fixBodyHtml
+    fixBodyHtml,
+    robotsContent: "noindex, nofollow"
   });
+}
+
+export function renderFixHtml(baseHtml, reqPath, opts = {}) {
+  const normPath = "/" + String(reqPath || "").split("?")[0].replace(/^\/+/, "").replace(/\/+$/, "").toLowerCase();
+  const hiData = loadHighIntentData();
+  const tcData = loadTrustAndCategories();
+  const { catalog } = getCuratedIndexes();
+  const robotsContent = opts.robotsContent || null;
+
+  if (normPath === "/" || normPath === "/index.html") {
+    return robotsContent ? injectRobotsMeta(baseHtml, robotsContent) : baseHtml;
+  }
+  if (normPath === "/ecf-ops-9x7k") {
+    return injectRobotsMeta(baseHtml, "noindex, nofollow, noarchive");
+  }
+  if (normPath === "/hi") {
+    let out = baseHtml;
+    out = out.replace(/<html lang="[^"]*">/i, `<html lang="hi">`);
+    out = out.replace(/<title>[\s\S]*?<\/title>/i, `<title>किसी भी उपकरण और डिवाइस का एरर कोड 3 आसान चरणों में ठीक करें (2026) | errorcodefix.org</title>`);
+    out = out.replace(/<link rel="canonical" href="[^"]*"\s*\/?>/i, `<link rel="canonical" href="${CANONICAL_ORIGIN}/hi" />`);
+    out = out.replace(/<meta property="og:url" content="[^"]*"\s*\/?>/i, `<meta property="og:url" content="${CANONICAL_ORIGIN}/hi" />`);
+    out = out.replace("</head>", `<link rel="alternate" hreflang="hi" href="${CANONICAL_ORIGIN}/hi" /></head>`);
+    if (robotsContent) out = injectRobotsMeta(out, robotsContent);
+    return out;
+  }
+  if (tcData.trustPages && tcData.trustPages[normPath]) {
+    return renderTrustPageHtml(baseHtml, tcData.trustPages[normPath], robotsContent);
+  }
+  if (normPath.startsWith("/category/") && Array.isArray(tcData.categories)) {
+    const matchedCat = tcData.categories.find(c => c.slug === normPath);
+    if (matchedCat) {
+      return renderCategoryHubHtml(baseHtml, matchedCat, tcData.categories, robotsContent);
+    }
+  }
+  if (normPath === "/da/hvidevare-fejlkode" && hiData.danishApplianceHub) {
+    return renderDanishHubHtml(baseHtml, hiData.danishApplianceHub, normPath, robotsContent);
+  }
+  if (hiData.guides && hiData.guides[normPath]) {
+    return renderCuratedGuideHtml(baseHtml, hiData.guides[normPath], robotsContent);
+  }
+  if (catalog[normPath]) {
+    return renderCuratedCatalogEntryHtml(baseHtml, catalog[normPath], robotsContent);
+  }
+
+  return renderNotFoundHtml(baseHtml, normPath);
 }
 
 let cachedIndexHtml = null;
@@ -808,31 +1173,148 @@ function loadIndexHtml() {
 
 const JUNK_EXT_RE = /\.(php|asp|aspx|jsp|cgi|env|git|sql|bak|zip|tar|gz|rar|7z|log|ini|conf|yml|yaml|map)$/i;
 
+export function resolveRouteSsr(baseHtml, rawUrl, reqHost = "") {
+  const parsedUrl = new URL(rawUrl || "/", CANONICAL_ORIGIN);
+  let targetPath = parsedUrl.searchParams.get("path") || parsedUrl.pathname || "/";
+  try {
+    targetPath = decodeURIComponent(targetPath);
+  } catch {}
+  targetPath = String(targetPath || "/").split("?")[0];
+  const hadTrailingSlash = targetPath.length > 1 && targetPath.endsWith("/");
+  const cleanedRaw = targetPath.replace(/^\/+/, "").replace(/\/+$/, "");
+  const normPath = cleanedRaw ? "/" + cleanedRaw.toLowerCase() : "/";
+
+  const rawHostOnly = String(reqHost || "").split(":")[0].trim().toLowerCase();
+  const isNonWwwApex = rawHostOnly === "errorcodefix.org";
+  const isParameterized =
+    parsedUrl.searchParams.has("lang") ||
+    parsedUrl.searchParams.has("cc") ||
+    parsedUrl.searchParams.get("__param") === "1";
+
+  // 1. Deleted sharded / obsolete sitemaps -> HTTP 410 Gone
+  if (normPath === "/__gone_sitemap" || /^\/sitemap-\d+\.xml$/i.test(normPath) || normPath === "/sitemap-auto-updates.xml") {
+    return {
+      status: 410,
+      headers: {
+        "Content-Type": "text/plain; charset=utf-8",
+        "X-Robots-Tag": "noindex, nofollow",
+        "Cache-Control": "public, max-age=86400"
+      },
+      body: "410 Gone — Sitemap consolidated to https://www.errorcodefix.org/sitemap.xml"
+    };
+  }
+
+  // 2. Junk & exploit scans -> HTTP 404 noindex
+  if (JUNK_EXT_RE.test(normPath) || /^\/(wp-admin|wp-login|wp-content|xmlrpc\.php)/i.test(normPath)) {
+    return {
+      status: 404,
+      headers: {
+        "Content-Type": "text/plain; charset=utf-8",
+        "X-Robots-Tag": "noindex, nofollow"
+      },
+      body: "Not Found"
+    };
+  }
+
+  const hiData = loadHighIntentData();
+  const tcData = loadTrustAndCategories();
+  const { catalog } = getCuratedIndexes();
+
+  // 3. Determine canonical redirect targets (single-hop 301)
+  let redirectTargetPath = null;
+  if (normPath === "/index.html") {
+    redirectTargetPath = "/";
+  } else if (normPath === "/da") {
+    redirectTargetPath = "/da/hvidevare-fejlkode";
+  } else if (normPath.startsWith("/category/") && Array.isArray(tcData.categories)) {
+    const aliasCat = tcData.categories.find(
+      c => c.slug !== normPath && Array.isArray(c.aliases) && c.aliases.includes(normPath)
+    );
+    if (aliasCat) redirectTargetPath = aliasCat.slug;
+  }
+
+  if (!redirectTargetPath) {
+    redirectTargetPath = findLongSlugRedirectTarget(normPath);
+  }
+
+  // Enforce single-hop 301 on: redirect targets, trailing slashes, or non-www apex host
+  if (redirectTargetPath || hadTrailingSlash || isNonWwwApex) {
+    const finalDestPath = redirectTargetPath || normPath;
+    return {
+      status: 301,
+      headers: {
+        "Location": `${CANONICAL_ORIGIN}${finalDestPath}`,
+        "Cache-Control": "public, max-age=3600, s-maxage=86400"
+      },
+      body: ""
+    };
+  }
+
+  // 4. Verify whether normPath is an active curated route
+  const isKnownTrust = Boolean(tcData.trustPages && tcData.trustPages[normPath]);
+  const isKnownCat = normPath.startsWith("/category/") && Array.isArray(tcData.categories) && tcData.categories.some(c => c.slug === normPath);
+  const isKnownCurated = Boolean(
+    normPath === "/" ||
+    normPath === "/ecf-ops-9x7k" ||
+    normPath === "/hi" ||
+    normPath === "/da/hvidevare-fejlkode" ||
+    isKnownTrust ||
+    isKnownCat ||
+    (hiData.guides && hiData.guides[normPath]) ||
+    catalog[normPath]
+  );
+
+  // 5. Unknown / discontinued permutation URL -> strict HTTP 404 + noindex, nofollow
+  if (!isKnownCurated) {
+    return {
+      status: 404,
+      headers: {
+        "Content-Type": "text/html; charset=utf-8",
+        "X-Robots-Tag": "noindex, nofollow",
+        "Cache-Control": "public, max-age=300"
+      },
+      body: renderNotFoundHtml(baseHtml, normPath)
+    };
+  }
+
+  // 6. Active HTTP 200 route (emit X-Robots-Tag: noindex, follow when ?lang= or ?cc= params are present)
+  const robotsContent =
+    normPath === "/ecf-ops-9x7k"
+      ? "noindex, nofollow, noarchive"
+      : isParameterized
+        ? "noindex, follow"
+        : null;
+
+  const html = renderFixHtml(baseHtml, normPath, { robotsContent });
+  const headers = {
+    "Content-Type": "text/html; charset=utf-8",
+    "Cache-Control": isParameterized
+      ? "private, no-cache, no-store, must-revalidate"
+      : "public, max-age=3600, s-maxage=86400, stale-while-revalidate=604800"
+  };
+  if (normPath === "/ecf-ops-9x7k") {
+    headers["X-Robots-Tag"] = "noindex, nofollow, noarchive";
+  } else if (isParameterized) {
+    headers["X-Robots-Tag"] = "noindex, follow";
+  } else {
+    headers["CDN-Cache-Control"] = "public, s-maxage=86400, stale-while-revalidate=604800";
+  }
+
+  return { status: 200, headers, body: html };
+}
+
 export default function handler(req, res) {
   try {
     const rawUrl = req.url || "/";
-    const parsedUrl = new URL(rawUrl, "https://www.errorcodefix.org");
-    const targetPath = parsedUrl.searchParams.get("path") || parsedUrl.pathname || "/";
-    const normPath = "/" + String(targetPath).replace(/^\/+/, "").replace(/\/+$/, "");
-
-    if (JUNK_EXT_RE.test(normPath) || /^\/(wp-admin|wp-login|wp-content|xmlrpc\.php)/i.test(normPath)) {
-      res.statusCode = 404;
-      res.setHeader("Content-Type", "text/plain; charset=utf-8");
-      res.setHeader("X-Robots-Tag", "noindex");
-      res.end("Not Found");
-      return;
-    }
-
+    const reqHost = (req.headers && (req.headers["x-forwarded-host"] || req.headers.host)) || "";
     const baseHtml = loadIndexHtml();
-    const ssrHtml = normPath === "/" || normPath === "/index.html" || normPath === "/ecf-ops-9x7k"
-      ? baseHtml
-      : renderFixHtml(baseHtml, normPath);
+    const result = resolveRouteSsr(baseHtml, rawUrl, reqHost);
 
-    res.statusCode = 200;
-    res.setHeader("Content-Type", "text/html; charset=utf-8");
-    res.setHeader("Cache-Control", "public, max-age=3600, s-maxage=86400, stale-while-revalidate=604800");
-    res.setHeader("CDN-Cache-Control", "public, s-maxage=86400, stale-while-revalidate=604800");
-    res.end(ssrHtml);
+    res.statusCode = result.status;
+    for (const [k, v] of Object.entries(result.headers || {})) {
+      res.setHeader(k, v);
+    }
+    res.end(result.body);
   } catch (err) {
     res.statusCode = 500;
     res.setHeader("Content-Type", "text/plain; charset=utf-8");

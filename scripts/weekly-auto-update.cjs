@@ -41,7 +41,7 @@ function buildAutoUpdatesSitemapXML(entries, lastMod) {
   const urls = entries
     .map(
       (item) =>
-        `  <url><loc>https://errorcodefix.org/${item.slug}</loc><lastmod>${item.lastUpdated || lastMod}</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>`
+        `  <url><loc>https://www.errorcodefix.org/${item.slug}</loc><lastmod>${item.lastUpdated || lastMod}</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>`
     )
     .join("\n");
   return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls}\n</urlset>\n`;
@@ -61,10 +61,10 @@ function updateSitemapIndexOnDisk(autoEntries, lastMod) {
 
   if (fs.existsSync(indexPath)) {
     let idxXml = fs.readFileSync(indexPath, "utf8");
-    const entryTag = `  <sitemap>\n    <loc>https://errorcodefix.org/sitemap-auto-updates.xml</loc>\n    <lastmod>${lastMod}</lastmod>\n  </sitemap>`;
+    const entryTag = `  <sitemap>\n    <loc>https://www.errorcodefix.org/sitemap-auto-updates.xml</loc>\n    <lastmod>${lastMod}</lastmod>\n  </sitemap>`;
     if (idxXml.includes("sitemap-auto-updates.xml")) {
       idxXml = idxXml.replace(
-        /<sitemap>\s*<loc>https:\/\/errorcodefix\.org\/sitemap-auto-updates\.xml<\/loc>\s*<lastmod>[^<]*<\/lastmod>\s*<\/sitemap>/,
+        /<sitemap>\s*<loc>https:\/\/www\.errorcodefix\.org\/sitemap-auto-updates\.xml<\/loc>\s*<lastmod>[^<]*<\/lastmod>\s*<\/sitemap>/,
         entryTag.trim()
       );
     } else {

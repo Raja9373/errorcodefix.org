@@ -4,7 +4,7 @@ import fs from 'fs';
 import path from 'path';
 import zlib from 'zlib';
 import {defineConfig} from 'vite';
-import {renderFixHtml} from './api/fix.js';
+import {resolveRouteSsr} from './api/fix.js';
 
 const rootDir = import.meta.dirname;
 
@@ -66,8 +66,8 @@ export default defineConfig(() => {
               }
             }
 
-            // Serve XML sitemaps and robots.txt directly from root with proper headers
-            if (/^\/(sitemap|sitemap-index|sitemap-\d+)\.xml$/.test(urlPath)) {
+            // Serve clean curated sitemap.xml & sitemap-index.xml; return 410 for deleted sharded sitemaps
+            if (urlPath === '/sitemap.xml' || urlPath === '/sitemap-index.xml') {
               const xmlFile = path.join(rootDir, urlPath.slice(1));
               if (fs.existsSync(xmlFile)) {
                 res.statusCode = 200;
@@ -76,6 +76,13 @@ export default defineConfig(() => {
                 fs.createReadStream(xmlFile).pipe(res);
                 return;
               }
+            }
+            if (/^\/sitemap-\d+\.xml$/i.test(urlPath) || urlPath === '/sitemap-auto-updates.xml') {
+              res.statusCode = 410;
+              res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+              res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+              res.end('410 Gone — Sitemap consolidated to https://www.errorcodefix.org/sitemap.xml');
+              return;
             }
 
             if (urlPath === '/robots.txt') {
@@ -100,36 +107,28 @@ export default defineConfig(() => {
               return next();
             }
 
-            // Stream the fast minified index.html (with SSR pre-rendered SEO/content for fix routes) + gzip compression
+            // Stream the fast minified index.html (with unified SSR/301/404/noindex resolution)
             const indexPath = path.join(rootDir, 'index.html');
             if (fs.existsSync(indexPath)) {
-              const normPath = urlPath.replace(/\/+$/, '') || '/';
-              const isFixRoute = normPath !== '/' && normPath !== '/index.html' && normPath !== '/ecf-ops-9x7k';
-              if (isFixRoute) {
-                const rawHtml = fs.readFileSync(indexPath, 'utf8');
-                const ssrHtml = renderFixHtml(rawHtml, normPath);
-                res.statusCode = 200;
-                res.setHeader('Content-Type', 'text/html; charset=utf-8');
-                res.setHeader('Cache-Control', 'public, max-age=3600, s-maxage=86400, stale-while-revalidate=604800');
-                res.setHeader('Vary', 'Accept-Encoding');
-                if (supportsGzip) {
-                  res.setHeader('Content-Encoding', 'gzip');
-                  res.end(zlib.gzipSync(ssrHtml));
-                  return;
-                }
-                res.end(ssrHtml);
+              const rawHtml = fs.readFileSync(indexPath, 'utf8');
+              const reqHost = String((req.headers && (req.headers['x-forwarded-host'] || req.headers.host)) || '');
+              const result = resolveRouteSsr(rawHtml, rawUrl, reqHost);
+
+              res.statusCode = result.status;
+              for (const [k, v] of Object.entries(result.headers || {})) {
+                res.setHeader(k, v);
+              }
+              if (result.status === 301 || !result.body) {
+                res.end(result.body || '');
                 return;
               }
-              res.statusCode = 200;
-              res.setHeader('Content-Type', 'text/html; charset=utf-8');
-              res.setHeader('Cache-Control', 'public, max-age=604800, s-maxage=604800, stale-while-revalidate=86400');
               res.setHeader('Vary', 'Accept-Encoding');
-              if (supportsGzip) {
+              if (supportsGzip && typeof result.body === 'string') {
                 res.setHeader('Content-Encoding', 'gzip');
-                fs.createReadStream(indexPath).pipe(zlib.createGzip()).pipe(res);
+                res.end(zlib.gzipSync(result.body));
                 return;
               }
-              fs.createReadStream(indexPath).pipe(res);
+              res.end(result.body);
               return;
             }
             next();

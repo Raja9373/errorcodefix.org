@@ -1,11 +1,12 @@
 {
   "framework": null,
+  "trailingSlash": false,
   "installCommand": "echo 'static site - no install needed'",
   "buildCommand": "echo 'static site - no build'",
   "outputDirectory": ".",
   "headers": [
     {
-      "source": "/(sitemap|sitemap-index|sitemap-[0-9]+)\\.xml",
+      "source": "/(sitemap|sitemap-index)\\.xml",
       "headers": [
         {
           "key": "Content-Type",
@@ -128,7 +129,7 @@
   ],
   "functions": {
     "api/fix.js": {
-      "includeFiles": "{index.html,src/data/highIntentFixes.json,src/data/brandDeviceHubs.json,src/data/trustAndCategories.json}"
+      "includeFiles": "{index.html,src/data/highIntentFixes.json,src/data/brandDeviceHubs.json,src/data/trustAndCategories.json,src/data/curatedCatalog.json}"
     }
   },
   "redirects": [
@@ -145,6 +146,34 @@
     }
   ],
   "rewrites": [
+    {
+      "source": "/",
+      "has": [
+        {
+          "type": "query",
+          "key": "lang"
+        }
+      ],
+      "destination": "/api/fix?path=/&__param=1"
+    },
+    {
+      "source": "/",
+      "has": [
+        {
+          "type": "query",
+          "key": "cc"
+        }
+      ],
+      "destination": "/api/fix?path=/&__param=1"
+    },
+    {
+      "source": "/sitemap-:n(\\d+).xml",
+      "destination": "/api/fix?path=/__gone_sitemap"
+    },
+    {
+      "source": "/sitemap-auto-updates.xml",
+      "destination": "/api/fix?path=/__gone_sitemap"
+    },
     {
       "source": "/fix/:path*",
       "destination": "/api/fix?path=/fix/:path*"
@@ -178,7 +207,7 @@
       "destination": "/api/fix?path=/contact"
     },
     {
-      "source": "/(?!api/|assets/|sitemap|robots\\.txt|favicon|apple-touch-icon|_redirects)(.+)",
+      "source": "/(?!api/|assets/|sitemap\\.xml|sitemap-index\\.xml|robots\\.txt|favicon|apple-touch-icon|_redirects)(.+)",
       "destination": "/api/fix?path=/$1"
     }
   ]
