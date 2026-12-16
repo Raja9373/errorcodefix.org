@@ -98,11 +98,37 @@
           "value": "public, max-age=86400"
         }
       ]
+    },
+    {
+      "source": "/category/(.*)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=3600, s-maxage=86400, stale-while-revalidate=86400"
+        },
+        {
+          "key": "CDN-Cache-Control",
+          "value": "public, max-age=86400"
+        }
+      ]
+    },
+    {
+      "source": "/(about|editorial-policy|privacy-policy|terms|contact)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=3600, s-maxage=86400, stale-while-revalidate=86400"
+        },
+        {
+          "key": "CDN-Cache-Control",
+          "value": "public, max-age=86400"
+        }
+      ]
     }
   ],
   "functions": {
     "api/fix.js": {
-      "includeFiles": "{index.html,src/data/highIntentFixes.json,src/data/brandDeviceHubs.json}"
+      "includeFiles": "{index.html,src/data/highIntentFixes.json,src/data/brandDeviceHubs.json,src/data/trustAndCategories.json}"
     }
   },
   "redirects": [
@@ -126,6 +152,30 @@
     {
       "source": "/da/:path*",
       "destination": "/api/fix?path=/da/:path*"
+    },
+    {
+      "source": "/category/:path*",
+      "destination": "/api/fix?path=/category/:path*"
+    },
+    {
+      "source": "/about",
+      "destination": "/api/fix?path=/about"
+    },
+    {
+      "source": "/editorial-policy",
+      "destination": "/api/fix?path=/editorial-policy"
+    },
+    {
+      "source": "/privacy-policy",
+      "destination": "/api/fix?path=/privacy-policy"
+    },
+    {
+      "source": "/terms",
+      "destination": "/api/fix?path=/terms"
+    },
+    {
+      "source": "/contact",
+      "destination": "/api/fix?path=/contact"
     },
     {
       "source": "/(?!api/|assets/|sitemap|robots\\.txt|favicon|apple-touch-icon|_redirects)(.+)",

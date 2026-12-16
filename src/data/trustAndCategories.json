@@ -1,0 +1,469 @@
+{
+  "safetyDisclaimer": {
+    "title": "Appliance & Electrical Safety Disclaimer",
+    "text": "Always switch off the appliance and disconnect mains power, water valves, and gas supply lines before inspecting panels, filters, sensors, or wiring. Never open high-voltage inverter PCB enclosures, capacitor banks, or sealed refrigerant lines. For burning odors, tripped circuit breakers, gas leaks, or internal electrical faults, stop troubleshooting immediately and hire a certified technician."
+  },
+  "trustPages": {
+    "/about": {
+      "slug": "/about",
+      "schemaType": "AboutPage",
+      "metaTitle": "About ErrorCodeFix — Brand & Model Verified Error Guides",
+      "metaDescription": "Learn how errorcodefix.org builds and verifies Brand + Model troubleshooting guides across appliances, HVAC, printers, PCs, and electronics.",
+      "canonicalUrl": "https://www.errorcodefix.org/about",
+      "h1": "About errorcodefix.org",
+      "subtitle": "Brand & Model Verified Error Code Database Across 16 Device Categories",
+      "sections": [
+        {
+          "heading": "Our Mission & Coverage",
+          "paragraphs": [
+            "errorcodefix.org is an independent technical reference platform built to help homeowners, IT teams, and field technicians decode and resolve device fault codes without guesswork. Our database spans 16 major departments and 154 hardware and software product groups—covering washing machines, air conditioners, refrigerators, dishwashers, geysers, printers, smart TVs, laptops, routers, EVs, inverters, and medical monitors.",
+            "Unlike generic forums that copy-paste unverified guesses, every troubleshooting guide is structured around a three-step diagnostic workflow: identifying what the fault means, performing a safe power-down and sensor/filter inspection, and verifying normal operation."
+          ]
+        },
+        {
+          "heading": "Why Brand + Model Verification Matters",
+          "paragraphs": [
+            "Error code E1 on a Foxsky washing machine indicates a water inlet timeout, whereas E1 on a Samsung air conditioner signals an indoor room temperature thermistor fault, and E1 on an Omron blood pressure monitor points to a cuff air leak. Treating each Brand + Model + Error Code combination as a distinct canonical entity prevents misdiagnosis and damaged hardware."
+          ]
+        },
+        {
+          "heading": "Safety & Support Contact",
+          "paragraphs": [
+            "All guides include an Appliance & Electrical Safety Disclaimer reminding users to unplug mains power and shut off water or gas valves prior to inspection, and to call a licensed technician whenever high-voltage components or sealed refrigerant lines are involved.",
+            "For manual updates, technical corrections, or press inquiries, reach our editorial engineering desk directly at info@errorcodefix.org."
+          ]
+        }
+      ]
+    },
+    "/editorial-policy": {
+      "slug": "/editorial-policy",
+      "schemaType": "WebPage",
+      "metaTitle": "Editorial & Verification Policy | errorcodefix.org",
+      "metaDescription": "Read the errorcodefix.org Editorial Policy covering official manual verification, model matching, updates, and appliance electrical safety.",
+      "canonicalUrl": "https://www.errorcodefix.org/editorial-policy",
+      "h1": "Editorial & Verification Policy",
+      "subtitle": "How We Audit Manufacturer Manuals, Verify Error Codes, and Enforce Electrical Safety",
+      "sections": [
+        {
+          "heading": "1. Official Service Manual & Bulletin Auditing",
+          "paragraphs": [
+            "Every diagnostic page published on errorcodefix.org is cross-checked against official OEM user manuals, service schematics, and manufacturer technical bulletins. We never publish speculative guesses or fabricated fault codes."
+          ]
+        },
+        {
+          "heading": "2. Brand, Model & Part Number Specificity",
+          "paragraphs": [
+            "Because identical error codes carry completely different meanings across manufacturers and model generations, each entry specifies the exact Brand, Product Category, Model family, and Compatible Model Numbers / Part & ASIN reference codes."
+          ]
+        },
+        {
+          "heading": "3. Appliance & Electrical Safety Disclaimer",
+          "paragraphs": [
+            "Safety takes priority over every DIY repair step. Users are strictly advised to power off equipment, unplug mains cords, and close water or gas shutoff valves before cleaning drain pumps, intake screens, filters, or connectors. Never open sealed high-voltage inverter boards, microwave high-voltage capacitors, gas manifolds, or refrigerant loops—always engage a certified service technician for internal electrical or gas faults."
+          ]
+        },
+        {
+          "heading": "4. Medical & Life-Safety Equipment Notice",
+          "paragraphs": [
+            "Troubleshooting steps for blood pressure monitors, glucometers, pulse oximeters, nebulizers, and thermometers address device readout errors only and never constitute medical advice. Always consult a qualified physician regarding health readings."
+          ]
+        },
+        {
+          "heading": "5. Corrections & Content Updates",
+          "paragraphs": [
+            "Firmware updates and revised OEM service manuals can introduce new diagnostic codes. To report an updated error table or submit manufacturer documentation, email info@errorcodefix.org."
+          ]
+        }
+      ]
+    },
+    "/privacy-policy": {
+      "slug": "/privacy-policy",
+      "schemaType": "WebPage",
+      "metaTitle": "Privacy Policy — Cookies, Analytics & Advertising | errorcodefix.org",
+      "metaDescription": "Privacy Policy for errorcodefix.org detailing minimal data handling, local language preferences, Google Analytics, and AdSense cookie disclosures.",
+      "canonicalUrl": "https://www.errorcodefix.org/privacy-policy",
+      "h1": "Privacy Policy",
+      "subtitle": "Last Updated: December 2026 — How errorcodefix.org Protects Visitor Privacy",
+      "sections": [
+        {
+          "heading": "1. Information We Collect",
+          "paragraphs": [
+            "errorcodefix.org operates without mandatory user registration, accounts, or logins. You can browse all error code guides freely without submitting personal identity information. Search queries and optional fix-request details are used solely to improve error code lookup accuracy and coverage."
+          ]
+        },
+        {
+          "heading": "2. Local Browser Storage & Language Preferences",
+          "paragraphs": [
+            "When you select a preferred display language or country region, your browser stores that preference locally (via localStorage) so subsequent visits load cleanly in your chosen language without tracking URLs or extra redirects."
+          ]
+        },
+        {
+          "heading": "3. Cookies, Analytics & Third-Party Advertising (Google AdSense)",
+          "paragraphs": [
+            "We use essential site cookies and privacy-conscious performance analytics to understand traffic trends and page speed. Third-party vendors, including Google, use cookies (such as the DoubleClick/AdSense cookie) to serve ads based on a visitor's prior visits to errorcodefix.org or other websites on the internet.",
+            "Google's use of advertising cookies enables it and its partners to serve ads to users based on their visit to our site and/or other sites. Users may opt out of personalized advertising by visiting Google Ads Settings (https://adssettings.google.com) or by visiting www.aboutads.info."
+          ]
+        },
+        {
+          "heading": "4. Data Security & Contact",
+          "paragraphs": [
+            "We never sell visitor email addresses or personal communications to third parties. If you contact our support desk by email or have a privacy/GDPR/CCPA inquiry, write to info@errorcodefix.org."
+          ]
+        }
+      ]
+    },
+    "/terms": {
+      "slug": "/terms",
+      "schemaType": "WebPage",
+      "metaTitle": "Terms of Use & Repair Liability Disclaimer | errorcodefix.org",
+      "metaDescription": "Terms of Use for errorcodefix.org covering educational troubleshooting use, appliance electrical safety rules, and intellectual property.",
+      "canonicalUrl": "https://www.errorcodefix.org/terms",
+      "h1": "Terms of Use",
+      "subtitle": "Effective Date: December 2026 — Conditions Governing Use of errorcodefix.org",
+      "sections": [
+        {
+          "heading": "1. Educational & Informational Purpose Only",
+          "paragraphs": [
+            "All troubleshooting checklists, reset procedures, and diagnostic explanations on errorcodefix.org are provided strictly for informational and educational reference. They do not replace an official OEM service engineer or certified electrician, plumber, or medical professional."
+          ]
+        },
+        {
+          "heading": "2. Appliance & Electrical Safety Responsibility",
+          "paragraphs": [
+            "By following any inspection step on this website, you agree to disconnect electrical power and shut off water or gas lines before touching external hoses, filters, or access panels, and to engage a licensed technician whenever high-voltage wiring, gas valves, inverter PCBs, or refrigerant systems require service."
+          ]
+        },
+        {
+          "heading": "3. Limitation of Liability & Trademark Notice",
+          "paragraphs": [
+            "All brand names, product names, and model numbers referenced on errorcodefix.org belong to their respective manufacturers and are used strictly for descriptive compatibility identification. errorcodefix.org is provided 'as is' without warranties of any kind, and the site operators are not liable for incidental damage arising from improper repair attempts."
+          ]
+        },
+        {
+          "heading": "4. Contact Regarding Terms",
+          "paragraphs": [
+            "Questions regarding these Terms of Use or trademark attributions should be sent to info@errorcodefix.org."
+          ]
+        }
+      ]
+    },
+    "/contact": {
+      "slug": "/contact",
+      "schemaType": "ContactPage",
+      "metaTitle": "Contact Support & Verification Desk | errorcodefix.org",
+      "metaDescription": "Contact the errorcodefix.org engineering and manual verification team for missing error codes, model updates, or general support.",
+      "canonicalUrl": "https://www.errorcodefix.org/contact",
+      "h1": "Contact errorcodefix.org",
+      "subtitle": "Direct Technical Desk — 24-Hour Review for Missing Error Codes & Manual Updates",
+      "sections": [
+        {
+          "heading": "Reach Our Technical Verification Desk",
+          "paragraphs": [
+            "Did not find your exact Brand, Model Number, or Error Code in our database? Our documentation team reviews submitted error requests and manufacturer service bulletins within 24 hours.",
+            "Direct Email: info@errorcodefix.org — Please include your Device Category (for example, Washing Machine or AC), Brand Name, exact Model Number from the rating sticker, and the flashing Error Code."
+          ]
+        },
+        {
+          "heading": "Editorial Corrections & Partnerships",
+          "paragraphs": [
+            "For manufacturer manual corrections, copyright/trademark inquiries, or advertising compliance questions, contact info@errorcodefix.org with the relevant URL path in your subject line."
+          ]
+        }
+      ]
+    }
+  },
+  "categories": [
+    {
+      "slug": "/category/washing-machine",
+      "aliases": ["/category/washing-machines"],
+      "name": "Washing Machine",
+      "productKey": "Washing Machine",
+      "icon": "🧺",
+      "metaTitle": "Washing Machine Error Codes & Fixes (All Brands) | errorcodefix.org",
+      "metaDescription": "Troubleshoot washing machine error codes (E1, E2, 4C, OE, IE, UE, F21) across Foxsky, Samsung, LG, Bosch, IFB, and Whirlpool in 3 steps.",
+      "h1": "Washing Machine Error Codes — Brand & Model Fix Hub",
+      "intro": "Browse verified front-load and top-load washing machine error code guides. Select a brand or jump straight into high-frequency water inlet, drain pump, door lock, and unbalance fault fixes.",
+      "brands": ["Foxsky", "Samsung", "LG", "Bosch", "Whirlpool", "IFB", "Haier", "Godrej"],
+      "fixes": [
+        { "slug": "/fix/foxsky-washing-machine-error-codes", "brand": "Foxsky", "model": "FSWM70FL / FSWM65TL", "code": "E1–UE", "meaning": "Inlet, Drain, Door Lock & Motor Codes" },
+        { "slug": "/fix/samsung-washing-machine-wa70bg4582-4c", "brand": "Samsung", "model": "WA70BG4582", "code": "4C", "meaning": "Water Supply / Inlet Pressure Fault" },
+        { "slug": "/fix/lg-washing-machine-fhm1408bdw-oe", "brand": "LG", "model": "FHM1408BDW", "code": "OE", "meaning": "Drainage Timeout / Filter Blockage" },
+        { "slug": "/fix/lg-washing-machine-fhm1408bdw-ie", "brand": "LG", "model": "FHM1408BDW", "code": "IE", "meaning": "Water Inlet Valve Timeout" },
+        { "slug": "/fix/whirlpool-washing-machine-360-bloomwash-e1", "brand": "Whirlpool", "model": "360 Bloomwash", "code": "E1", "meaning": "Water Pressure Sensor / Inlet Error" },
+        { "slug": "/fix/bosch-washing-machine-waj2416sin-e18", "brand": "Bosch", "model": "WAJ2416SIN", "code": "E18", "meaning": "Drain Pump Impeller Blocked" }
+      ]
+    },
+    {
+      "slug": "/category/air-conditioner",
+      "aliases": ["/category/ac", "/category/ac-air-conditioner"],
+      "name": "Air Conditioner",
+      "productKey": "AC / Air Conditioner",
+      "icon": "❄️",
+      "metaTitle": "Air Conditioner (AC) Error Codes & Fixes | errorcodefix.org",
+      "metaDescription": "Fix split, window, and inverter AC error codes (E1, CH05, U4, P4, F1) on Samsung, LG, Daikin, Voltas, Blue Star, and Lloyd in 3 simple steps.",
+      "h1": "Air Conditioner Error Codes — Split & Inverter AC Hub",
+      "intro": "Identify indoor coil sensor faults, outdoor inverter communication drops, and refrigerant pressure alerts across major split and window air conditioner brands.",
+      "brands": ["Samsung", "LG", "Daikin", "Voltas", "Blue Star", "Lloyd", "Carrier", "Hitachi"],
+      "fixes": [
+        { "slug": "/fix/samsung-ac-ar18-e1", "brand": "Samsung", "model": "AR18", "code": "E1", "meaning": "Indoor Room Temperature Sensor Fault" },
+        { "slug": "/fix/lg-ac-s3-q18ja3za-ch05", "brand": "LG", "model": "S3-Q18JA3ZA", "code": "CH05", "meaning": "Indoor–Outdoor PCB Communication Error" },
+        { "slug": "/fix/daikin-ac-ftky50-u4", "brand": "Daikin", "model": "FTKY50", "code": "U4", "meaning": "Transmission Signal Interruption" },
+        { "slug": "/fix/voltas-ac-183v-vectra-e1", "brand": "Voltas", "model": "183V Vectra", "code": "E1", "meaning": "Indoor Thermistor / Ambient Sensor Open" },
+        { "slug": "/fix/bluestar-ac-ic318qatu-e1", "brand": "Blue Star", "model": "IC318QATU", "code": "E1", "meaning": "Indoor Temperature Sensor Short/Open" },
+        { "slug": "/fix/lloyd-ac-gls18i5fwrbe-e6", "brand": "Lloyd", "model": "GLS18I5FWRBE", "code": "E6", "meaning": "Communication Fault Between Units" }
+      ]
+    },
+    {
+      "slug": "/category/refrigerator",
+      "aliases": ["/category/fridge"],
+      "name": "Refrigerator",
+      "productKey": "Refrigerator",
+      "icon": "🧊",
+      "metaTitle": "Refrigerator Error Codes & Troubleshooting Hub | errorcodefix.org",
+      "metaDescription": "Fix refrigerator error codes (22E, 1E, Er IF, E1, FF, SY EF) on Samsung, LG, Whirlpool, Haier, and Bosch fridges safely at home.",
+      "h1": "Refrigerator Error Codes — Frost-Free & Inverter Fridge Hub",
+      "intro": "Resolve evaporator fan motor jams, defrost thermistor faults, and ice maker sensor errors across side-by-side and double-door refrigerators.",
+      "brands": ["Samsung", "LG", "Whirlpool", "Haier", "Bosch", "Godrej"],
+      "fixes": [
+        { "slug": "/fix/samsung-refrigerator-rt28-22e", "brand": "Samsung", "model": "RT28 Inverter", "code": "22E", "meaning": "Freezer / Fridge Fan Motor Ice Jam" },
+        { "slug": "/fix/whirlpool-refrigerator-if-inv-cnv-320-e1", "brand": "Whirlpool", "model": "IF INV CNV 320", "code": "E1", "meaning": "Ambient Temperature Sensor Fault" },
+        { "slug": "/fix/lg-refrigerator-gl-t432-er-if", "brand": "LG", "model": "GL-T432", "code": "Er IF", "meaning": "Ice Maker Fan Frost Obstruction" },
+        { "slug": "/fix/samsung-refrigerator-rs72-1e", "brand": "Samsung", "model": "RS72 Side-by-Side", "code": "1E", "meaning": "Freezer Defrost Sensor Open/Short" }
+      ]
+    },
+    {
+      "slug": "/category/printer",
+      "aliases": ["/category/printers"],
+      "name": "Printer",
+      "productKey": "Printer",
+      "icon": "🖨️",
+      "metaTitle": "Printer Error Codes, Paper Jam & Ink Fixes | errorcodefix.org",
+      "metaDescription": "Fix HP, Canon, Epson, and Brother printer error codes (E3, E03, E05, E-01, Ink Pad Full, Drum Error) with step-by-step instructions.",
+      "h1": "Printer Error Codes — LaserJet, InkTank & Wi-Fi Hub",
+      "intro": "Clear paper path jams, printhead carriage stalls, cartridge recognition failures, and waste ink pad locks across LaserJet, PIXMA, EcoTank, and Brother multifunction printers.",
+      "brands": ["HP", "Canon", "Epson", "Brother", "Samsung"],
+      "fixes": [
+        { "slug": "/fix/hp-printer-laserjet-m232dw-e3", "brand": "HP", "model": "LaserJet M232dw", "code": "E3", "meaning": "Carriage Stall / Paper Feed Jam" },
+        { "slug": "/fix/canon-printer-pixma-g3010-e03", "brand": "Canon", "model": "PIXMA G3010", "code": "E03", "meaning": "Paper Jam / Pick-Up Roller Slip" },
+        { "slug": "/fix/epson-printer-l3210-e-01", "brand": "Epson", "model": "EcoTank L3210", "code": "E-01", "meaning": "Printhead / Encoder Strip Jam" },
+        { "slug": "/fix/brother-printer-mfc-l2710dw-drum-error", "brand": "Brother", "model": "MFC-L2710DW", "code": "Drum", "meaning": "Corona Wire & Drum Counter Reset" }
+      ]
+    },
+    {
+      "slug": "/category/tv",
+      "aliases": ["/category/smart-tv", "/category/tv-video"],
+      "name": "TV",
+      "productKey": "TV & Video",
+      "icon": "📺",
+      "metaTitle": "Smart TV Error Codes, Blink & Network Fixes | errorcodefix.org",
+      "metaDescription": "Troubleshoot Samsung, LG, Sony Bravia, TCL, and Xiaomi Smart TV error codes (012, 106, 2200, 6 Red Blinks, HDMI ARC) in 3 steps.",
+      "h1": "TV & Smart TV Error Codes — QLED, OLED & Android TV Hub",
+      "intro": "Resolve Smart Hub network failures, HDMI handshake signal drops, red standby blink sequences, and Wi-Fi authentication errors on Smart TVs.",
+      "brands": ["Samsung", "LG", "Sony", "TCL", "Xiaomi", "OnePlus"],
+      "fixes": [
+        { "slug": "/fix/samsung-smart-tv-qa55q60b-error-012", "brand": "Samsung", "model": "QA55Q60B QLED", "code": "012", "meaning": "No Signal / HDMI Handshake Drop" },
+        { "slug": "/fix/lg-smart-tv-43up7550-error-106", "brand": "LG", "model": "43UP7550 webOS", "code": "106", "meaning": "DNS / Wi-Fi Network Connection Failure" },
+        { "slug": "/fix/sony-tv-kd-55x80k-2200", "brand": "Sony", "model": "KD-55X80K Bravia", "code": "2200", "meaning": "Network / Server Connection Error" },
+        { "slug": "/fix/sony-tv-bravia-6-red-blinks", "brand": "Sony", "model": "Bravia LED/OLED", "code": "6 Blinks", "meaning": "Backlight / Inverter Protection Trip" }
+      ]
+    },
+    {
+      "slug": "/category/laptop",
+      "aliases": ["/category/laptops", "/category/computer", "/category/pc"],
+      "name": "Laptop",
+      "productKey": "Laptop / Computer",
+      "icon": "💻",
+      "metaTitle": "Laptop, Windows & macOS Error Code Fixes | errorcodefix.org",
+      "metaDescription": "Fix Windows Update, BSOD, macOS Recovery, Keychain, and Error Code -11 across Dell, HP, Lenovo, Asus, and Apple MacBook models.",
+      "h1": "Laptop & Computer Error Codes — Windows, macOS & Router Hub",
+      "intro": "Troubleshoot Windows Update access errors, Apple macOS Error -11, Internet Recovery -1005F, Keychain alerts, and boot blue-screen codes.",
+      "brands": ["Apple", "Dell", "HP", "Lenovo", "Asus", "Acer", "Microsoft"],
+      "fixes": [
+        { "slug": "/fix/error-code-minus-11", "brand": "Apple / System", "model": "macOS & Routers", "code": "-11", "meaning": "Corrupted Preferences / Sync & Firmware Fault" },
+        { "slug": "/fix/windows-laptop-hp-pavilion-15-0x80070005", "brand": "HP / Windows", "model": "Pavilion 15", "code": "0x80070005", "meaning": "Windows Update Access Denied" },
+        { "slug": "/fix/windows-laptop-dell-inspiron-15-0x80070002", "brand": "Dell / Windows", "model": "Inspiron 15", "code": "0x80070002", "meaning": "Corrupted Update Cache / File Not Found" },
+        { "slug": "/fix/macbook-air-m1-1005f", "brand": "Apple", "model": "MacBook Air M1", "code": "-1005F", "meaning": "Internet Recovery DNS / Network Timeout" }
+      ]
+    },
+    {
+      "slug": "/category/treadmill",
+      "aliases": ["/category/fitness"],
+      "name": "Treadmill",
+      "productKey": "Treadmill / Fitness",
+      "icon": "🏃",
+      "metaTitle": "Treadmill Error Codes (E1, E2, E3, E07) Fixes | errorcodefix.org",
+      "metaDescription": "Troubleshoot treadmill speed sensor E1, motor overload E2, incline E6, and safety key E07 error codes on PowerMax, Fitkit, NordicTrack, and ProForm.",
+      "h1": "Treadmill & Fitness Equipment Error Codes Hub",
+      "intro": "Diagnose magnetic speed sensor alignment issues, running belt friction overloads, and safety-key magnetic interlock alerts across home and gym treadmills.",
+      "brands": ["PowerMax", "Fitkit", "NordicTrack", "ProForm", "Cockatoo", "Cultsport"],
+      "fixes": [
+        { "slug": "/fix/powermax-treadmill-tda-230-e1", "brand": "PowerMax", "model": "TDA-230", "code": "E1", "meaning": "Speed Sensor Signal Timeout" },
+        { "slug": "/fix/fitkit-treadmill-ft200-e1", "brand": "Fitkit", "model": "FT200", "code": "E1", "meaning": "Motor Speed Sensor Misaligned" },
+        { "slug": "/fix/powermax-treadmill-td-m1-e07", "brand": "PowerMax", "model": "TD-M1", "code": "E07", "meaning": "Safety Key Not Seated" },
+        { "slug": "/fix/nordictrack-treadmill-c700-e2", "brand": "NordicTrack", "model": "C700", "code": "E2", "meaning": "Over-Current / Belt Friction Fault" }
+      ]
+    },
+    {
+      "slug": "/category/dishwasher",
+      "aliases": ["/category/dishwashers"],
+      "name": "Dishwasher",
+      "productKey": "Dishwasher",
+      "icon": "🍽️",
+      "metaTitle": "Dishwasher Error Codes (E15, E24, E09, F1) | errorcodefix.org",
+      "metaDescription": "Fix Bosch, Siemens, IFB, LG, and Whirlpool dishwasher error codes (E15 AquaStop leak, E24 drain blockage, E09 heating fault) in 3 steps.",
+      "h1": "Dishwasher Error Codes — Drain, Leak & Heating Fix Hub",
+      "intro": "Clear base-pan AquaStop water leak trips, kinked drain hoses, clogged sump filters, and circulation heater faults across built-in and freestanding dishwashers.",
+      "brands": ["Bosch", "Siemens", "IFB", "LG", "Whirlpool", "Samsung"],
+      "fixes": [
+        { "slug": "/fix/bosch-dishwasher-sms6-e15", "brand": "Bosch", "model": "SMS6 Series", "code": "E15", "meaning": "Base Pan Water / AquaStop Float Tripped" },
+        { "slug": "/fix/bosch-dishwasher-sms6-e24", "brand": "Bosch", "model": "SMS6 Series", "code": "E24", "meaning": "Drain Hose Kink or Pump Cover Loose" },
+        { "slug": "/fix/ifb-dishwasher-neptune-vx-e1", "brand": "IFB", "model": "Neptune VX", "code": "E1", "meaning": "Longer Water Inlet Fill Time" },
+        { "slug": "/fix/lg-dishwasher-dfb425fp-oe", "brand": "LG", "model": "DFB425FP", "code": "OE", "meaning": "Drain Filter / Disposal Knockout Blockage" }
+      ]
+    },
+    {
+      "slug": "/category/geyser",
+      "aliases": ["/category/water-heater"],
+      "name": "Geyser",
+      "productKey": "Geyser / Water Heater",
+      "icon": "🚿",
+      "metaTitle": "Geyser & Water Heater Error Codes (E1, E2, E3) | errorcodefix.org",
+      "metaDescription": "Troubleshoot digital water heater & geyser error codes (E1 ignition/dry heat, E2 overheat, E3 thermistor) on Racold, AO Smith, Havells, and Bajaj.",
+      "h1": "Geyser & Water Heater Error Codes Fix Hub",
+      "intro": "Safely diagnose thermal cut-out trips, dry-heating locks, NTC temperature probe faults, and gas/electric water heater error codes.",
+      "brands": ["AO Smith", "Racold", "Havells", "Bajaj", "Crompton", "Venus"],
+      "fixes": [
+        { "slug": "/fix/ao-smith-geyser-hse-sds-e2", "brand": "AO Smith", "model": "HSE-SDS", "code": "E2", "meaning": "Dry Heating / Thermal Cut-Out Tripped" },
+        { "slug": "/fix/racold-geyser-omnis-e1", "brand": "Racold", "model": "Omnis Wi-Fi", "code": "E1", "meaning": "Temperature Sensor Open or Shorted" },
+        { "slug": "/fix/havells-geyser-monza-e3", "brand": "Havells", "model": "Monza Digital", "code": "E3", "meaning": "Over-Temperature Safety Lock" },
+        { "slug": "/fix/bajaj-geyser-shakti-e4", "brand": "Bajaj", "model": "Digital Series", "code": "E4", "meaning": "ELCB / Earth Leakage Protection Trip" }
+      ]
+    },
+    {
+      "slug": "/category/microwave",
+      "aliases": ["/category/microwaves"],
+      "name": "Microwave",
+      "productKey": "Microwave",
+      "icon": "🍲",
+      "metaTitle": "Microwave Error Codes (SE, E-21, F3, C-20) Fixes | errorcodefix.org",
+      "metaDescription": "Fix Samsung, LG, IFB, and Whirlpool microwave oven error codes (SE stuck keypad, E-21 sensor, F3 touch panel) safely without high-voltage risk.",
+      "h1": "Microwave Oven Error Codes — Keypad & Sensor Fix Hub",
+      "intro": "Resolve membrane keypad stuck button codes, door interlock switch misalignments, and humidity/temperature sensor errors safely.",
+      "brands": ["Samsung", "LG", "IFB", "Whirlpool", "Panasonic", "Morphy Richards"],
+      "fixes": [
+        { "slug": "/fix/samsung-microwave-ce1041df-se", "brand": "Samsung", "model": "CE1041DF", "code": "SE / 5E", "meaning": "Membrane Keypad Stuck Button" },
+        { "slug": "/fix/lg-microwave-mc2846bv-f3", "brand": "LG", "model": "MC2846BV", "code": "F-3", "meaning": "Touchpad Short / Moisture on Panel" },
+        { "slug": "/fix/ifb-microwave-30brc2-e-21", "brand": "IFB", "model": "30BRC2", "code": "E-21", "meaning": "Door Microswitch / Cavity Sensor Fault" },
+        { "slug": "/fix/panasonic-microwave-nn-ct645-h97", "brand": "Panasonic", "model": "NN-CT645", "code": "H97 / H98", "meaning": "Inverter / Magnetron Protection Shutdown" }
+      ]
+    },
+    {
+      "slug": "/category/mobile",
+      "aliases": ["/category/phone", "/category/smartphone"],
+      "name": "Mobile",
+      "productKey": "Mobile / Phone",
+      "icon": "📱",
+      "metaTitle": "Mobile, iPhone & Android Error Code Fixes | errorcodefix.org",
+      "metaDescription": "Fix iPhone Error 4013, 4014, Liquid Detected, and Android Play Store 495, 910, DF-DFERH-01 errors across Apple, Samsung, Xiaomi, and OnePlus.",
+      "h1": "Mobile & Smartphone Error Codes — iOS & Android Fix Hub",
+      "intro": "Clear iPhone Finder/iTunes restore errors, Lightning/USB-C moisture alerts, and Android Google Play Store download error codes fast.",
+      "brands": ["Apple", "Samsung", "OnePlus", "Xiaomi", "Google Pixel", "Vivo"],
+      "fixes": [
+        { "slug": "/fix/apple-iphone-iphone-14-error-4013", "brand": "Apple", "model": "iPhone 14", "code": "4013", "meaning": "USB Cable / Finder Restore Disconnection" },
+        { "slug": "/fix/apple-iphone-iphone-13-pro-liquid-detected", "brand": "Apple", "model": "iPhone 13 Pro", "code": "Liquid", "meaning": "Moisture Detected in Charging Port" },
+        { "slug": "/fix/samsung-galaxy-a54-play-store-error-495", "brand": "Samsung", "model": "Galaxy A54", "code": "495", "meaning": "Google Play Store Cache / Sync Error" },
+        { "slug": "/fix/oneplus-smartphone-android-oneplus-11r-5g-df-dferh-01", "brand": "OnePlus", "model": "OnePlus 11R 5G", "code": "DF-DFERH-01", "meaning": "Play Server Authentication Timeout" }
+      ]
+    },
+    {
+      "slug": "/category/car",
+      "aliases": ["/category/car-bike-ev", "/category/ev", "/category/automotive"],
+      "name": "Car",
+      "productKey": "Car / Bike / EV",
+      "icon": "🚗",
+      "metaTitle": "Car OBD2, EV Scooter & Inverter Error Codes | errorcodefix.org",
+      "metaDescription": "Decode automotive OBD2 (P0300, P0420, P0171), EV scooter BMS faults, and inverter/UPS error codes (A02, F02, Overload) with verified fixes.",
+      "h1": "Car, Bike, EV & Inverter Error Codes Hub",
+      "intro": "Look up check-engine OBD2 diagnostic trouble codes, electric scooter battery management alerts, EV wallbox errors, and home inverter/UPS fault codes.",
+      "brands": ["Luminous", "Microtek", "APC", "Ola Electric", "Wallbox", "Maruti / Bosch OBD2"],
+      "fixes": [
+        { "slug": "/fix/luminous-ups-ld-1000-online-1kva-pure-sine-a02", "brand": "Luminous", "model": "LD 1000 1kVA UPS", "code": "A02", "meaning": "Inverter / Bypass Voltage Fault" },
+        { "slug": "/fix/microtek-inverter-ups-eb-1100-overload", "brand": "Microtek", "model": "EB 1100", "code": "Overload", "meaning": "Connected Load Exceeds Rating" },
+        { "slug": "/fix/ola-ev-scooter-display-s1-pro-bms-error", "brand": "Ola", "model": "S1 Pro EV", "code": "BMS", "meaning": "Battery Thermal / Cell Balance Cut-off" },
+        { "slug": "/fix/wallbox-ev-charger-pulsar-plus-error-14", "brand": "Wallbox", "model": "Pulsar Plus", "code": "Error 14", "meaning": "Ground / Earth Fault Check" }
+      ]
+    },
+    {
+      "slug": "/category/casio-watch",
+      "aliases": ["/category/watch"],
+      "name": "Casio Watch",
+      "productKey": "Casio Watch",
+      "icon": "⌚",
+      "metaTitle": "Casio & G-Shock Watch Error, AC Reset & Hand Alignment | errorcodefix.org",
+      "metaDescription": "Fix Casio F-91W, G-Shock GA-2100, and Tough Solar CHG / RCVD / AC Reset codes and hand alignment issues in simple steps.",
+      "h1": "Casio & G-Shock Watch Reset & Error Codes Hub",
+      "intro": "Clear blinking CHG battery alerts, perform AC All-Clear resets after battery replacement, and realign analog-digital watch hands accurately.",
+      "brands": ["Casio", "G-Shock", "Edifice", "Pro Trek"],
+      "fixes": [
+        { "slug": "/fix/casio-g-shock-ga-2100-ac-reset-hand-alignment", "brand": "Casio G-Shock", "model": "GA-2100", "code": "AC / H.SET", "meaning": "Analog Hand Alignment & AC Reset" },
+        { "slug": "/fix/casio-digital-watch-f-91w-reset-all-clear", "brand": "Casio", "model": "F-91W", "code": "AC Reset", "meaning": "Blank or Garbled LCD After Battery Swap" },
+        { "slug": "/fix/casio-g-shock-tough-solar-chg-blink", "brand": "Casio G-Shock", "model": "Tough Solar", "code": "CHG", "meaning": "Low Solar Capacitor Charge Level" },
+        { "slug": "/fix/casio-edifice-bluetooth-err", "brand": "Casio Edifice", "model": "ECB Series", "code": "ERR", "meaning": "Mobile Link Time Sync Timeout" }
+      ]
+    },
+    {
+      "slug": "/category/medical-devices",
+      "aliases": ["/category/bp-machine", "/category/medical"],
+      "name": "Medical Devices",
+      "productKey": "BP Machine / Medical",
+      "icon": "🩺",
+      "metaTitle": "BP Monitor & Medical Device Error Codes (E1–E5) | errorcodefix.org",
+      "metaDescription": "Fix Omron, Dr Trust, Beurer, and Accu-Chek BP monitor and glucometer error codes (E1, E2, E5, Err 3, E-3) quickly and safely.",
+      "h1": "BP Machine & Home Medical Device Error Codes Hub",
+      "intro": "Troubleshoot blood pressure monitor cuff air leaks, body-movement readouts, and glucometer test-strip error codes. (Device readout guidance only—consult a doctor for health advice.)",
+      "brands": ["Omron", "Dr Trust", "Accu-Chek", "Beurer", "Dr Morepen"],
+      "fixes": [
+        { "slug": "/fix/omron-bp-machine-hem-7120-e1", "brand": "Omron", "model": "HEM-7120", "code": "E1", "meaning": "Arm Cuff Plug Loose / Air Leak" },
+        { "slug": "/fix/dr-trust-bp-machine-101-e1", "brand": "Dr Trust", "model": "Model 101", "code": "E1", "meaning": "Cuff Not Wrapped Tightly Enough" },
+        { "slug": "/fix/accu-chek-glucometer-active-e-3", "brand": "Accu-Chek", "model": "Active", "code": "E-3", "meaning": "Test Strip Applied Before Ready / Damaged" },
+        { "slug": "/fix/omron-bp-machine-hem-7120-e5", "brand": "Omron", "model": "HEM-7120", "code": "E5", "meaning": "Excessive Arm Movement During Measurement" }
+      ]
+    },
+    {
+      "slug": "/category/mixer",
+      "aliases": ["/category/mixer-grinder", "/category/kitchen"],
+      "name": "Mixer",
+      "productKey": "Mixer Grinder / Kitchen",
+      "icon": "🌪️",
+      "metaTitle": "Mixer Grinder & Kitchen Appliance Error & Overload Fixes | errorcodefix.org",
+      "metaDescription": "Reset Preethi, Philips, Bajaj, and Prestige mixer grinder overload trips, induction cooker E0/E1/E3 codes, and air fryer errors.",
+      "h1": "Mixer Grinder, Induction & Kitchen Appliance Error Hub",
+      "intro": "Reset bottom-mounted thermal overload breaker switches on mixer grinders and clear cookware/voltage protection errors on induction cooktops.",
+      "brands": ["Preethi", "Philips", "Bajaj", "Prestige", "Sujata", "Bosch"],
+      "fixes": [
+        { "slug": "/fix/preethi-mixer-grinder-zodiac-overload", "brand": "Preethi", "model": "Zodiac", "code": "Overload", "meaning": "Bottom Thermal Breaker Tripped" },
+        { "slug": "/fix/philips-mixer-grinder-hl7756-overload-trip", "brand": "Philips", "model": "HL7756", "code": "Auto Cut-Off", "meaning": "Motor Winding Overheat Trip" },
+        { "slug": "/fix/prestige-induction-cooktop-pic-20-e0", "brand": "Prestige", "model": "PIC 20.0", "code": "E0", "meaning": "No Compatible Ferromagnetic Cookware" },
+        { "slug": "/fix/philips-induction-hd4928-e3", "brand": "Philips", "model": "HD4928", "code": "E3", "meaning": "Mains Voltage Above 270V Protection" }
+      ]
+    },
+    {
+      "slug": "/category/vacuum-cleaner",
+      "aliases": ["/category/vacuum", "/category/home"],
+      "name": "Vacuum Cleaner",
+      "productKey": "Vacuum Cleaner / Home",
+      "icon": "🧹",
+      "metaTitle": "Vacuum Cleaner & Robot Vacuum Error Code Fixes | errorcodefix.org",
+      "metaDescription": "Troubleshoot Dyson, Roborock, Xiaomi Mi Robot, Eureka Forbes, and iRobot Roomba error codes (Error 1, Filter Blink, Brush Jam) fast.",
+      "h1": "Vacuum Cleaner & Robot Vacuum Error Codes Hub",
+      "intro": "Clear LiDAR turret jams, roller brush entanglements, HEPA airflow blockages, and battery thermal blinking codes on cordless and robot vacuums.",
+      "brands": ["Dyson", "Roborock", "Xiaomi", "iRobot Roomba", "Eureka Forbes", "Dreame"],
+      "fixes": [
+        { "slug": "/fix/dyson-vacuum-v11-filter-airway-blockage", "brand": "Dyson", "model": "V11 / V15", "code": "Airway Block", "meaning": "Filter Wash Needed or Wand Obstruction" },
+        { "slug": "/fix/xiaomi-robot-vacuum-mop-2-error-1", "brand": "Xiaomi", "model": "Robot Vacuum-Mop 2", "code": "Error 1", "meaning": "LDS Laser Distance Sensor Obstructed" },
+        { "slug": "/fix/irobot-roomba-i7-error-2", "brand": "iRobot", "model": "Roomba i7", "code": "Error 2", "meaning": "Dual Multi-Surface Brushes Jammed" },
+        { "slug": "/fix/roborock-s7-error-4", "brand": "Roborock", "model": "S7 / Q7", "code": "Error 4", "meaning": "Cliff Sensors Dirty or Blocked" }
+      ]
+    }
+  ]
+}
