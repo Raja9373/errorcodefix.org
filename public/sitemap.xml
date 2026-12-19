@@ -3711,10 +3711,24 @@
   <url><loc>https://www.errorcodefix.org/b2b/quickbooks/qbo-error-108</loc><lastmod>2026-12-19</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>
   <url><loc>https://www.errorcodefix.org/b2b/quickbooks/unrecoverable-error-00000</loc><lastmod>2026-12-19</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>
   <url><loc>https://www.errorcodefix.org/b2b/quickbooks/error-h505</loc><lastmod>2026-12-19</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>
-  <url><loc>https://www.errorcodefix.org/b2b/shopify</loc><lastmod>2026-12-18</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://www.errorcodefix.org/b2b/shopify</loc><lastmod>2026-12-19</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>
   <url><loc>https://www.errorcodefix.org/b2b/shopify/graphql-throttled</loc><lastmod>2026-12-18</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>
   <url><loc>https://www.errorcodefix.org/b2b/shopify/inventory-policy-denied</loc><lastmod>2026-12-18</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>
   <url><loc>https://www.errorcodefix.org/b2b/shopify/webhook-delivery-failed-504</loc><lastmod>2026-12-18</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://www.errorcodefix.org/b2b/shopify/api-429-too-many-requests</loc><lastmod>2026-12-19</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://www.errorcodefix.org/b2b/shopify/liquid-asset-404-missing</loc><lastmod>2026-12-19</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://www.errorcodefix.org/b2b/shopify/checkout-shipping-not-available</loc><lastmod>2026-12-19</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://www.errorcodefix.org/b2b/shopify/graphql-usererrors-invalid-variant</loc><lastmod>2026-12-19</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://www.errorcodefix.org/b2b/shopify/liquid-syntax-unknown-tag</loc><lastmod>2026-12-19</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://www.errorcodefix.org/b2b/shopify/payment-declined-avs-mismatch</loc><lastmod>2026-12-19</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://www.errorcodefix.org/b2b/shopify/domain-pending-ssl-error</loc><lastmod>2026-12-19</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://www.errorcodefix.org/b2b/shopify/csv-import-invalid-handle</loc><lastmod>2026-12-19</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://www.errorcodefix.org/b2b/shopify/metaobjects-access-denied</loc><lastmod>2026-12-19</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://www.errorcodefix.org/b2b/shopify/storefront-api-cors-blocked</loc><lastmod>2026-12-19</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://www.errorcodefix.org/b2b/shopify/oauth-invalid-redirect-uri</loc><lastmod>2026-12-19</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://www.errorcodefix.org/b2b/shopify/inventory-location-mismatch</loc><lastmod>2026-12-19</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://www.errorcodefix.org/b2b/shopify/scripttag-deprecated-error</loc><lastmod>2026-12-19</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://www.errorcodefix.org/b2b/shopify/shopify-502-bad-gateway</loc><lastmod>2026-12-19</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>
   <url><loc>https://www.errorcodefix.org/b2b/woocommerce</loc><lastmod>2026-12-18</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>
   <url><loc>https://www.errorcodefix.org/b2b/woocommerce/curl-error-28</loc><lastmod>2026-12-18</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>
   <url><loc>https://www.errorcodefix.org/b2b/woocommerce/nonce-verification-failed-403</loc><lastmod>2026-12-18</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>

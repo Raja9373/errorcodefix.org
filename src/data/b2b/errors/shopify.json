@@ -143,5 +143,952 @@
       "inventory-policy-denied"
     ],
     "lastUpdated": "2026-12-18"
+  },
+  {
+    "slug": "api-429-too-many-requests",
+    "platform": "shopify",
+    "errorCode": "HTTP 429",
+    "title": "Shopify API 429 Too Many Requests Rate Limit Exceeded",
+    "metaTitle": "Shopify API 429 Fix — Too Many Requests Rate Limit",
+    "metaDescription": "Fix Shopify REST API 429 Too Many Requests errors. Read X-Shopify-Shop-Api-Call-Limit, honor Retry-After headers, and migrate to GraphQL bulk ops.",
+    "severity": "High",
+    "affectedVersions": [
+      "Shopify REST Admin API 2024-01–2026-01",
+      "Shopify Plus (Higher Burst Quota)",
+      "Custom & Public Apps"
+    ],
+    "rawErrorSignature": "{\"errors\":\"Exceeded 2 calls per second for api client. Reduce request rates to resume uninterrupted service.\"} (HTTP/1.1 429 Too Many Requests, Retry-After: 2.0)",
+    "rootCause": "Your integration exceeded Shopify's REST leaky-bucket quota (40-request bucket draining at 2 requests/sec on standard plans, or 80/4 req/sec on Shopify Plus), often caused by parallel Promise.all loops or multiple workers sharing one app token.",
+    "quickFixSummary": "Read the X-Shopify-Shop-Api-Call-Limit header on every response, sleep for the Retry-After duration on HTTP 429, cap request concurrency, and switch heavy syncs to GraphQL Bulk Operations.",
+    "fixSteps": [
+      {
+        "stepNumber": 1,
+        "title": "Inspect X-Shopify-Shop-Api-Call-Limit and Retry-After Headers",
+        "details": "Log both headers from your API responses. When X-Shopify-Shop-Api-Call-Limit approaches 35/40 (or 70/80 on Plus), proactively throttle the next outbound request instead of waiting for a 429 rejection.",
+        "commandOrSnippet": "curl -i -H \"X-Shopify-Access-Token: $SHOPIFY_TOKEN\" \\\n  \"https://$SHOP.myshopify.com/admin/api/2026-01/products.json?limit=50\" \\\n  | grep -iE \"HTTP/|x-shopify-shop-api-call-limit|retry-after\"",
+        "language": "bash"
+      },
+      {
+        "stepNumber": 2,
+        "title": "Add Retry-After Aware Backoff Wrapper",
+        "details": "Intercept HTTP 429 responses in your HTTP client, respect the exact Retry-After header (in seconds), add small random jitter to prevent thundering herds, and retry up to 5 times.",
+        "commandOrSnippet": "export async function shopifyRestFetch(url, options = {}, retries = 5) {\n  for (let i = 0; i <= retries; i++) {\n    const res = await fetch(url, options);\n    if (res.status !== 429) {\n      const limit = res.headers.get('x-shopify-shop-api-call-limit');\n      if (limit) {\n        const [used, max] = limit.split('/').map(Number);\n        if (used >= max - 5) await new Promise(r => setTimeout(r, 600));\n      }\n      return res;\n    }\n    const retryAfter = parseFloat(res.headers.get('retry-after') || '2');\n    await new Promise(r => setTimeout(r, (retryAfter * 1000) + Math.random() * 250));\n  }\n  throw new Error('Shopify REST 429 retry limit exhausted');\n}",
+        "language": "javascript"
+      },
+      {
+        "stepNumber": 3,
+        "title": "Replace Polling Loops With Webhooks",
+        "details": "Eliminate high-frequency GET polling for orders, inventory, or fulfillments. Subscribe to orders/create, inventory_levels/update, and products/update webhooks so Shopify pushes changes only when state mutates.",
+        "commandOrSnippet": "mutation SubscribeOrderWebhook {\n  webhookSubscriptionCreate(\n    topic: ORDERS_CREATE\n    webhookSubscription: { callbackUrl: \"https://api.example.com/webhooks/orders\", format: JSON }\n  ) {\n    webhookSubscription { id topic }\n    userErrors { field message }\n  }\n}",
+        "language": "graphql"
+      },
+      {
+        "stepNumber": 4,
+        "title": "Offload Large Catalog Exports to Bulk Operations",
+        "details": "For catalogs over 2,000 SKUs, execute bulkOperationRunQuery in GraphQL Admin API. It runs asynchronously on Shopify servers and returns a downloadable JSONL file without consuming REST leaky-bucket slots.",
+        "commandOrSnippet": "mutation {\n  bulkOperationRunQuery(\n    query: \"{ products { edges { node { id title variants { edges { node { id sku inventoryQuantity } } } } } } }\"\n  ) {\n    bulkOperation { id status }\n    userErrors { field message }\n  }\n}",
+        "language": "graphql"
+      }
+    ],
+    "preventionTips": [
+      "Serialize per-store API requests through a central rate-limited queue (e.g., Bottleneck or BullMQ) whenever multiple workers share a shop token.",
+      "Prefer cursor-based pagination with limit=250 on REST reads to minimize total HTTP round-trips.",
+      "Migrate legacy REST integrations to GraphQL Admin API (2025-10 / 2026-01) for higher throughput efficiency."
+    ],
+    "faqs": [
+      {
+        "question": "Does Shopify enforce rate limits per app or per store?",
+        "answer": "Admin API rate limits apply to each unique app-and-store combination. Two separate apps calling the same store each get their own bucket, while multiple server nodes using the same app token share one bucket."
+      },
+      {
+        "question": "Will repeated 429 errors suspend my Shopify app?",
+        "answer": "Occasional 429 responses are normal during bursts, though ignoring Retry-After headers continuously can cause degraded webhook delivery or review flags for public apps."
+      }
+    ],
+    "relatedSlugs": [
+      "graphql-throttled",
+      "webhook-delivery-failed-504",
+      "shopify-502-bad-gateway"
+    ],
+    "lastUpdated": "2026-12-19"
+  },
+  {
+    "slug": "liquid-asset-404-missing",
+    "platform": "shopify",
+    "errorCode": "Asset 404",
+    "title": "Shopify 404 Liquid Asset Missing / Not Found Error",
+    "metaTitle": "Shopify Liquid Asset 404 Fix — Missing Theme File",
+    "metaDescription": "Fix Shopify 404 Liquid asset missing errors in Online Store 2.0 themes. Resolve broken asset_url references, SCSS deprecations, and snippet typos.",
+    "severity": "Medium",
+    "affectedVersions": [
+      "Online Store 2.0 Themes (Dawn, Prestige, Impulse)",
+      "Shopify CLI 3.x",
+      "Legacy Vintage Themes"
+    ],
+    "rawErrorSignature": "Liquid error (layout/theme line 42): Could not find asset snippets/header-mega-menu.liquid  |  GET https://cdn.shopify.com/s/files/1/.../assets/custom.css?v=12345 404 (Not Found)",
+    "rootCause": "A Liquid template references a CSS, JS, image, or snippet file via asset_url or render/include that was deleted, renamed, left behind by an uninstalled app, or compiled from deprecated .scss.liquid files.",
+    "quickFixSummary": "Search the theme codebase for the exact missing filename, replace broken render/asset_url references or upload the missing asset to assets/, and remove stale app snippet tags.",
+    "fixSteps": [
+      {
+        "stepNumber": 1,
+        "title": "Identify the Exact Missing File in Theme Code or DevTools",
+        "details": "Open Browser DevTools > Console / Network tab and filter by Status 404 to capture the exact missing CDN asset URL, or check the rendered storefront HTML source for inline 'Liquid error: Could not find asset' comments.",
+        "commandOrSnippet": "shopify theme pull --theme=<THEME_ID>\ngrep -rnIE \"header-mega-menu|custom\\.css\" layout/ sections/ snippets/ templates/",
+        "language": "bash"
+      },
+      {
+        "stepNumber": 2,
+        "title": "Check Leftover Uninstalled App Includes in theme.liquid",
+        "details": "Apps frequently inject render or include calls inside layout/theme.liquid that break with 404 errors after the app is removed. Guard optional snippets or delete orphaned lines safely.",
+        "commandOrSnippet": "{% comment %} Replace broken unguarded render {% endcomment %}\n{%- assign has_custom = false -%}\n{%- if has_custom -%}\n  {% render 'legacy-app-snippet' %}\n{%- endif -%}\n\n{% comment %} Correct static asset reference {% endcomment %}\n{{ 'base.css' | asset_url | stylesheet_tag }}",
+        "language": "liquid"
+      },
+      {
+        "stepNumber": 3,
+        "title": "Replace Deprecated .scss.liquid References With Standard .css",
+        "details": "Shopify removed native server-side Sass compilation (.scss.liquid). If your theme still calls 'theme.scss.css' | asset_url, compile your Sass locally into assets/theme.css and update the stylesheet tag.",
+        "commandOrSnippet": "sass src/styles/theme.scss assets/theme.css --style=compressed\nshopify theme push --only=assets/theme.css",
+        "language": "bash"
+      },
+      {
+        "stepNumber": 4,
+        "title": "Verify Case Sensitivity and Run Shopify Theme Check",
+        "details": "Shopify's CDN asset paths are case-sensitive. Verify filenames match character-for-character and run shopify theme check before publishing to catch broken references automatically.",
+        "commandOrSnippet": "shopify theme check --fail-level=error",
+        "language": "bash"
+      }
+    ],
+    "preventionTips": [
+      "Always duplicate your live theme before removing apps or renaming files inside assets/ or snippets/.",
+      "Integrate shopify theme check into your GitHub CI pipeline to block missing-asset merges before deployment.",
+      "Use native Theme App Embeds instead of manual theme.liquid snippet injections for modern apps."
+    ],
+    "faqs": [
+      {
+        "question": "Do missing 404 Liquid assets hurt Shopify SEO and Core Web Vitals?",
+        "answer": "Yes. Broken CSS/JS requests delay rendering, increase console errors, and waste crawl budget when search engines inspect rendered pages."
+      },
+      {
+        "question": "How do I restore a deleted snippet quickly?",
+        "answer": "Open the file history in Shopify Admin > Themes > Edit code (if overwriting an existing file), or restore the missing snippet from a previously duplicated theme backup or Git history."
+      }
+    ],
+    "relatedSlugs": [
+      "liquid-syntax-unknown-tag",
+      "scripttag-deprecated-error",
+      "storefront-api-cors-blocked"
+    ],
+    "lastUpdated": "2026-12-19"
+  },
+  {
+    "slug": "checkout-shipping-not-available",
+    "platform": "shopify",
+    "errorCode": "Checkout Shipping Error",
+    "title": "Shopify Checkout Error: Shipping Not Available for Address",
+    "metaTitle": "Shopify Shipping Not Available Fix — Checkout Error",
+    "metaDescription": "Fix Shopify Checkout 'Shipping not available for the selected address'. Align shipping profiles, fulfillment locations, weights, and market zones.",
+    "severity": "Critical",
+    "affectedVersions": [
+      "Shopify Basic / Shopify / Advanced / Plus",
+      "Shopify Markets",
+      "General & Custom Shipping Profiles"
+    ],
+    "rawErrorSignature": "Shipping not available for the selected address. Your order cannot be shipped to the selected address. Review your address to ensure it's correct and try again.",
+    "rootCause": "No shipping rate matches the buyer's destination country/state, cart total weight/price, product's assigned shipping profile, or active inventory fulfillment location—commonly caused by conflicting custom shipping profiles or unlinked Shopify Markets.",
+    "quickFixSummary": "Verify the customer's country is active in Shopify Markets and Shipping Zones, confirm every product is stocked at a location with active rates, and check weight/price rate gaps.",
+    "fixSteps": [
+      {
+        "stepNumber": 1,
+        "title": "Verify Country Coverage in Shipping Zones & Shopify Markets",
+        "details": "In Shopify Admin, navigate to Settings > Shipping and delivery. Open every active Shipping Profile and confirm the buyer's exact country and state/province is checked inside a zone. Then confirm the same country is Active under Settings > Markets.",
+        "commandOrSnippet": "Admin > Settings > Shipping and delivery > General shipping rates > Zones\nAdmin > Settings > Markets > Confirm destination market is Active",
+        "language": "bash"
+      },
+      {
+        "stepNumber": 2,
+        "title": "Check Mixed Carts Across Multiple Shipping Profiles",
+        "details": "When a customer mixes items from two different Shipping Profiles, Shopify must find a rate at a shared location for each item. Ensure both profiles include overlapping destination zones and remove unnecessary profile splits.",
+        "commandOrSnippet": "query CheckDeliveryProfiles {\n  deliveryProfiles(first: 10) {\n    nodes {\n      id\n      name\n      profileLocationGroups {\n        locationGroup { id }\n        locationGroupZones(first: 10) {\n          nodes { zone { name countries { code { countryCode } } } }\n        }\n      }\n    }\n  }\n}",
+        "language": "graphql"
+      },
+      {
+        "stepNumber": 3,
+        "title": "Inspect Product Weight, Price Gaps & Physical Item Flags",
+        "details": "Check rate conditions inside each zone for dead-zone gaps (for example, Rate A covers 0–5 kg and Rate B covers 6–10 kg, leaving 5.4 kg carts with zero rates). Also confirm physical products have 'This is a physical product' enabled and valid weights set.",
+        "commandOrSnippet": "Fix weight gaps: 0.00–5.00 kg | 5.01–10.00 kg | 10.01+ kg (no upper cap)",
+        "language": "bash"
+      },
+      {
+        "stepNumber": 4,
+        "title": "Verify Inventory Location Assignment for Cart SKUs",
+        "details": "Confirm the product variant is stocked (> 0 or Continue selling when out of stock) at a fulfillment location linked inside the shipping profile. If using a 3PL or dropshipping app, confirm carrier-calculated rates are responding without timeouts.",
+        "commandOrSnippet": "query CheckVariantInventory($id: ID!) {\n  productVariant(id: $id) {\n    sku\n    inventoryItem {\n      requiresShipping\n      tracked\n      inventoryLevels(first: 10) {\n        nodes { location { id name isActive } quantities(names: [\"available\"]) { quantity } }\n      }\n    }\n  }\n}",
+        "language": "graphql"
+      }
+    ],
+    "preventionTips": [
+      "Always include one catch-all shipping rate without an upper weight/price cap in every active shipping zone.",
+      "Place test orders in incognito checkout after creating a new Fulfillment Location, Market, or Shipping Profile.",
+      "Audit third-party carrier rate apps (UPS, FedEx, ShipStation) for expired API credentials that silently drop checkout quotes."
+    ],
+    "faqs": [
+      {
+        "question": "Why does shipping disappear only when a customer adds two specific items?",
+        "answer": "Those items belong to separate Shipping Profiles or stock locations that do not share an overlapping shipping rate for the customer's destination country."
+      },
+      {
+        "question": "Can PO Box restrictions trigger this exact checkout error?",
+        "answer": "Yes. Carrier-calculated express rates (such as UPS or FedEx Ground) automatically reject PO Box addresses if no fallback USPS or flat-rate shipping option exists in that zone."
+      }
+    ],
+    "relatedSlugs": [
+      "inventory-location-mismatch",
+      "payment-declined-avs-mismatch",
+      "inventory-policy-denied"
+    ],
+    "lastUpdated": "2026-12-19"
+  },
+  {
+    "slug": "graphql-usererrors-invalid-variant",
+    "platform": "shopify",
+    "errorCode": "GraphQL userErrors",
+    "title": "Shopify GraphQL userErrors: Invalid Product Variant ID",
+    "metaTitle": "Shopify GraphQL Invalid Variant ID Fix — userErrors",
+    "metaDescription": "Fix Shopify GraphQL userErrors for invalid product variant IDs. Convert numeric REST IDs to gid://shopify/ProductVariant/ format and verify scope.",
+    "severity": "High",
+    "affectedVersions": [
+      "Shopify Admin API 2024-04–2026-01",
+      "Shopify Storefront API",
+      "Shopify Cart / Product Mutations"
+    ],
+    "rawErrorSignature": "{\"data\":{\"productVariantsBulkUpdate\":{\"productVariants\":[],\"userErrors\":[{\"field\":[\"variants\",\"0\",\"id\"],\"message\":\"Invalid id: 44129876543210\"}]}}}",
+    "rootCause": "The mutation received a raw numeric REST ID, a Product ID instead of a ProductVariant ID, a stale deleted variant ID, or a storefront-scoped Global ID passed to an Admin API mutation (or vice versa).",
+    "quickFixSummary": "Always format IDs as full Shopify Global IDs (gid://shopify/ProductVariant/<numeric_id>), confirm the variant belongs to the specified productId, and handle deprecated productVariantUpdate migrations.",
+    "fixSteps": [
+      {
+        "stepNumber": 1,
+        "title": "Convert Raw Numeric IDs to Shopify Global ID (GID) Format",
+        "details": "Shopify GraphQL mutations strictly require GID URIs rather than bare integers or base64 tokens. Ensure you use the exact resource type (ProductVariant vs Product vs InventoryItem).",
+        "commandOrSnippet": "function toShopifyGid(resourceType, id) {\n  const str = String(id).trim();\n  if (str.startsWith(`gid://shopify/${resourceType}/`)) return str;\n  const numeric = str.match(/(\\d+)$/)?.[1];\n  if (!numeric) throw new Error(`Invalid Shopify ${resourceType} ID: ${id}`);\n  return `gid://shopify/${resourceType}/${numeric}`;\n}",
+        "language": "javascript"
+      },
+      {
+        "stepNumber": 2,
+        "title": "Confirm Variant Exists and Matches Parent Product ID",
+        "details": "Query the variant directly via Admin GraphQL API to verify it has not been deleted or re-created during a CSV overwrite or product duplication.",
+        "commandOrSnippet": "query VerifyVariant($id: ID!) {\n  productVariant(id: $id) {\n    id\n    sku\n    title\n    product { id handle status }\n    inventoryItem { id }\n  }\n}",
+        "language": "graphql"
+      },
+      {
+        "stepNumber": 3,
+        "title": "Use productVariantsBulkUpdate (API 2024-04+)",
+        "details": "Legacy single-variant mutations were deprecated in favor of productVariantsBulkUpdate, which requires both the parent productId GID and an array of variant objects containing valid ProductVariant GIDs.",
+        "commandOrSnippet": "mutation UpdateVariantPrice($productId: ID!, $variants: [ProductVariantsBulkInput!]!) {\n  productVariantsBulkUpdate(productId: $productId, variants: $variants) {\n    productVariants { id sku price }\n    userErrors { field message code }\n  }\n}",
+        "language": "graphql"
+      },
+      {
+        "stepNumber": 4,
+        "title": "Inspect userErrors Explicitly (HTTP 200 Trap)",
+        "details": "Shopify GraphQL returns HTTP 200 OK even when userErrors rejects a mutation. Always assert userErrors.length === 0 in your integration code before committing local sync state.",
+        "commandOrSnippet": "const result = response.data.productVariantsBulkUpdate;\nif (result.userErrors.length > 0) {\n  throw new Error(`Shopify userErrors: ${JSON.stringify(result.userErrors)}`);\n}",
+        "language": "javascript"
+      }
+    ],
+    "preventionTips": [
+      "Persist full gid://shopify/ProductVariant/... strings in your ERP/sync database instead of integer IDs.",
+      "Match products by immutable SKU or variant ID—never assume variant IDs remain identical across staging and production stores.",
+      "Alert on non-empty userErrors arrays even when HTTP status equals 200."
+    ],
+    "faqs": [
+      {
+        "question": "Why does Shopify return Invalid ID even when the numeric ID is right?",
+        "answer": "Most commonly because the app passed a raw integer (44129876543210), passed a Product ID in a variant field, or mixed a Storefront API ID with an Admin API query."
+      },
+      {
+        "question": "Are ProductVariant IDs identical across Admin and Storefront APIs?",
+        "answer": "In current Shopify API versions, both APIs accept the gid://shopify/ProductVariant/<id> format, though Storefront API only exposes variants published to your headless sales channel."
+      }
+    ],
+    "relatedSlugs": [
+      "graphql-throttled",
+      "inventory-location-mismatch",
+      "metaobjects-access-denied"
+    ],
+    "lastUpdated": "2026-12-19"
+  },
+  {
+    "slug": "liquid-syntax-unknown-tag",
+    "platform": "shopify",
+    "errorCode": "Liquid Syntax Error",
+    "title": "Shopify Liquid Syntax Error: Unknown Tag Fix",
+    "metaTitle": "Shopify Liquid Unknown Tag Fix — Syntax Error Guide",
+    "metaDescription": "Fix Shopify Liquid syntax error 'Unknown tag'. Resolve unclosed if/for blocks, typos in render/schema tags, and invalid JSON section schemas.",
+    "severity": "Medium",
+    "affectedVersions": [
+      "Online Store 2.0 Themes",
+      "Shopify Liquid Engine",
+      "Shopify CLI 3.x"
+    ],
+    "rawErrorSignature": "Liquid syntax error (sections/featured-grid.liquid line 88): Unknown tag 'endforr'  |  Unknown tag 'elseif' (did you mean 'elsif'?)",
+    "rootCause": "A theme file contains a misspelled Liquid tag (e.g., elseif instead of elsif, endif missing), mismatched opening/closing block tags, or pasted template code from non-Shopify frameworks (like Jinja2/Twig/Handlebars).",
+    "quickFixSummary": "Open the exact file and line reported in the error, fix Shopify-specific tag names (elsif, render, schema), balance all opening/closing tags, and validate using shopify theme check.",
+    "fixSteps": [
+      {
+        "stepNumber": 1,
+        "title": "Locate the Exact File and Line Number",
+        "details": "Shopify prints the file path and line number directly inside the error message (for example sections/featured-grid.liquid line 88). Note that an unclosed block earlier in the file can cause the parser to throw Unknown tag several lines below.",
+        "commandOrSnippet": "shopify theme check --output=text",
+        "language": "bash"
+      },
+      {
+        "stepNumber": 2,
+        "title": "Replace Invalid or Non-Shopify Tag Names",
+        "details": "Verify common Liquid syntax traps: use 'elsif' (never 'elseif' or 'else if'), 'unless ... endunless', 'render' instead of deprecated 'include', and ensure JSON comments are never placed inside {% schema %}.",
+        "commandOrSnippet": "{% comment %} Invalid: {% elseif product.available %} {% endcomment %}\n{% if product.compare_at_price > product.price %}\n  <span class=\"badge\">Sale</span>\n{% elsif product.available %}\n  <span class=\"badge\">In Stock</span>\n{% else %}\n  <span class=\"badge\">Sold Out</span>\n{% endif %}",
+        "language": "liquid"
+      },
+      {
+        "stepNumber": 3,
+        "title": "Close Every {% for %}, {% capture %}, {% form %}, and {% schema %} Block",
+        "details": "Confirm every opening block tag has an exact matching closing tag and no stray '%' or '}' characters broke tag tokenization inside HTML attributes.",
+        "commandOrSnippet": "{% for item in collection.products limit: 8 %}\n  {% render 'card-product', card_product: item %}\n{% endfor %}",
+        "language": "liquid"
+      },
+      {
+        "stepNumber": 4,
+        "title": "Preview Locally Before Pushing to Live Theme",
+        "details": "Test the corrected template inside a local dev server via Shopify CLI or duplicate preview theme so shoppers never see raw Liquid syntax errors on production pages.",
+        "commandOrSnippet": "shopify theme dev --store=your-store.myshopify.com",
+        "language": "bash"
+      }
+    ],
+    "preventionTips": [
+      "Enable the official Shopify Liquid VS Code extension for instant tag-matching diagnostics and autocomplete.",
+      "Run shopify theme check before every push or PR merge.",
+      "Never edit live production theme code directly when modifying complex Liquid sections or checkout scripts."
+    ],
+    "faqs": [
+      {
+        "question": "Why does Shopify say Unknown tag 'endschema' when I edit a section?",
+        "answer": "Usually because invalid JSON (such as a trailing comma or comment) sits inside {% schema %}...{% endschema %}, or a stray {% comment %} tag remained unclosed above it."
+      },
+      {
+        "question": "Can I use Jinja or Twig filters like | length inside Shopify Liquid?",
+        "answer": "No. Shopify Liquid uses its own filter/tag spec (e.g., | size instead of | length, and elsif instead of elif)."
+      }
+    ],
+    "relatedSlugs": [
+      "liquid-asset-404-missing",
+      "scripttag-deprecated-error",
+      "storefront-api-cors-blocked"
+    ],
+    "lastUpdated": "2026-12-19"
+  },
+  {
+    "slug": "payment-declined-avs-mismatch",
+    "platform": "shopify",
+    "errorCode": "AVS Mismatch",
+    "title": "Shopify Payments Declined: AVS Mismatch Fix",
+    "metaTitle": "Shopify Payments AVS Mismatch Fix — Declined Orders",
+    "metaDescription": "Fix Shopify Payments declines caused by AVS mismatch. Adjust fraud verification rules safely, verify billing ZIP/postal codes, and reduce false blocks.",
+    "severity": "High",
+    "affectedVersions": [
+      "Shopify Payments (US, CA, UK, EU, AU)",
+      "Shopify Checkout",
+      "Third-Party Payment Gateways (Stripe-backed)"
+    ],
+    "rawErrorSignature": "This transaction has been declined. Billing address doesn't match the address on file with the card issuer (AVS result: N / avs_result_code: N — street and postal code mismatch).",
+    "rootCause": "The Address Verification System (AVS) check compared the buyer's submitted street number and ZIP/postal code against the issuing bank's billing record and returned a mismatch—often triggered by strict Shopify Payments decline rules or buyers using autofill/shipping addresses.",
+    "quickFixSummary": "Check the exact AVS result code in the order timeline, verify whether Shopify Payments auto-decline on AVS/CVV mismatch is overly strict for international cards, and guide customers to match their exact bank billing ZIP.",
+    "fixSteps": [
+      {
+        "stepNumber": 1,
+        "title": "Inspect the Abandoned Checkout AVS & Gateway Response",
+        "details": "Go to Orders > Abandoned checkouts, open the declined attempt, and expand the payment event timeline to see the exact avs_result_code (Y = full match, A = street match only, Z = ZIP match only, N = neither matches, U = issuer unsupported).",
+        "commandOrSnippet": "{\n  \"gateway\": \"shopify_payments\",\n  \"status\": \"failure\",\n  \"error_code\": \"incorrect_zip\",\n  \"receipt\": { \"charges\": { \"data\": [{ \"outcome\": { \"risk_level\": \"elevated\" }, \"payment_method_details\": { \"card\": { \"checks\": { \"address_line1_check\": \"fail\", \"address_postal_code_check\": \"fail\" } } } }] } }\n}",
+        "language": "json"
+      },
+      {
+        "stepNumber": 2,
+        "title": "Review Shopify Payments Verification Preferences",
+        "details": "Navigate to Settings > Payments > Shopify Payments > Manage > Fraud prevention. If you sell internationally where AVS isn't uniformly supported (codes U/G/I), consider disabling auto-decline strictly for street-only mismatches while keeping CVV verification active.",
+        "commandOrSnippet": "Admin > Settings > Payments > Shopify Payments > Manage > Fraud prevention",
+        "language": "bash"
+      },
+      {
+        "stepNumber": 3,
+        "title": "Enable 3D Secure (3DS) for High-Value Orders",
+        "details": "Instead of blanket AVS declines that drop legitimate buyers who recently moved, require 3D Secure authentication (handled automatically on eligible cards) or add Shopify Flow rules to flag mismatched orders for manual capture.",
+        "commandOrSnippet": "Admin > Settings > Payments > Payment capture method > Manual capture (for flagged orders)",
+        "language": "bash"
+      },
+      {
+        "stepNumber": 4,
+        "title": "Send Draft Order Invoice With Billing Address Prompt",
+        "details": "For verified repeat customers stuck in AVS declines, create a Draft Order invoice asking them to verify the exact billing ZIP/postal code printed on their bank statement (or pay via Shop Pay / Apple Pay / PayPal).",
+        "commandOrSnippet": "Admin > Orders > Drafts > Create order > Send invoice",
+        "language": "bash"
+      }
+    ],
+    "preventionTips": [
+      "Offer digital wallets (Shop Pay, Apple Pay, Google Pay) which bypass manual billing-address typos and cut AVS failure rates sharply.",
+      "Do not disable both AVS and CVV verification simultaneously, as doing so significantly increases chargeback risk.",
+      "Display a clear 'Billing address must match your bank statement' helper note below checkout address fields."
+    ],
+    "faqs": [
+      {
+        "question": "Why does AVS mismatch fail even when the customer's card has enough funds?",
+        "answer": "AVS evaluates address identity independently of available balance. A recent move, PO Box mismatch, or shipping-as-billing autofill triggers a mismatch even on funded cards."
+      },
+      {
+        "question": "If I uncheck 'Decline charges that fail ZIP verification', who takes chargeback liability?",
+        "answer": "The merchant assumes increased fraud risk on unverified transactions unless 3D Secure authentication shifts liability back to the issuing bank."
+      }
+    ],
+    "relatedSlugs": [
+      "checkout-shipping-not-available",
+      "shopify-502-bad-gateway",
+      "webhook-delivery-failed-504"
+    ],
+    "lastUpdated": "2026-12-19"
+  },
+  {
+    "slug": "domain-pending-ssl-error",
+    "platform": "shopify",
+    "errorCode": "SSL Pending",
+    "title": "Shopify Domain Pending / SSL Not Provisioned Error",
+    "metaTitle": "Shopify Domain SSL Pending Fix — DNS & Certificates",
+    "metaDescription": "Fix Shopify Domain Pending and SSL Not Provisioned errors. Verify A/CNAME DNS records, disable Cloudflare orange proxy, and remove AAAA records.",
+    "severity": "Critical",
+    "affectedVersions": [
+      "All Shopify Plans",
+      "External DNS Registrars (Cloudflare, GoDaddy, Namecheap, Route53)"
+    ],
+    "rawErrorSignature": "SSL pending — Your domain is connected, but your TLS certificate hasn't been provisioned yet. (ERR_SSL_VERSION_OR_CIPHER_MISMATCH / Domain not verified)",
+    "rootCause": "External DNS records conflict with Shopify's certificate issuer (Let's Encrypt / Google Trust Services): extra A records, conflicting AAAA (IPv6) records, CAA records blocking issuance, or Cloudflare orange-cloud proxying hiding Shopify's origin.",
+    "quickFixSummary": "Point the root A record strictly to 23.227.38.65, point www CNAME to shops.myshopify.com, remove conflicting AAAA/CAA records, and set Cloudflare DNS proxy to DNS-only (grey cloud).",
+    "fixSteps": [
+      {
+        "stepNumber": 1,
+        "title": "Verify Current DNS Records With dig or nslookup",
+        "details": "Run dig against your root domain and www subdomain to catch extra legacy A records, IPv6 AAAA records, or restrictive CAA records blocking SSL issuance.",
+        "commandOrSnippet": "dig +short A example.com\ndig +short CNAME www.example.com\ndig +short AAAA example.com\ndig +short CAA example.com",
+        "language": "bash"
+      },
+      {
+        "stepNumber": 2,
+        "title": "Set Exact Required Shopify A and CNAME Records",
+        "details": "Inside your DNS registrar (GoDaddy, Namecheap, Route53, Cloudflare), keep strictly one root A record pointing to 23.227.38.65, and one www CNAME pointing to shops.myshopify.com. Delete all other A and AAAA records on @.",
+        "commandOrSnippet": "Type: A      | Host: @   | Value: 23.227.38.65         | TTL: Auto/300\nType: CNAME  | Host: www | Value: shops.myshopify.com  | TTL: Auto/300",
+        "language": "bash"
+      },
+      {
+        "stepNumber": 3,
+        "title": "Disable Cloudflare Proxy (Orange Cloud -> Grey Cloud)",
+        "details": "If you manage DNS through Cloudflare, switch both the @ A record and www CNAME from Proxied (orange cloud) to DNS only (grey cloud). Shopify's built-in Cloudflare-for-SaaS SSL certificate cannot issue reliably behind double proxying.",
+        "commandOrSnippet": "Cloudflare DNS > Toggle Proxy Status to: DNS only (grey cloud)",
+        "language": "bash"
+      },
+      {
+        "stepNumber": 4,
+        "title": "Allow CAA Issuance & Click Verify Connection in Shopify",
+        "details": "If your domain uses CAA records, ensure letsencrypt.org and pki.goog are permitted (or remove restrictive CAA rows). Wait for TTL propagation (up to 48 hours, usually < 1 hour), then click Verify connection in Admin > Settings > Domains.",
+        "commandOrSnippet": "openssl s_client -connect example.com:443 -servername example.com < /dev/null 2>/dev/null | openssl x509 -noout -dates -issuer",
+        "language": "bash"
+      }
+    ],
+    "preventionTips": [
+      "Keep DNS Proxy disabled (DNS only) when connecting custom domains to Shopify unless using an approved Enterprise O2O setup.",
+      "Lower DNS TTL to 300 seconds 24 hours before migrating a live storefront domain to minimize cutover downtime.",
+      "Never leave legacy parking-page AAAA records active alongside Shopify's IPv4 A record."
+    ],
+    "faqs": [
+      {
+        "question": "How long does Shopify SSL provisioning normally take after fixing DNS?",
+        "answer": "Once DNS resolves cleanly to 23.227.38.65 and shops.myshopify.com, TLS issuance typically finishes within 15–60 minutes, though Shopify allows up to 48 hours for full global propagation."
+      },
+      {
+        "question": "Can I disconnect and re-add the domain to force SSL retry?",
+        "answer": "Yes. If DNS has been clean for more than 4 hours and status stays stuck on SSL Pending, removing and re-connecting the domain in Settings > Domains triggers a fresh verification check."
+      }
+    ],
+    "relatedSlugs": [
+      "storefront-api-cors-blocked",
+      "oauth-invalid-redirect-uri",
+      "shopify-502-bad-gateway"
+    ],
+    "lastUpdated": "2026-12-19"
+  },
+  {
+    "slug": "csv-import-invalid-handle",
+    "platform": "shopify",
+    "errorCode": "CSV Import Error",
+    "title": "Shopify Product CSV Import Error: Invalid Handle or Column",
+    "metaTitle": "Shopify CSV Import Invalid Handle Fix — Product Data",
+    "metaDescription": "Fix Shopify product CSV import errors for invalid handles, missing Title headers, and UTF-8 encoding issues. Clean headers and re-import cleanly.",
+    "severity": "Medium",
+    "affectedVersions": [
+      "Shopify Admin Product CSV Importer",
+      "Matrixify / Excel / Google Sheets Exports"
+    ],
+    "rawErrorSignature": "Validation failed: Handle can't be blank / Invalid CSV Header: Missing headers: Title  |  Line 4: Option value provided for unknown options",
+    "rootCause": "The CSV file contains malformed UTF-8 BOM encoding, renamed/missing required headers (Handle, Title), spaces or uppercase characters inside Handle slugs, unescaped quotes/newlines in Body (HTML), or blank Handle rows on multi-variant products.",
+    "quickFixSummary": "Save the CSV as standard UTF-8 (without BOM), normalize every Handle to lowercase-hyphen format, keep exact Shopify header names, and repeat the exact Handle on every variant row of a product.",
+    "fixSteps": [
+      {
+        "stepNumber": 1,
+        "title": "Verify Exact Header Row Against Shopify's Template",
+        "details": "Inspect the first line of your CSV to ensure exact capitalization and spelling for required columns: Handle, Title, Variant SKU, Option1 Name, Option1 Value. Even a trailing space in 'Handle ' causes import failure.",
+        "commandOrSnippet": "head -n 1 products.csv | tr ',' '\\n' | nl",
+        "language": "bash"
+      },
+      {
+        "stepNumber": 2,
+        "title": "Convert Encoding to Clean UTF-8 and Strip Invalid Handle Characters",
+        "details": "Microsoft Excel often saves CSVs as Windows-1252 or inserts smart quotes. Re-save strictly as CSV UTF-8, or sanitize handles programmatically to lowercase letters, numbers, and hyphens only.",
+        "commandOrSnippet": "node -e '\nconst fs = require(\"fs\");\nlet txt = fs.readFileSync(\"products.csv\", \"utf8\").replace(/^\\uFEFF/, \"\");\nfs.writeFileSync(\"products_utf8.csv\", txt, \"utf8\");\nconsole.log(\"Stripped BOM and saved UTF-8\");\n'",
+        "language": "bash"
+      },
+      {
+        "stepNumber": 3,
+        "title": "Ensure Multi-Variant Rows Repeat the Parent Handle",
+        "details": "Every variant row belonging to the same product must repeat the exact same lowercase Handle slug (no spaces). Leave Title, Body (HTML), Vendor, and Tags blank on subsequent variant rows unless updating.",
+        "commandOrSnippet": "Handle,Title,Option1 Name,Option1 Value,Variant SKU,Variant Price\nmerino-crew-sweater,Merino Crew Sweater,Size,Small,MCS-S,89.00\nmerino-crew-sweater,,Size,Medium,MCS-M,89.00\nmerino-crew-sweater,,Size,Large,MCS-L,89.00",
+        "language": "bash"
+      },
+      {
+        "stepNumber": 4,
+        "title": "Test Import With a 3-Row Sample Before Uploading Full Catalog",
+        "details": "Import a small 3-row file first in Admin > Products > Import (leave 'Overwrite products with matching handles' unchecked during testing). Check variants, images, and prices before uploading the full file.",
+        "commandOrSnippet": "head -n 4 products_utf8.csv > products_test_sample.csv",
+        "language": "bash"
+      }
+    ],
+    "preventionTips": [
+      "Edit Shopify product CSVs in Google Sheets or VS Code rather than desktop Excel, which strips leading zeros from SKUs and alters encodings.",
+      "Always export a full backup CSV of your existing Shopify catalog before checking 'Overwrite products with matching handles'.",
+      "Check image URLs inside Image Src return HTTP 200 directly without redirects before running bulk imports."
+    ],
+    "faqs": [
+      {
+        "question": "Why did Shopify complain about missing 'Title' header when I only wanted to update prices?",
+        "answer": "Shopify's standard CSV importer requires both Handle and Title columns on every upload. Use the Inventory CSV or GraphQL productVariantsBulkUpdate for partial price/stock updates."
+      },
+      {
+        "question": "Will checking 'Overwrite products with matching handles' delete unlisted variants?",
+        "answer": "Yes. If you overwrite a product and omit one of its existing variant rows in the CSV, Shopify permanently deletes that missing variant."
+      }
+    ],
+    "relatedSlugs": [
+      "graphql-usererrors-invalid-variant",
+      "inventory-location-mismatch",
+      "metaobjects-access-denied"
+    ],
+    "lastUpdated": "2026-12-19"
+  },
+  {
+    "slug": "metaobjects-access-denied",
+    "platform": "shopify",
+    "errorCode": "ACCESS_DENIED",
+    "title": "Shopify Metaobjects Access Denied (Missing API Scope)",
+    "metaTitle": "Shopify Metaobjects Access Denied Fix — API Scopes",
+    "metaDescription": "Fix Shopify Metaobjects ACCESS_DENIED errors in Admin and Storefront APIs. Grant read/write_metaobjects scopes and enable storefront access.",
+    "severity": "High",
+    "affectedVersions": [
+      "Shopify Admin GraphQL API 2023-04–2026-01",
+      "Shopify Storefront API",
+      "Custom & Partner Apps"
+    ],
+    "rawErrorSignature": "{\"errors\":[{\"message\":\"Access denied for metaobjects field. Required access: `read_metaobjects` access scope.\",\"extensions\":{\"code\":\"ACCESS_DENIED\"}}]}",
+    "rootCause": "The app's access token lacks read_metaobjects / write_metaobjects (or metaobject_definitions) scopes, or the metaobject definition itself does not have Storefront API read access toggled on for headless queries.",
+    "quickFixSummary": "Add read_metaobjects, write_metaobjects, and read_metaobject_definitions scopes to your app config, re-authorize the app on the store to mint a fresh token, and enable Storefront API access on the definition.",
+    "fixSteps": [
+      {
+        "stepNumber": 1,
+        "title": "Add Required Metaobject Scopes to shopify.app.toml or Custom App",
+        "details": "In your Shopify Partner/CLI app configuration (shopify.app.toml) or Admin > Settings > Apps > Develop apps > Configuration, enable read_metaobjects, write_metaobjects, read_metaobject_definitions, and write_metaobject_definitions.",
+        "commandOrSnippet": "[access_scopes]\nscopes = \"read_products,write_products,read_metaobjects,write_metaobjects,read_metaobject_definitions,write_metaobject_definitions\"",
+        "language": "bash"
+      },
+      {
+        "stepNumber": 2,
+        "title": "Deploy Config & Re-authorize Store Access Token",
+        "details": "Adding a scope never upgrades previously minted tokens silently. Deploy your updated config and re-install or trigger OAuth re-approval on the target merchant store so a new token receives the scopes.",
+        "commandOrSnippet": "shopify app deploy\ncurl -s -H \"X-Shopify-Access-Token: $SHOPIFY_TOKEN\" \\\n  \"https://$SHOP.myshopify.com/admin/oauth/access_scopes.json\" | jq '.access_scopes[].handle'",
+        "language": "bash"
+      },
+      {
+        "stepNumber": 3,
+        "title": "Enable Storefront API Access on the Metaobject Definition",
+        "details": "If querying via Storefront API, open Admin > Settings > Custom data > Metaobjects > select your definition > Options > check 'Storefronts' (PUBLIC_READ), or update via GraphQL Admin API.",
+        "commandOrSnippet": "mutation EnableMetaobjectStorefront($id: ID!) {\n  metaobjectDefinitionUpdate(\n    id: $id\n    definition: { access: { storefront: PUBLIC_READ } }\n  ) {\n    metaobjectDefinition { id type access { storefront } }\n    userErrors { field message }\n  }\n}",
+        "language": "graphql"
+      },
+      {
+        "stepNumber": 4,
+        "title": "Verify Read Query Succeeds",
+        "details": "Test querying metaobjects with the refreshed access token to confirm extensions.code ACCESS_DENIED is resolved.",
+        "commandOrSnippet": "query ListMetaobjects {\n  metaobjects(type: \"author_profile\", first: 10) {\n    nodes { id handle fields { key value } }\n  }\n}",
+        "language": "graphql"
+      }
+    ],
+    "preventionTips": [
+      "Keep all required API scopes tracked in version-controlled shopify.app.toml rather than manual dashboard toggles.",
+      "Always inspect /admin/oauth/access_scopes.json in your app health check before running background jobs.",
+      "Remember that app-owned ($app:namespace) metaobjects have separate ownership rules from merchant-owned definitions."
+    ],
+    "faqs": [
+      {
+        "question": "Why does write_metaobjects fail even after I saved the scope in my Custom App settings?",
+        "answer": "For Custom Apps, saving updated scopes does not immediately update an old token unless you reinstall the app (or rotate/re-issue the Admin API access token) after saving."
+      },
+      {
+        "question": "Do I need read_metaobject_definitions as well as read_metaobjects?",
+        "answer": "Yes if your app reads schema definitions or creates definitions dynamically; read_metaobjects alone only grants access to entry values."
+      }
+    ],
+    "relatedSlugs": [
+      "oauth-invalid-redirect-uri",
+      "storefront-api-cors-blocked",
+      "graphql-usererrors-invalid-variant"
+    ],
+    "lastUpdated": "2026-12-19"
+  },
+  {
+    "slug": "storefront-api-cors-blocked",
+    "platform": "shopify",
+    "errorCode": "CORS Blocked",
+    "title": "Shopify Storefront API Blocked by CORS Policy Fix",
+    "metaTitle": "Shopify Storefront API CORS Fix — Preflight Error",
+    "metaDescription": "Fix Shopify Storefront API CORS policy blocks in React, Next.js, and headless apps. Avoid Admin API in browsers and fix headers/endpoints.",
+    "severity": "High",
+    "affectedVersions": [
+      "Shopify Storefront API 2024-01–2026-01",
+      "Shopify Hydrogen / Next.js / React Headless Storefronts"
+    ],
+    "rawErrorSignature": "Access to fetch at 'https://your-store.myshopify.com/admin/api/2026-01/graphql.json' from origin 'https://www.example.com' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource.",
+    "rootCause": "Browser code called the Shopify Admin API (which strictly blocks CORS to protect secret tokens), sent unsupported custom headers during Storefront API OPTIONS preflight, or used the wrong endpoint/token header name.",
+    "quickFixSummary": "Switch browser requests exclusively to /api/2026-01/graphql.json using X-Shopify-Storefront-Access-Token, move all Admin API calls to a server-side proxy, and remove unauthorized request headers.",
+    "fixSteps": [
+      {
+        "stepNumber": 1,
+        "title": "Confirm You Are Calling Storefront API (Not Admin API) From Browser",
+        "details": "Shopify Admin API (/admin/api/...) never sets Access-Control-Allow-Origin and must NEVER be invoked from client-side JavaScript. Browser apps may only call the public Storefront endpoint.",
+        "commandOrSnippet": "// WRONG (blocks CORS & leaks secret token):\n// https://your-store.myshopify.com/admin/api/2026-01/graphql.json\n\n// CORRECT (public Storefront API with CORS enabled):\nconst endpoint = \"https://your-store.myshopify.com/api/2026-01/graphql.json\";\nconst res = await fetch(endpoint, {\n  method: \"POST\",\n  headers: {\n    \"Content-Type\": \"application/json\",\n    \"X-Shopify-Storefront-Access-Token\": process.env.NEXT_PUBLIC_SHOPIFY_STOREFRONT_TOKEN\n  },\n  body: JSON.stringify({ query, variables })\n});",
+        "language": "javascript"
+      },
+      {
+        "stepNumber": 2,
+        "title": "Remove Disallowed Custom Headers Triggering Preflight Failure",
+        "details": "Check browser DevTools > Network > OPTIONS request. Remove extra headers like Authorization, X-Shopify-Access-Token, or custom trace headers that Shopify's Storefront API CORS allowlist rejects.",
+        "commandOrSnippet": "curl -i -X OPTIONS \"https://your-store.myshopify.com/api/2026-01/graphql.json\" \\\n  -H \"Origin: https://www.example.com\" \\\n  -H \"Access-Control-Request-Method: POST\" \\\n  -H \"Access-Control-Request-Headers: content-type,x-shopify-storefront-access-token\"",
+        "language": "bash"
+      },
+      {
+        "stepNumber": 3,
+        "title": "Verify Storefront Token Uses Public (Unauthenticated) Permissions",
+        "details": "In Admin > Settings > Apps > Develop apps > API credentials, confirm you copied the Storefront API access token (safe for browsers) rather than the Admin API token (shpat_...).",
+        "commandOrSnippet": "Check header name: X-Shopify-Storefront-Access-Token (NOT X-Shopify-Access-Token)",
+        "language": "bash"
+      },
+      {
+        "stepNumber": 4,
+        "title": "Proxy Admin or Private Storefront Tokens Server-Side",
+        "details": "If your request requires Shopify-Storefront-Private-Token or Admin scopes, route the browser fetch to your own backend API route (e.g. /api/shopify/products) which securely attaches the private token server-side.",
+        "commandOrSnippet": "export async function POST(req) {\n  const body = await req.json();\n  const upstream = await fetch(`https://${process.env.SHOPIFY_STORE}/admin/api/2026-01/graphql.json`, {\n    method: \"POST\",\n    headers: {\n      \"Content-Type\": \"application/json\",\n      \"X-Shopify-Access-Token\": process.env.SHOPIFY_ADMIN_TOKEN\n    },\n    body: JSON.stringify(body)\n  });\n  return new Response(await upstream.text(), { status: upstream.status, headers: { \"Content-Type\": \"application/json\" } });\n}",
+        "language": "javascript"
+      }
+    ],
+    "preventionTips": [
+      "Never expose shpat_ Admin API tokens in client bundles, NEXT_PUBLIC_ variables, or Vite VITE_ environment variables.",
+      "Store API versions in a shared constant (e.g., 2026-01) so endpoints never drift onto deprecated paths.",
+      "Use official Shopify Storefront API client libraries which set exact allowed CORS headers automatically."
+    ],
+    "faqs": [
+      {
+        "question": "Why does Postman succeed on my Shopify API URL while Chrome throws CORS?",
+        "answer": "Postman ignores browser Same-Origin/CORS policies. Chrome enforces preflight checks, which reject Admin API URLs or unrecognized headers immediately."
+      },
+      {
+        "question": "Is it safe to expose X-Shopify-Storefront-Access-Token publicly?",
+        "answer": "Yes. Public Storefront API tokens are designed for read-only catalog access and cart operations inside client-side browsers and mobile apps."
+      }
+    ],
+    "relatedSlugs": [
+      "metaobjects-access-denied",
+      "domain-pending-ssl-error",
+      "liquid-asset-404-missing"
+    ],
+    "lastUpdated": "2026-12-19"
+  },
+  {
+    "slug": "oauth-invalid-redirect-uri",
+    "platform": "shopify",
+    "errorCode": "OAuth redirect_uri",
+    "title": "Shopify App OAuth Error: Invalid Redirect URI Fix",
+    "metaTitle": "Shopify OAuth Invalid Redirect URI Fix — App Install",
+    "metaDescription": "Fix Shopify OAuth error 'The redirect_uri is not whitelisted'. Match allowed redirection URLs, trailing slashes, HTTPS, and shopify.app.toml.",
+    "severity": "Critical",
+    "affectedVersions": [
+      "Shopify OAuth 2.0 App Authorization",
+      "Shopify CLI 3.x & Partner Dashboard Apps"
+    ],
+    "rawErrorSignature": "Oauth error invalid_request: The redirect_uri is not whitelisted. Requested: https://app.example.com/auth/callback/",
+    "rootCause": "The redirect_uri query parameter sent during /admin/oauth/authorize does not match any entry inside the app's Allowed redirection URL(s) list character-for-character—often due to a trailing slash, http vs https mismatch, tunnel URL rotation, or undeployed shopify.app.toml.",
+    "quickFixSummary": "Match the exact redirect_uri scheme, host, path, and trailing slash inside Partner Dashboard or shopify.app.toml, deploy the config via shopify app deploy, and verify reverse-proxy HTTPS headers.",
+    "fixSteps": [
+      {
+        "stepNumber": 1,
+        "title": "Compare Requested redirect_uri Character-for-Character",
+        "details": "Inspect the failing browser URL bar when redirected to Shopify. Decode the redirect_uri parameter and compare every character (protocol, subdomain, port, path, and trailing slash) against your app config.",
+        "commandOrSnippet": "node -e 'console.log(decodeURIComponent(process.argv[1]))' \"https%3A%2F%2Fapp.example.com%2Fauth%2Fcallback\"",
+        "language": "bash"
+      },
+      {
+        "stepNumber": 2,
+        "title": "Update Allowed Redirection URLs in shopify.app.toml",
+        "details": "In modern Shopify CLI apps, update [auth] redirect_urls inside shopify.app.toml rather than only editing the web UI (which gets overwritten on deploy).",
+        "commandOrSnippet": "application_url = \"https://app.example.com\"\nembedded = true\n\n[auth]\nredirect_urls = [\n  \"https://app.example.com/auth/callback\",\n  \"https://app.example.com/api/auth/callback\"\n]",
+        "language": "bash"
+      },
+      {
+        "stepNumber": 3,
+        "title": "Run shopify app deploy to Push Updated Allowlist",
+        "details": "Changes saved locally do not apply until deployed to Shopify Partners. Execute shopify app deploy and retry the app install URL.",
+        "commandOrSnippet": "shopify app deploy --force",
+        "language": "bash"
+      },
+      {
+        "stepNumber": 4,
+        "title": "Enforce HTTPS Behind Reverse Proxies (Vercel/NGINX/Cloudflare)",
+        "details": "If your Node/Next.js server builds redirect_uri from req.protocol, ensure app.set('trust proxy', 1) is enabled so Express does not emit http:// instead of https://.",
+        "commandOrSnippet": "app.set('trust proxy', 1);\nconst protocol = req.headers['x-forwarded-proto'] || req.protocol;\nconst redirectUri = `${protocol}://${req.headers.host}/auth/callback`;",
+        "language": "javascript"
+      }
+    ],
+    "preventionTips": [
+      "Use shopify app dev with automatically updated tunnel URLs during local testing rather than hardcoded ngrok domains.",
+      "Standardize on no trailing slash across both OAuth builders and Partner Dashboard redirection allowlists.",
+      "Migrate new embedded apps to Shopify Token Exchange (no redirect-loop OAuth handshake needed)."
+    ],
+    "faqs": [
+      {
+        "question": "Does Shopify allow wildcards like https://*.example.com/auth/callback?",
+        "answer": "No. Every allowed redirection URL must be explicitly listed with exact scheme, hostname, and path."
+      },
+      {
+        "question": "Why did my app install stop working right after restarting ngrok?",
+        "answer": "Free ngrok tunnels generate a brand-new hostname on restart. Update application_url and redirect_urls with the new tunnel URL and run shopify app deploy."
+      }
+    ],
+    "relatedSlugs": [
+      "metaobjects-access-denied",
+      "domain-pending-ssl-error",
+      "storefront-api-cors-blocked"
+    ],
+    "lastUpdated": "2026-12-19"
+  },
+  {
+    "slug": "inventory-location-mismatch",
+    "platform": "shopify",
+    "errorCode": "Location Mismatch",
+    "title": "Shopify Inventory Not Syncing: Location ID Mismatch Fix",
+    "metaTitle": "Shopify Inventory Location ID Mismatch Fix — Sync",
+    "metaDescription": "Fix Shopify inventory sync failures caused by Location ID mismatches. Query active locations, activate SKUs, and use inventorySetQuantities.",
+    "severity": "High",
+    "affectedVersions": [
+      "Shopify Admin GraphQL API 2024-01–2026-01",
+      "ERP / WMS / 3PL Integrations"
+    ],
+    "rawErrorSignature": "{\"data\":{\"inventorySetQuantities\":{\"userErrors\":[{\"field\":[\"input\",\"quantities\",\"0\",\"locationId\"],\"message\":\"The specified inventory item is not stocked at the location.\"}]}}}",
+    "rootCause": "Your WMS, ERP, or sync script sent an outdated, deactivated, or wrong Location ID (often after adding a second warehouse or switching fulfillment services) or attempted to update stock before activating the SKU at that location.",
+    "quickFixSummary": "Query all active location GIDs via Admin API, remap your external warehouse IDs to the correct gid://shopify/Location/... IDs, activate missing SKUs via inventoryActivate, and retry inventorySetQuantities.",
+    "fixSteps": [
+      {
+        "stepNumber": 1,
+        "title": "Fetch All Active Store Locations and GIDs",
+        "details": "Query the locations endpoint in GraphQL Admin API to verify which location IDs are currently active and confirm whether any legacy warehouses were deactivated or converted to 3PL fulfillment services.",
+        "commandOrSnippet": "query ListActiveLocations {\n  locations(first: 25, includeLegacy: true) {\n    nodes {\n      id\n      name\n      isActive\n      fulfillsOnlineOrders\n    }\n  }\n}",
+        "language": "graphql"
+      },
+      {
+        "stepNumber": 2,
+        "title": "Activate the Inventory Item at the Target Location",
+        "details": "If a SKU has never been stocked at the new location, call inventoryActivate before attempting quantity overrides.",
+        "commandOrSnippet": "mutation ActivateSku($inventoryItemId: ID!, $locationId: ID!) {\n  inventoryActivate(inventoryItemId: $inventoryItemId, locationId: $locationId) {\n    inventoryLevel { id quantities(names: [\"available\"]) { quantity } }\n    userErrors { field message }\n  }\n}",
+        "language": "graphql"
+      },
+      {
+        "stepNumber": 3,
+        "title": "Set Exact Quantities With compareQuantity Safety",
+        "details": "Use inventorySetQuantities with reason: 'correction' and ignoreCompareQuantity: true (when ERP is authoritative) using the exact verified locationId and inventoryItemId GIDs.",
+        "commandOrSnippet": "mutation SetStock($input: InventorySetQuantitiesInput!) {\n  inventorySetQuantities(input: $input) {\n    inventoryAdjustmentGroup { createdAt reason }\n    userErrors { field message code }\n  }\n}",
+        "language": "graphql"
+      },
+      {
+        "stepNumber": 4,
+        "title": "Update Webhook Listeners for Locations Changes",
+        "details": "Subscribe to locations/create, locations/update, and locations/deactivate webhooks so your ERP mapping table flags renamed or archived warehouses immediately instead of silently failing sync jobs.",
+        "commandOrSnippet": "{\n  \"input\": {\n    \"name\": \"available\",\n    \"reason\": \"correction\",\n    \"ignoreCompareQuantity\": true,\n    \"quantities\": [{ \"inventoryItemId\": \"gid://shopify/InventoryItem/123456\", \"locationId\": \"gid://shopify/Location/987654\", \"quantity\": 42 }]\n  }\n}",
+        "language": "json"
+      }
+    ],
+    "preventionTips": [
+      "Store explicit 1:1 mapping rows between external WMS warehouse codes and Shopify Location GIDs.",
+      "Do not hardcode the first returned location from locations(first: 1) when multi-location stores expand.",
+      "Verify app scopes include read_locations, read_inventory, and write_inventory."
+    ],
+    "faqs": [
+      {
+        "question": "Why did my inventory sync break right after creating a second Shopify location?",
+        "answer": "Integrations relying on legacy single-location assumptions frequently post to a default or inactive warehouse ID instead of the newly assigned fulfillment location."
+      },
+      {
+        "question": "Can I update inventory at a third-party Fulfillment Service location directly?",
+        "answer": "Usually no—only the owning fulfillment app or service should mutate stock managed by an external fulfillment service unless configured for merchant control."
+      }
+    ],
+    "relatedSlugs": [
+      "inventory-policy-denied",
+      "checkout-shipping-not-available",
+      "graphql-usererrors-invalid-variant"
+    ],
+    "lastUpdated": "2026-12-19"
+  },
+  {
+    "slug": "scripttag-deprecated-error",
+    "platform": "shopify",
+    "errorCode": "ScriptTag Deprecated",
+    "title": "Shopify ScriptTag API Deprecated / Blocked on Checkout",
+    "metaTitle": "Shopify ScriptTag Deprecated Fix — Checkout Ext.",
+    "metaDescription": "Fix Shopify ScriptTag API deprecation and checkout blocking errors. Migrate tracking scripts to Web Pixels API and UI code to App Embeds.",
+    "severity": "High",
+    "affectedVersions": [
+      "Shopify Checkout Extensibility",
+      "Online Store 2.0",
+      "Shopify Plus & Standard Plans"
+    ],
+    "rawErrorSignature": "ScriptTag API cannot inject scripts into Thank You or Order Status pages. Migrate to Web Pixels API or Checkout UI Extensions (Deprecation deadline exceeded).",
+    "rootCause": "Shopify replaced legacy checkout.liquid and Order Status / Thank You ScriptTag injections with Checkout Extensibility and sandboxed Web Pixels API for security, PCI DSS 4.0 compliance, and performance.",
+    "quickFixSummary": "Move analytics/conversion tracking pixels into Customer Events (Web Pixels API), move storefront widgets into Theme App Embeds, and rebuild custom checkout UI using Checkout UI Extensions.",
+    "fixSteps": [
+      {
+        "stepNumber": 1,
+        "title": "Audit Existing ScriptTags via GraphQL Admin API",
+        "details": "List all active ScriptTag records installed on the store so you know which tracking scripts, widgets, or apps still depend on deprecated injection.",
+        "commandOrSnippet": "query ListScriptTags {\n  scriptTags(first: 50) {\n    nodes { id src displayScope createdAt }\n  }\n}",
+        "language": "graphql"
+      },
+      {
+        "stepNumber": 2,
+        "title": "Migrate Conversion & Analytics Pixels to Web Pixels API",
+        "details": "In Admin > Settings > Customer events, create a Custom Pixel (or app Web Pixel extension) subscribing to checkout_completed, product_viewed, and checkout_started inside Shopify's sandboxed iframe.",
+        "commandOrSnippet": "analytics.subscribe('checkout_completed', (event) => {\n  const checkout = event.data.checkout;\n  window.dataLayer = window.dataLayer || [];\n  window.dataLayer.push({\n    event: 'purchase',\n    transaction_id: checkout.order?.id,\n    value: checkout.totalPrice?.amount,\n    currency: checkout.currencyCode\n  });\n});",
+        "language": "javascript"
+      },
+      {
+        "stepNumber": 3,
+        "title": "Move Storefront JS Widgets to Theme App Embed Blocks",
+        "details": "Replace displayScope: ONLINE_STORE ScriptTags with Theme App Extensions (blocks/app-embed.liquid) so merchants can toggle scripts safely inside the Theme Editor without theme code residue.",
+        "commandOrSnippet": "{% schema %}\n{\n  \"name\": \"Live Chat Widget\",\n  \"target\": \"body\",\n  \"javascript\": \"widget.js\",\n  \"settings\": [{ \"type\": \"checkbox\", \"id\": \"enabled\", \"label\": \"Enable widget\", \"default\": true }]\n}\n{% endschema %}",
+        "language": "liquid"
+      },
+      {
+        "stepNumber": 4,
+        "title": "Remove Obsolete ScriptTags Once Replacement Is Verified",
+        "details": "After confirming events fire cleanly inside Customer Events > Test Pixel and Theme Editor previews, delete old ScriptTags via scriptTagDelete to avoid duplicate tracking hits.",
+        "commandOrSnippet": "mutation DeleteOldScriptTag($id: ID!) {\n  scriptTagDelete(id: $id) {\n    deletedScriptTagId\n    userErrors { field message }\n  }\n}",
+        "language": "graphql"
+      }
+    ],
+    "preventionTips": [
+      "Audit Settings > Checkout for any deprecation notices flagged under Additional Scripts before Shopify auto-upgrades your Thank You page.",
+      "Do not add raw <script> tags for conversion pixels inside theme.liquid expecting them to fire at checkout.",
+      "Test all checkout conversion events with Shopify's Pixel Helper before deleting legacy ScriptTags."
+    ],
+    "faqs": [
+      {
+        "question": "Why did my Google Ads or Meta conversion tracking stop firing on Thank You pages?",
+        "answer": "Because legacy Additional Scripts / ScriptTags stopped executing when the store upgraded to Checkout Extensibility. Reconnect using the official Google & YouTube / Facebook & Instagram channel or a Custom Web Pixel."
+      },
+      {
+        "question": "Can Web Pixels access document.body or inject popups on checkout?",
+        "answer": "No. Web Pixels run in a strict sandbox strictly for event measurement. Any visual elements on checkout require a Shopify Checkout UI Extension."
+      }
+    ],
+    "relatedSlugs": [
+      "liquid-asset-404-missing",
+      "liquid-syntax-unknown-tag",
+      "storefront-api-cors-blocked"
+    ],
+    "lastUpdated": "2026-12-19"
+  },
+  {
+    "slug": "shopify-502-bad-gateway",
+    "platform": "shopify",
+    "errorCode": "HTTP 502",
+    "title": "Shopify 502 Bad Gateway on Admin, API, or Checkout",
+    "metaTitle": "Shopify 502 Bad Gateway Fix — Admin & Checkout",
+    "metaDescription": "Fix Shopify 502 Bad Gateway errors on Admin, Storefront, or API calls. Check Shopify Status, isolate faulty apps/proxies, and add retry logic.",
+    "severity": "Critical",
+    "affectedVersions": [
+      "Shopify Admin Dashboard",
+      "Online Store & Checkout",
+      "Admin / Storefront APIs"
+    ],
+    "rawErrorSignature": "502 Bad Gateway — The server received an invalid response from an upstream server. (x-request-id: 4f8a92c1-...) ",
+    "rootCause": "Either a transient Shopify platform upstream outage occurred, a custom App Proxy / embedded app backend failed behind Shopify's gateway, or a browser/VPN/firewall session sent malformed headers or stalled mid-request.",
+    "quickFixSummary": "Check shopifystatus.com to confirm whether it is a platform incident, test in an incognito window without VPN/extensions, inspect App Proxy origin timeouts, and implement retry logic with jitter for API 502s.",
+    "fixSteps": [
+      {
+        "stepNumber": 1,
+        "title": "Confirm Whether It Is a Global Shopify Incident",
+        "details": "Open https://www.shopifystatus.com (or check your regional store shard status). If Checkout, Admin, or API shows Degraded Performance or Outage, avoid clearing sessions or disconnecting apps—wait for Shopify recovery.",
+        "commandOrSnippet": "curl -sI \"https://your-store.myshopify.com\" | grep -iE \"HTTP/|x-request-id|cf-ray\"",
+        "language": "bash"
+      },
+      {
+        "stepNumber": 2,
+        "title": "Test Storefront & Admin in Incognito Without VPN or Extensions",
+        "details": "Ad blockers, corporate SSL proxies, and bloated browser cookies can trigger 502 responses on Admin dashboards. Open an Incognito window, disable VPN temporarily, and retry loading the failing page.",
+        "commandOrSnippet": "Chrome Incognito: Ctrl+Shift+N | Clear cookies strictly for *.myshopify.com and admin.shopify.com",
+        "language": "bash"
+      },
+      {
+        "stepNumber": 3,
+        "title": "Isolate Faulty App Proxy Routes (/apps/* or /tools/*)",
+        "details": "If HTTP 502 occurs exclusively on a custom storefront path like /apps/subscriptions or inside an embedded Admin app, the upstream failure is your own app server returning invalid HTTP responses or timing out—not Shopify itself.",
+        "commandOrSnippet": "curl -i \"https://your-app-origin.example.com/proxy-endpoint\" --max-time 10",
+        "language": "bash"
+      },
+      {
+        "stepNumber": 4,
+        "title": "Add Retry Logic for Transient API 502/503 Responses",
+        "details": "API clients must treat HTTP 502/503/504 as transient upstream errors and retry idempotent requests (and log x-request-id for Shopify Support if failures exceed 10 minutes).",
+        "commandOrSnippet": "async function fetchWithUpstreamRetry(url, opts, attempts = 3) {\n  for (let i = 0; i < attempts; i++) {\n    const res = await fetch(url, opts);\n    if (![502, 503, 504].includes(res.status)) return res;\n    console.warn(`Shopify ${res.status} reqId=${res.headers.get('x-request-id')} attempt=${i + 1}`);\n    await new Promise(r => setTimeout(r, 1000 * Math.pow(2, i)));\n  }\n  throw new Error('Shopify upstream remained unavailable');\n}",
+        "language": "javascript"
+      }
+    ],
+    "preventionTips": [
+      "Log every Shopify x-request-id response header on 5xx responses so Shopify Partner Support can trace upstream logs rapidly.",
+      "Keep App Proxy origin servers under 2-second p95 response time and enable health-check autoscaling.",
+      "Subscribe to Shopify Status incident RSS/webhook notifications for immediate outage awareness."
+    ],
+    "faqs": [
+      {
+        "question": "Will retrying a POST order/charge request after a 502 create a duplicate order?",
+        "answer": "Potentially yes if Shopify processed the upstream write before the connection dropped. Always verify state via GET query before retrying non-idempotent POST/mutation calls."
+      },
+      {
+        "question": "What header should I send Shopify Support when reporting persistent 502 errors?",
+        "answer": "Include the exact x-request-id header, UTC timestamp, shop domain, and API endpoint path."
+      }
+    ],
+    "relatedSlugs": [
+      "api-429-too-many-requests",
+      "webhook-delivery-failed-504",
+      "domain-pending-ssl-error"
+    ],
+    "lastUpdated": "2026-12-19"
   }
 ]
