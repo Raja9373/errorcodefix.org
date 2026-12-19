@@ -1,0 +1,477 @@
+[
+  {
+    "slug": "api-429-rate-limit-exceeded",
+    "platform": "hubspot",
+    "errorCode": "429 RATE_LIMIT",
+    "title": "HubSpot API 429 Too Many Requests (Rate Limit Exceeded)",
+    "metaTitle": "Fix HubSpot API 429 Rate Limit Exceeded (2026)",
+    "metaDescription": "Fix HubSpot API 429 TEN_SECONDLY_ROLLING and DAILY rate limits using batch endpoints, concurrency queues, Retry-After headers, and backoff.",
+    "severity": "High",
+    "affectedVersions": [
+      "HubSpot CRM API v3 / v4",
+      "Private Apps & OAuth 2.0 Public Apps",
+      "Free / Starter / Pro / Enterprise Tiers"
+    ],
+    "rawErrorSignature": "HTTP/2 429 Too Many Requests\nx-hubspot-ratelimit-max: 100\nx-hubspot-ratelimit-remaining: 0\nx-hubspot-ratelimit-interval-milliseconds: 10000\n\n{\n  \"status\": \"error\",\n  \"message\": \"You have reached your ten_secondly_rolling limit.\",\n  \"errorType\": \"RATE_LIMIT\",\n  \"policyName\": \"TEN_SECONDLY_ROLLING\"\n}",
+    "rootCause": "Your integration exceeded either HubSpot's 10-second burst limit (e.g., 100–190 requests/10s depending on tier), Search API limit (5 requests/second), or daily account quota (250,000–1,000,000+ requests/day). Making per-record GET/PATCH calls in parallel loops instead of HubSpot Batch endpoints triggers TEN_SECONDLY_ROLLING throttling instantly.",
+    "quickFixSummary": "Inspect policyName in the 429 body (TEN_SECONDLY_ROLLING vs DAILY vs SECONDLY), switch single-record loops to /batch/create or /batch/update (up to 100 records per call), cap concurrency, and add jittered exponential backoff.",
+    "fixSteps": [
+      {
+        "stepNumber": 1,
+        "title": "Read HubSpot Rate-Limit Headers & policyName",
+        "details": "Check whether you hit the 10-second rolling burst limit, Search API 5 req/sec cap, or the DAILY cap (which resets at midnight based on the portal's local timezone).",
+        "commandOrSnippet": "curl -sSI \"https://api.hubapi.com/crm/v3/objects/contacts?limit=1\" \\\n  -H \"Authorization: Bearer YOUR_TOKEN\" \\\n  | grep -iE 'http/|x-hubspot-ratelimit|retry-after'",
+        "language": "bash"
+      },
+      {
+        "stepNumber": 2,
+        "title": "Replace Single-Record Loops with CRM Batch Endpoints",
+        "details": "One batch request updates up to 100 contacts/deals/companies while counting as only 1 API call against your rate limit—reducing API consumption by up to 99%.",
+        "commandOrSnippet": "POST https://api.hubapi.com/crm/v3/objects/contacts/batch/upsert\nAuthorization: Bearer YOUR_TOKEN\nContent-Type: application/json\n\n{\n  \"inputs\": [\n    {\n      \"idProperty\": \"email\",\n      \"id\": \"alex@acme.com\",\n      \"properties\": { \"lifecyclestage\": \"customer\", \"jobtitle\": \"VP Ops\" }\n    },\n    {\n      \"idProperty\": \"email\",\n      \"id\": \"maya@acme.com\",\n      \"properties\": { \"lifecyclestage\": \"marketingqualifiedlead\" }\n    }\n  ]\n}",
+        "language": "json"
+      },
+      {
+        "stepNumber": 3,
+        "title": "Implement Exponential Backoff with Jitter & Concurrency Control",
+        "details": "Limit outgoing parallel workers (e.g., max 4–6 concurrent requests) and retry 429s after inspecting Retry-After or pausing cleanly for the 10-second rolling window.",
+        "commandOrSnippet": "async function hubspotFetch(url, options = {}, maxRetries = 5) {\n  for (let attempt = 0; attempt < maxRetries; attempt++) {\n    const res = await fetch(url, options);\n    if (res.status !== 429) return res;\n    const retryAfter = Number(res.headers.get('retry-after'));\n    const waitMs = retryAfter\n      ? retryAfter * 1000\n      : Math.min(1000 * 2 ** attempt, 15000) + Math.floor(Math.random() * 600);\n    await new Promise((r) => setTimeout(r, waitMs));\n  }\n  throw new Error('HubSpot API 429 limit exceeded after retries');\n}",
+        "language": "javascript"
+      },
+      {
+        "stepNumber": 4,
+        "title": "Throttle Search API Calls & Move Polling to Webhooks",
+        "details": "HubSpot's /search endpoints are strictly capped separately (~5 req/sec). Replace frequent polling jobs with HubSpot Webhooks so your app only reacts when records actually change.",
+        "commandOrSnippet": "# Monitor daily usage programmatically:\n# Check header: X-HubSpot-RateLimit-Daily-Remaining\n# Alert ops team when remaining drops below 15% of X-HubSpot-RateLimit-Daily",
+        "language": "text"
+      }
+    ],
+    "preventionTips": [
+      "Always use /crm/v3/objects/{object}/batch/* endpoints whenever syncing more than 5 records.",
+      "Pause polling integrations in favor of HubSpot Webhooks for real-time contact, deal, and ticket events.",
+      "Track X-HubSpot-RateLimit-Daily-Remaining in metrics so runaway sync scripts get caught before exhausting the daily quota."
+    ],
+    "faqs": [
+      {
+        "question": "Does HubSpot count batch API requests of 100 records as 1 request or 100 requests?",
+        "answer": "HubSpot counts one batch API call (up to 100 records) as a single API request against both burst and daily quotas, making batch endpoints essential for bulk syncs."
+      },
+      {
+        "question": "When does HubSpot's DAILY API limit reset?",
+        "answer": "The DAILY quota resets at midnight (00:00) in your HubSpot account's configured local time zone—not necessarily UTC."
+      }
+    ],
+    "relatedSlugs": [
+      "webhook-timeout-retry-failed",
+      "invalid-oauth-token-401",
+      "duplicate-contact-merge-conflict"
+    ],
+    "lastUpdated": "2026-12-19"
+  },
+  {
+    "slug": "workflow-enrollment-failed",
+    "platform": "hubspot",
+    "errorCode": "WORKFLOW_ENROLLMENT_FAILED",
+    "title": "HubSpot Workflow Error: Contact Did Not Enroll / Failed Action",
+    "metaTitle": "Fix HubSpot Workflow Enrollment & Action Errors",
+    "metaDescription": "Fix HubSpot workflow contacts not enrolling or failed actions by auditing trigger filters, re-enrollment settings, suppression lists, and tokens.",
+    "severity": "High",
+    "affectedVersions": [
+      "HubSpot Marketing / Sales / Operations Hub",
+      "HubSpot Workflows Engine",
+      "Custom Code & Webhook Actions"
+    ],
+    "rawErrorSignature": "Enrollment History: Contact did not meet enrollment criteria / Contact already enrolled previously (re-enrollment disabled)\n\n# Action Log:\nAction failed: Unable to execute webhook / Custom code execution failed / Marketing email skipped (unsubscribed or bounced).",
+    "rootCause": "Records fail to enter a HubSpot workflow when re-enrollment is turned off for returning contacts, a suppression list/unenrollment rule blocks them, trigger filters conflict (AND vs OR), or enrollment happens before a dependent integration finishes setting the required property. Action failures usually stem from missing marketing consent, expired integration auth, or webhook/custom-code errors.",
+    "quickFixSummary": "Use HubSpot's built-in 'Test criteria' tool on the exact contact record, verify re-enrollment toggles and suppression lists, confirm trigger timing/branch logic, and inspect the Workflow Action Logs tab for failed webhooks or skipped emails.",
+    "fixSteps": [
+      {
+        "stepNumber": 1,
+        "title": "Run 'Test criteria' on the Missing Contact Record",
+        "details": "Open the workflow → Enrollment triggers → 'Test' (or Details → Enrollment history) and select the exact Contact/Deal. HubSpot highlights in red the exact filter condition that evaluated FALSE at enrollment time.",
+        "commandOrSnippet": "# Common hidden blockers to check in Enrollment Triggers:\n# 1. Is the workflow switched ON (not Draft/Paused)?\n# 2. Was 'Yes, enroll existing contacts' checked when turning ON?\n# 3. Does 'Re-enrollment' include the EXACT trigger property that changed?",
+        "language": "text"
+      },
+      {
+        "stepNumber": 2,
+        "title": "Enable Re-Enrollment Correctly on Supported Triggers",
+        "details": "By default, HubSpot workflows only enroll a record ONCE forever. Open Enrollment Triggers → Re-enrollment tab and check the exact property/form trigger allowed to re-enroll records (note: cross-object filters cannot trigger re-enrollment).",
+        "commandOrSnippet": "# Re-enrollment checklist:\n# - 'Is known' triggers: toggle ON re-enrollment ONLY if resetting or form-submission triggers are paired\n# - Avoid infinite loops: never re-enroll on a property modified inside the same workflow without a guard flag!",
+        "language": "text"
+      },
+      {
+        "stepNumber": 3,
+        "title": "Audit Suppression Lists, Unenrollment Criteria & Marketing Status",
+        "details": "Check Settings → Unenrollment & Suppression inside the workflow. Also note that HubSpot automatically skips marketing email actions for Non-Marketing Contacts, unsubscribed contacts, or hard-bounced email addresses.",
+        "commandOrSnippet": "# Verify contact properties before expecting an email action to send:\n# - hs_marketable_status == \"true\" (Marketing Contact)\n# - hs_email_optout != \"true\"\n# - hs_email_bounce == 0 (no prior hard bounce)",
+        "language": "text"
+      },
+      {
+        "stepNumber": 4,
+        "title": "Debug Failed Webhook / Custom Code Workflow Actions",
+        "details": "For Operations Hub Custom Code actions (Node.js/Python) or Send Webhook actions failing silently, inspect the 'Action logs' tab and verify secret tokens, 20-second timeout limits, and null property guards.",
+        "commandOrSnippet": "exports.main = async (event, callback) => {\n  const email = event.inputFields['email'];\n  if (!email) {\n    return callback({ outputFields: { status: 'skipped_missing_email' } });\n  }\n  const res = await fetch('https://api.example.com/crm-hook', {\n    method: 'POST',\n    headers: { 'Content-Type': 'application/json', 'X-API-Key': process.env.PARTNER_KEY },\n    body: JSON.stringify({ email })\n  });\n  if (!res.ok) throw new Error(`Downstream HTTP ${res.status}`);\n  callback({ outputFields: { status: 'synced' } });\n};",
+        "language": "javascript"
+      }
+    ],
+    "preventionTips": [
+      "Add a short 1–2 minute delay at the start of API-triggered workflows if another integration updates secondary fields right after creation.",
+      "Always test workflows against a real sandbox/test record using the 'Test' simulator before turning on production enrollment.",
+      "Set up HubSpot workflow failure email notifications under Automation → Workflows → Needs Review."
+    ],
+    "faqs": [
+      {
+        "question": "Why did my workflow skip sending an email even though the contact enrolled successfully?",
+        "answer": "Enrolled contacts are still skipped on email actions if they are Non-Marketing Contacts, opted out of that subscription type, previously hard-bounced, or marked invalid by HubSpot deliverability protection."
+      },
+      {
+        "question": "Why doesn't a contact re-enroll when I manually change a property back?",
+        "answer": "Either Re-enrollment is disabled for that exact trigger filter, or the trigger uses an unsupported cross-object/AND combination that HubSpot does not allow for re-enrollment."
+      }
+    ],
+    "relatedSlugs": [
+      "email-spf-dkim-bounce-error",
+      "webhook-timeout-retry-failed",
+      "property-validation-error-400"
+    ],
+    "lastUpdated": "2026-12-19"
+  },
+  {
+    "slug": "duplicate-contact-merge-conflict",
+    "platform": "hubspot",
+    "errorCode": "409 CONFLICT",
+    "title": "HubSpot Error: Contact Already Exists / Duplicate Property Conflict",
+    "metaTitle": "Fix HubSpot Contact Already Exists / Merge Error",
+    "metaDescription": "Fix HubSpot 409 Contact Already Exists and duplicate email conflicts using CRM search/upsert endpoints, batch deduplication, and clean merges.",
+    "severity": "Medium",
+    "affectedVersions": [
+      "HubSpot CRM Contacts API v3",
+      "HubSpot Custom Unique Properties",
+      "HubSpot Merge & Deduplication Tool"
+    ],
+    "rawErrorSignature": "HTTP/2 409 Conflict\n{\n  \"status\": \"error\",\n  \"message\": \"Contact already exists. Existing ID: 451982041\",\n  \"correlationId\": \"a1b2c3d4-e5f6-7890-abcd-ef0123456789\",\n  \"category\": \"CONFLICT\"\n}",
+    "rootCause": "HubSpot enforces strict uniqueness on Contact email addresses (and any custom property flagged 'Require unique values'). Sending a POST /crm/v3/objects/contacts create request when a matching record already exists—including as a secondary email or recently deleted/merged record—triggers HTTP 409 Conflict.",
+    "quickFixSummary": "Switch create-only POST calls to the idProperty=email batch upsert endpoint (or extract the Existing ID from the 409 response and issue a PATCH), and standardize lowercase trimmed emails before syncing.",
+    "fixSteps": [
+      {
+        "stepNumber": 1,
+        "title": "Use HubSpot's Native Upsert Endpoint (/batch/upsert)",
+        "details": "Instead of blind POST creates, call /batch/upsert with idProperty set to 'email' (or your custom unique ID). HubSpot creates new contacts and updates existing ones atomically without 409 errors.",
+        "commandOrSnippet": "POST https://api.hubapi.com/crm/v3/objects/contacts/batch/upsert\nAuthorization: Bearer YOUR_TOKEN\nContent-Type: application/json\n\n{\n  \"inputs\": [\n    {\n      \"idProperty\": \"email\",\n      \"id\": \"sam.lee@company.com\",\n      \"properties\": {\n        \"firstname\": \"Sam\",\n        \"lastname\": \"Lee\",\n        \"company\": \"Northwind\"\n      }\n    }\n  ]\n}",
+        "language": "json"
+      },
+      {
+        "stepNumber": 2,
+        "title": "Parse Existing ID Fallback for Single-Record Syncs",
+        "details": "When creating single contacts via POST and encountering HTTP 409, extract the 'Existing ID' from the error message (or query by idProperty=email) and immediately PATCH that record instead of failing.",
+        "commandOrSnippet": "async function upsertSingleContact(token, email, properties) {\n  const normalized = email.trim().toLowerCase();\n  const headers = { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' };\n  const patchRes = await fetch(\n    `https://api.hubapi.com/crm/v3/objects/contacts/${encodeURIComponent(normalized)}?idProperty=email`,\n    { method: 'PATCH', headers, body: JSON.stringify({ properties }) }\n  );\n  if (patchRes.ok) return patchRes.json();\n  if (patchRes.status !== 404) throw new Error(`PATCH failed: ${patchRes.status}`);\n\n  const createRes = await fetch('https://api.hubapi.com/crm/v3/objects/contacts', {\n    method: 'POST', headers, body: JSON.stringify({ properties: { ...properties, email: normalized } })\n  });\n  return createRes.json();\n}",
+        "language": "javascript"
+      },
+      {
+        "stepNumber": 3,
+        "title": "Check Secondary Emails (hs_additional_emails) & Archived Records",
+        "details": "Sometimes a 409 triggers even though GET by email appears empty—the address may exist in a contact's secondary email list (hs_additional_emails) or inside the Recycling Bin (archived).",
+        "commandOrSnippet": "POST https://api.hubapi.com/crm/v3/objects/contacts/search\nAuthorization: Bearer YOUR_TOKEN\nContent-Type: application/json\n\n{\n  \"filterGroups\": [\n    {\n      \"filters\": [{ \"propertyName\": \"hs_additional_emails\", \"operator\": \"CONTAINS_TOKEN\", \"value\": \"sam.lee@company.com\" }]\n    }\n  ]\n}",
+        "language": "json"
+      },
+      {
+        "stepNumber": 4,
+        "title": "Merge Confirmed Duplicate Contacts Cleanly",
+        "details": "Use HubSpot's UI Manage Duplicates tool or the v3 merge endpoint to combine histories, deals, and notes while preserving the canonical primaryContactId.",
+        "commandOrSnippet": "POST https://api.hubapi.com/crm/v3/objects/contacts/merge\nAuthorization: Bearer YOUR_TOKEN\nContent-Type: application/json\n\n{\n  \"primaryObjectId\": \"451982041\",\n  \"objectIdToMerge\": \"498120334\"\n}",
+        "language": "json"
+      }
+    ],
+    "preventionTips": [
+      "Always trim whitespace and lowercase emails before creating, searching, or upserting HubSpot contacts.",
+      "Store your external app's immutable user_id in a custom unique HubSpot property so email changes don't spawn duplicates.",
+      "Schedule weekly reviews of HubSpot's CRM → Manage Duplicates queue to merge form-created conflicts promptly."
+    ],
+    "faqs": [
+      {
+        "question": "Can I undo a HubSpot contact merge if I merged the wrong two records?",
+        "answer": "No—merges in HubSpot are permanent and irreversible. Always confirm the primaryObjectId (which keeps most property values) before executing merges."
+      },
+      {
+        "question": "Why does HubSpot say a contact already exists when I search that exact email and get 0 results?",
+        "answer": "The email is most likely stored as a secondary email on an existing merged contact (hs_additional_emails), which prevents creating a new contact with that address."
+      }
+    ],
+    "relatedSlugs": [
+      "property-validation-error-400",
+      "api-429-rate-limit-exceeded",
+      "invalid-oauth-token-401"
+    ],
+    "lastUpdated": "2026-12-19"
+  },
+  {
+    "slug": "invalid-oauth-token-401",
+    "platform": "hubspot",
+    "errorCode": "401 EXPIRED_AUTHENTICATION",
+    "title": "HubSpot API 401 Unauthorized (Expired or Invalid OAuth Token)",
+    "metaTitle": "Fix HubSpot API 401 Invalid OAuth Token (2026)",
+    "metaDescription": "Fix HubSpot API 401 EXPIRED_AUTHENTICATION and invalid OAuth token errors by implementing refresh token rotation and fixing missing scopes.",
+    "severity": "Critical",
+    "affectedVersions": [
+      "HubSpot OAuth 2.0 (v1/token)",
+      "HubSpot Private App Access Tokens",
+      "HubSpot CRM API v3 / v4"
+    ],
+    "rawErrorSignature": "HTTP/2 401 Unauthorized\n{\n  \"status\": \"error\",\n  \"message\": \"Authentication credentials not found. This API supports OAuth 2.0 authentication and you can find more details at https://developers.hubspot.com/docs/methods/auth/oauth-overview\",\n  \"category\": \"EXPIRED_AUTHENTICATION\"\n}",
+    "rootCause": "HubSpot rejected your Authorization header because the OAuth 2.0 access token expired (tokens live only 30 minutes), the Private App token was rotated/deleted, a legacy deprecated API key (?hapikey=) was still sent, or the token lacks proper 'Bearer ' prefix formatting.",
+    "quickFixSummary": "Remove deprecated ?hapikey= query parameters, send Authorization: Bearer <token>, implement proactive OAuth refresh_token renewal every ~25 minutes (before the 30-minute expiry), and confirm the required app scopes are authorized.",
+    "fixSteps": [
+      {
+        "stepNumber": 1,
+        "title": "Confirm Token Type & Check Authorization Header Format",
+        "details": "Private App tokens begin with 'pat-na1-' (or eu1) and do not expire unless rotated. OAuth access tokens expire every 1,800 seconds (30 minutes). Ensure no extra quotes, spaces, or legacy ?hapikey= params remain.",
+        "commandOrSnippet": "curl -i \"https://api.hubapi.com/oauth/v1/access-tokens/YOUR_OAUTH_ACCESS_TOKEN\"",
+        "language": "bash"
+      },
+      {
+        "stepNumber": 2,
+        "title": "Exchange the Refresh Token for a Fresh Access Token",
+        "details": "Send a form-encoded POST request to /oauth/v1/token with grant_type=refresh_token whenever the token expires or returns 401 EXPIRED_AUTHENTICATION. Never send JSON—HubSpot requires application/x-www-form-urlencoded.",
+        "commandOrSnippet": "curl -X POST \"https://api.hubapi.com/oauth/v1/token\" \\\n  -H \"Content-Type: application/x-www-form-urlencoded\" \\\n  -d \"grant_type=refresh_token\" \\\n  -d \"client_id=YOUR_CLIENT_ID\" \\\n  -d \"client_secret=YOUR_CLIENT_SECRET\" \\\n  -d \"refresh_token=YOUR_REFRESH_TOKEN\"",
+        "language": "bash"
+      },
+      {
+        "stepNumber": 3,
+        "title": "Cache Access Tokens with Proactive 5-Minute Renewal Buffer",
+        "details": "Because HubSpot access tokens expire in 30 minutes (expires_in: 1800), refresh proactively at 25 minutes using a single mutex/lock so concurrent workers don't trigger redundant refresh calls.",
+        "commandOrSnippet": "let cached = { token: null, expiresAt: 0 };\nlet inflightRefresh = null;\n\nexport async function getHubSpotToken(refreshFn) {\n  if (cached.token && Date.now() < cached.expiresAt - 5 * 60 * 1000) {\n    return cached.token;\n  }\n  if (!inflightRefresh) {\n    inflightRefresh = refreshFn().then((data) => {\n      cached = { token: data.access_token, expiresAt: Date.now() + data.expires_in * 1000 };\n      inflightRefresh = null;\n      return cached.token;\n    }).catch((err) => { inflightRefresh = null; throw err; });\n  }\n  return inflightRefresh;\n}",
+        "language": "javascript"
+      },
+      {
+        "stepNumber": 4,
+        "title": "Re-Authorize Missing Scopes & Private App Rotation",
+        "details": "If a valid token returns 403 (MISSING_SCOPES) or a Private App token was accidentally rotated in Settings → Integrations → Private Apps, update the stored secret and re-run the OAuth install flow for new scopes.",
+        "commandOrSnippet": "# Private App check: verify token hasn't been rotated or deactivated\ncurl -sS \"https://api.hubapi.com/crm/v3/objects/contacts?limit=1\" \\\n  -H \"Authorization: Bearer $HUBSPOT_PRIVATE_APP_TOKEN\" | head -c 250",
+        "language": "bash"
+      }
+    ],
+    "preventionTips": [
+      "Use Private App tokens for single-account internal integrations; use full OAuth 2.0 only for multi-portal SaaS apps.",
+      "Always send Content-Type: application/x-www-form-urlencoded when calling HubSpot's /oauth/v1/token endpoint.",
+      "Store refresh tokens encrypted at rest and alert immediately if a customer uninstalls the app (revoking the refresh token)."
+    ],
+    "faqs": [
+      {
+        "question": "How long do HubSpot OAuth access tokens last?",
+        "answer": "HubSpot OAuth 2.0 access tokens expire after exactly 30 minutes (1,800 seconds). Refresh tokens do not expire on a timer unless revoked by the user uninstalling the app."
+      },
+      {
+        "question": "Does HubSpot still support ?hapikey= API keys?",
+        "answer": "No—HubSpot permanently sunset legacy API keys. All integrations must use OAuth 2.0 tokens or Private App Bearer tokens."
+      }
+    ],
+    "relatedSlugs": [
+      "api-429-rate-limit-exceeded",
+      "webhook-timeout-retry-failed",
+      "property-validation-error-400"
+    ],
+    "lastUpdated": "2026-12-19"
+  },
+  {
+    "slug": "email-spf-dkim-bounce-error",
+    "platform": "hubspot",
+    "errorCode": "SPF_DKIM_FAILED",
+    "title": "HubSpot Email Sending Domain Error: SPF / DKIM Verification Failed",
+    "metaTitle": "Fix HubSpot SPF / DKIM Email Verification Failed",
+    "metaDescription": "Fix HubSpot email sending domain SPF, DKIM, and DMARC verification failures, DNS CNAME mismatches, and high hard-bounce deliverability blocks.",
+    "severity": "High",
+    "affectedVersions": [
+      "HubSpot Marketing Hub Email Sending Domains",
+      "Cloudflare / GoDaddy / Route 53 DNS",
+      "SPF, DKIM (CNAME) & DMARC Records"
+    ],
+    "rawErrorSignature": "Domain verification failed: We couldn't verify your DKIM CNAME records or SPF TXT record for mail.example.com.\n\n# Delivery impact:\n550 5.7.26 Unauthenticated email from example.com is not accepted due to domain's DMARC/DKIM policy.",
+    "rootCause": "HubSpot could not verify the required DKIM CNAME records (hs1._domainkey / hs2._domainkey) or SPF include directive in public DNS. Common mistakes include turning ON Cloudflare Proxy (Orange Cloud) on HubSpot CNAME records, duplicating the domain suffix (hs1._domainkey.example.com.example.com), exceeding SPF's 10-DNS-lookup limit, or missing a DMARC record required by Gmail/Yahoo sender rules.",
+    "quickFixSummary": "Set HubSpot DKIM CNAME records to DNS-only (Grey Cloud in Cloudflare), avoid duplicating your root domain in the Host field, consolidate multiple SPF TXT records into one record under 10 lookups, and publish a valid _dmarc TXT record.",
+    "fixSteps": [
+      {
+        "stepNumber": 1,
+        "title": "Verify Public DNS Propagation for HubSpot DKIM & SPF Records",
+        "details": "Query public resolvers (1.1.1.1 or 8.8.8.8) directly to confirm both HubSpot CNAME records return exact *.dkim.hubspotemail.net targets and aren't proxied or misspelled.",
+        "commandOrSnippet": "dig CNAME hs1._domainkey.example.com @1.1.1.1 +short\ndig CNAME hs2._domainkey.example.com @1.1.1.1 +short\ndig TXT example.com @1.1.1.1 +short | grep 'v=spf1'\ndig TXT _dmarc.example.com @1.1.1.1 +short",
+        "language": "bash"
+      },
+      {
+        "stepNumber": 2,
+        "title": "Disable Cloudflare Proxy & Fix Double-Domain Host Names",
+        "details": "In Cloudflare, BOTH HubSpot DKIM CNAME records must be DNS Only (Grey Cloud)—proxying breaks lookup validation. In GoDaddy/Namecheap/Route 53, check whether your DNS UI appends your domain automatically so you don't create hs1._domainkey.example.com.example.com.",
+        "commandOrSnippet": "# Correct DNS records:\n# Type: CNAME | Name: hs1._domainkey | Target: example-com.hs01a.dkim.hubspotemail.net | Proxy: DNS only\n# Type: CNAME | Name: hs2._domainkey | Target: example-com.hs01b.dkim.hubspotemail.net | Proxy: DNS only\n# (Copy your exact unique values from HubSpot Settings -> Website -> Domains & URLs)",
+        "language": "text"
+      },
+      {
+        "stepNumber": 3,
+        "title": "Merge Multiple SPF Records Into One Single TXT Record",
+        "details": "A domain can ONLY have one v=spf1 TXT record. Having two separate SPF records invalidates both and causes HubSpot and Gmail/Outlook to reject messages. Stay under 10 total DNS lookup mechanisms.",
+        "commandOrSnippet": "# BAD (2 separate TXT records - breaks SPF!):\n# \"v=spf1 include:_spf.google.com ~all\"\n# \"v=spf1 include:1234567.spf01.hubspotemail.net ~all\"\n\n# GOOD (1 merged TXT record - replace with your exact HubSpot portal include):\n\"v=spf1 include:_spf.google.com include:1234567.spf01.hubspotemail.net ~all\"",
+        "language": "text"
+      },
+      {
+        "stepNumber": 4,
+        "title": "Publish a Baseline DMARC TXT Record & Recheck in HubSpot",
+        "details": "Gmail and Yahoo require a DMARC record for bulk senders (>5,000 emails/day). Start with p=none monitoring while verifying DKIM/SPF alignment, wait 15–60 minutes, then click 'Verify' inside HubSpot.",
+        "commandOrSnippet": "# DNS TXT record for _dmarc.example.com:\n\"v=DMARC1; p=none; rua=mailto:dmarc-reports@example.com; adkim=r; aspf=r\"",
+        "language": "text"
+      }
+    ],
+    "preventionTips": [
+      "Always leave DNS Proxy (Orange Cloud) disabled on every email authentication CNAME record (DKIM, tracking subdomains, return-path).",
+      "Keep HubSpot hard bounce rates under 2% by cleaning stale/role-based lists before large campaigns.",
+      "Audit SPF lookup counts whenever adding a new SaaS mailer (use flattening if approaching the 10-lookup RFC limit)."
+    ],
+    "faqs": [
+      {
+        "question": "Why does HubSpot fail to verify my DKIM record even though I pasted it into Cloudflare?",
+        "answer": "In 90% of Cloudflare cases, the CNAME record was saved with Proxy status ON (Orange Cloud). Switching both hs1 and hs2 records to DNS Only (Grey Cloud) fixes verification within minutes."
+      },
+      {
+        "question": "How long does HubSpot DNS verification take?",
+        "answer": "Most DNS providers propagate within 5 to 60 minutes, though high TTLs on older records can take up to 24–48 hours."
+      }
+    ],
+    "relatedSlugs": [
+      "workflow-enrollment-failed",
+      "duplicate-contact-merge-conflict"
+    ],
+    "lastUpdated": "2026-12-19"
+  },
+  {
+    "slug": "property-validation-error-400",
+    "platform": "hubspot",
+    "errorCode": "400 VALIDATION_ERROR",
+    "title": "HubSpot API 400 Bad Request: Invalid Property Value or Enum",
+    "metaTitle": "Fix HubSpot API 400 Invalid Property Value / Enum",
+    "metaDescription": "Fix HubSpot API 400 VALIDATION_ERROR for invalid property values, mismatched internal enum names, date formats, and non-numeric strings.",
+    "severity": "Medium",
+    "affectedVersions": [
+      "HubSpot CRM API v3 / v4",
+      "Contacts, Companies, Deals & Custom Objects",
+      "Multi-Select Checkboxes & Date Pickers"
+    ],
+    "rawErrorSignature": "HTTP/2 400 Bad Request\n{\n  \"status\": \"error\",\n  \"message\": \"Property values were not valid: [{\\\"isValid\\\":false,\\\"message\\\":\\\"Enterprise Plan was not one of the allowed options: [label: \\\\\\\"Enterprise Plan\\\\\\\" value: \\\\\\\"enterprise_plan\\\\\\\"]\\\",\\\"error\\\":\\\"INVALID_OPTION\\\",\\\"name\\\":\\\"plan_tier\\\"}]\",\n  \"category\": \"VALIDATION_ERROR\"\n}",
+    "rootCause": "HubSpot strictly validates property types and enum values on every CRM write. The most frequent mistakes are sending the human-readable UI Label (e.g., 'Enterprise Plan') instead of the internal Value ('enterprise_plan'), sending comma-separated multi-select values instead of semicolon-separated ('opt_a;opt_b'), passing non-midnight timestamps for date-only fields, or referencing deleted/wrong internal property names.",
+    "quickFixSummary": "Fetch the exact property schema from /crm/v3/properties/{object}, send internal option values (not labels), join multi-checkbox options with semicolons (;), and pass UTC midnight Unix ms or YYYY-MM-DD for date fields.",
+    "fixSteps": [
+      {
+        "stepNumber": 1,
+        "title": "Fetch Exact Internal Property Name & Allowed Options",
+        "details": "Query the HubSpot Properties API for your object to inspect the internal name, field type, and exact allowed option values before mapping payloads.",
+        "commandOrSnippet": "curl -sS \"https://api.hubapi.com/crm/v3/properties/contacts/plan_tier\" \\\n  -H \"Authorization: Bearer YOUR_TOKEN\" | jq '{name, type, fieldType, options: [.options[] | {label, value}]}'",
+        "language": "bash"
+      },
+      {
+        "stepNumber": 2,
+        "title": "Send Internal Values & Semicolon-Delimited Multi-Selects",
+        "details": "Enumeration fields reject display labels and case mismatches. Multiple checkbox values must be concatenated using semicolons (no extra spaces)—e.g., 'crm;analytics', never JSON arrays or commas.",
+        "commandOrSnippet": "{\n  \"properties\": {\n    \"email\": \"alex@acme.com\",\n    \"plan_tier\": \"enterprise_plan\",\n    \"selected_modules\": \"crm;analytics;billing\",\n    \"contract_start_date\": \"2026-12-19\",\n    \"annual_value\": \"24000\"\n  }\n}",
+        "language": "json"
+      },
+      {
+        "stepNumber": 3,
+        "title": "Format Date & Datetime Properties to UTC Midnight / ISO 8601",
+        "details": "Date-only properties reject timestamps that aren't exact UTC midnight (00:00:00.000Z). Convert dates to 'YYYY-MM-DD' strings (or exact UTC midnight epoch milliseconds) to avoid INVALID_DATE errors.",
+        "commandOrSnippet": "// Safe date converter for HubSpot date-only fields\nfunction toHubSpotDateOnly(input) {\n  const d = new Date(input);\n  return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()))\n    .toISOString()\n    .slice(0, 10); // e.g. \"2026-12-19\"\n}",
+        "language": "javascript"
+      },
+      {
+        "stepNumber": 4,
+        "title": "Strip Currency Symbols & Invalid Characters from Numbers/Emails",
+        "details": "HubSpot number properties reject '$24,000' or 'N/A'. Send plain numeric strings ('24000.50') and validate email syntax before submitting batch payloads so one bad row doesn't fail the batch.",
+        "commandOrSnippet": "// Clean currency string for HubSpot number field\nconst cleanAmount = raw => String(raw).replace(/[^0-9.-]/g, '') || null;\n// Example: \"$24,500.00\" -> \"24500.00\"",
+        "language": "javascript"
+      }
+    ],
+    "preventionTips": [
+      "Always map against HubSpot internal values (value), never UI labels (label), because renaming labels doesn't change internal enum values.",
+      "Cache the /crm/v3/properties schema in your middleware to validate payloads before sending them to HubSpot.",
+      "Watch for PROPERTY_DOESNT_EXIST errors caused by passing property Labels instead of snake_case internal names."
+    ],
+    "faqs": [
+      {
+        "question": "How do I clear (empty) an existing HubSpot property via API?",
+        "answer": "Send an empty string (\"\") for the property value—not JSON null—when clearing text, date, or dropdown properties via PATCH."
+      },
+      {
+        "question": "Why does my multi-select checkbox fail when I pass a JSON array?",
+        "answer": "HubSpot CRM v3 stores multi-checkbox values as a single semicolon-separated string (e.g., \"value_a;value_b\") rather than a JSON array."
+      }
+    ],
+    "relatedSlugs": [
+      "duplicate-contact-merge-conflict",
+      "workflow-enrollment-failed",
+      "api-429-rate-limit-exceeded"
+    ],
+    "lastUpdated": "2026-12-19"
+  },
+  {
+    "slug": "webhook-timeout-retry-failed",
+    "platform": "hubspot",
+    "errorCode": "WEBHOOK_TIMEOUT_5XX",
+    "title": "HubSpot Webhook Delivery Failed / Timeout (5xx Retry Exhausted)",
+    "metaTitle": "Fix HubSpot Webhook Delivery Timeout (5xx Retry)",
+    "metaDescription": "Fix HubSpot webhook delivery failures and 5-second timeouts by returning fast 200 OKs, processing async queues, and validating v3 signatures.",
+    "severity": "High",
+    "affectedVersions": [
+      "HubSpot Webhooks API v3",
+      "Public & Private App Subscriptions",
+      "Workflow 'Send a webhook' Action"
+    ],
+    "rawErrorSignature": "Webhook delivery failed: Read timed out after 5000 ms (or received HTTP 502/503/504).\nRetrying delivery with exponential backoff (up to 10 retries over 24 hours).",
+    "rootCause": "HubSpot requires webhook receivers to accept batched JSON event arrays and respond with HTTP 2xx within 5 seconds. If your server runs slow CRM lookups, database queries, or downstream API calls synchronously before responding—or crashes with HTTP 5xx, invalid SSL certs, or broken v3 signature verification—HubSpot retries up to 10 times over 24 hours and eventually drops the events.",
+    "quickFixSummary": "Verify the X-HubSpot-Signature-v3 header using the exact raw request body, enqueue the event batch into a background queue immediately, return HTTP 200 OK in under 500ms, and deduplicate deliveries by eventId.",
+    "fixSteps": [
+      {
+        "stepNumber": 1,
+        "title": "Verify X-HubSpot-Signature-v3 Against the Raw Body",
+        "details": "Reject spoofed traffic cleanly without breaking valid HubSpot deliveries. Include HTTP method, full exact URL (matching scheme/host/query), raw unparsed body, and X-HubSpot-Request-Timestamp (within 5 minutes) in the HMAC-SHA256 hash.",
+        "commandOrSnippet": "import crypto from 'crypto';\n\nexport function verifyHubSpotV3(req, rawBody, clientSecret) {\n  const signature = req.headers['x-hubspot-signature-v3'];\n  const timestamp = req.headers['x-hubspot-request-timestamp'];\n  if (!signature || !timestamp) return false;\n  if (Math.abs(Date.now() - Number(timestamp)) > 5 * 60 * 1000) return false;\n\n  const fullUrl = `https://${req.headers.host}${req.originalUrl}`;\n  const source = `${req.method}${fullUrl}${rawBody}${timestamp}`;\n  const expected = crypto.createHmac('sha256', clientSecret).update(source, 'utf8').digest('base64');\n  return crypto.timingSafeEqual(Buffer.from(expected), Buffer.from(signature));\n}",
+        "language": "javascript"
+      },
+      {
+        "stepNumber": 2,
+        "title": "Acknowledge HTTP 200 Fast & Process Async via Queue",
+        "details": "Do NOT execute HubSpot API fetches or heavy SQL writes inside the webhook handler. Push the parsed batch of events (HubSpot sends up to 100 events per POST!) onto SQS/Redis/BullMQ and return 200 OK immediately.",
+        "commandOrSnippet": "app.post('/webhooks/hubspot', express.raw({ type: 'application/json' }), async (req, res) => {\n  const rawBody = req.body.toString('utf8');\n  if (!verifyHubSpotV3(req, rawBody, process.env.HUBSPOT_CLIENT_SECRET)) {\n    return res.status(401).send('Invalid signature');\n  }\n  const events = JSON.parse(rawBody);\n  await webhookQueue.addBulk(events.map((e) => ({ name: e.subscriptionType, data: e, opts: { jobId: String(e.eventId) } })));\n  return res.status(200).json({ received: events.length });\n});",
+        "language": "javascript"
+      },
+      {
+        "stepNumber": 3,
+        "title": "Deduplicate Events Using eventId (At-Least-Once Delivery)",
+        "details": "HubSpot may deliver the same event more than once during retries or network blips. Track eventId in Redis/PostgreSQL (or as your queue jobId) to keep handlers idempotent.",
+        "commandOrSnippet": "CREATE TABLE IF NOT EXISTS hubspot_webhook_events (\n  event_id BIGINT PRIMARY KEY,\n  processed_at TIMESTAMPTZ NOT NULL DEFAULT NOW()\n);",
+        "language": "text"
+      },
+      {
+        "stepNumber": 4,
+        "title": "Test Endpoint Latency, SSL Chain, and Batch Size Externally",
+        "details": "Verify your webhook URL uses HTTPS with a valid trusted certificate (no redirects—HubSpot doesn't follow 301/302!) and returns 200 OK well under 5 seconds.",
+        "commandOrSnippet": "curl -w 'TTFB:%{time_starttransfer}s HTTP:%{http_code}\\n' -sS -o /dev/null \\\n  -X POST https://api.example.com/webhooks/hubspot \\\n  -H \"Content-Type: application/json\" \\\n  -d '[{\"eventId\":1001,\"subscriptionType\":\"contact.propertyChange\",\"objectId\":123}]'",
+        "language": "bash"
+      }
+    ],
+    "preventionTips": [
+      "Remember that HubSpot sends an ARRAY of up to 100 events per webhook POST—never assume req.body is a single JSON object.",
+      "Always point HubSpot to your final canonical HTTPS endpoint (no http→https or non-www→www redirects).",
+      "Monitor webhook queue depth and HTTP 5xx rates with alerts so outages are caught before HubSpot's 24-hour retry window closes."
+    ],
+    "faqs": [
+      {
+        "question": "How long does HubSpot retry failed webhooks?",
+        "answer": "HubSpot retries failed webhook deliveries (5xx errors, timeouts, or network failures) up to 10 times over approximately 24 hours using randomized exponential backoff. HTTP 4xx errors other than 429 may NOT be retried."
+      },
+      {
+        "question": "Does HubSpot follow 301 or 302 redirects on webhook URLs?",
+        "answer": "No. If your webhook URL redirects (for example missing a trailing slash or missing www), HubSpot treats the redirect as a failed delivery."
+      }
+    ],
+    "relatedSlugs": [
+      "api-429-rate-limit-exceeded",
+      "workflow-enrollment-failed",
+      "invalid-oauth-token-401"
+    ],
+    "lastUpdated": "2026-12-19"
+  }
+]

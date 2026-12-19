@@ -1,0 +1,546 @@
+[
+  {
+    "slug": "unable-to-lock-row",
+    "platform": "salesforce",
+    "errorCode": "UNABLE_TO_LOCK_ROW",
+    "title": "Salesforce Error: UNABLE_TO_LOCK_ROW",
+    "metaTitle": "Fix Salesforce UNABLE_TO_LOCK_ROW Error (2026)",
+    "metaDescription": "Fix Salesforce UNABLE_TO_LOCK_ROW errors from data skew, parallel Flow/Apex jobs, and Bulk API concurrency using FOR UPDATE, retries, and sorting.",
+    "severity": "Critical",
+    "affectedVersions": [
+      "Salesforce Apex / Flows / Triggers",
+      "Salesforce Bulk API 2.0 & REST API",
+      "Enterprise / Unlimited Orgs"
+    ],
+    "rawErrorSignature": "System.DmlException: Update failed. First exception on row 0 with id 0018Z00002xAbCdQAK; first error: UNABLE_TO_LOCK_ROW, unable to obtain exclusive access to this record or 1 records: 0018Z00002xAbCdQAK",
+    "rootCause": "Two or more concurrent transactions (Bulk API batches, parallel Flow/Queueable jobs, sharing recalculations, or UI edits) tried to modify the same record—or child records sharing the same parent Account/Owner (account/ownership data skew)—simultaneously. Salesforce locks records for up to 10 seconds before aborting the waiting transaction with UNABLE_TO_LOCK_ROW.",
+    "quickFixSummary": "Switch Bulk API jobs to Serial mode (or smaller batch sizes sorted by parent ID), query records with FOR UPDATE in Apex alongside retry logic, eliminate parent/ownership skew (>10,000 child records), and consolidate overlapping record-triggered Flows.",
+    "fixSteps": [
+      {
+        "stepNumber": 1,
+        "title": "Sort Child Records by Parent ID & Use Serial Bulk Mode",
+        "details": "Parallel Bulk API batches updating different Opportunities or Contacts under the same Account lock that shared parent Account row. Sort CSV/API payloads by AccountId/ParentId or switch Bulk API loads to Serial concurrency.",
+        "commandOrSnippet": "# Salesforce CLI / Bulk API v2 import tips:\n# 1. Pre-sort CSV by AccountId before uploading\n# 2. If using Bulk API v1, switch concurrencyMode from Parallel to Serial:\n#    \"concurrencyMode\": \"Serial\"\n# 3. For REST Composite/Middleware syncs, reduce batch size from 200 to 25-50.",
+        "language": "text"
+      },
+      {
+        "stepNumber": 2,
+        "title": "Use SOQL FOR UPDATE with Short Retry Handling in Apex",
+        "details": "Acquire explicit row locks in deterministic ID order immediately before DML and catch transient UNABLE_TO_LOCK_ROW exceptions with a bounded retry loop.",
+        "commandOrSnippet": "public static void updateAccountsSafely(Set<Id> accountIds, String newStatus) {\n    Integer attempts = 0;\n    while (attempts < 3) {\n        try {\n            List<Account> accts = [\n                SELECT Id, Status__c FROM Account\n                WHERE Id IN :accountIds\n                ORDER BY Id ASC\n                FOR UPDATE\n            ];\n            for (Account a : accts) {\n                a.Status__c = newStatus;\n            }\n            update accts;\n            return;\n        } catch (DmlException ex) {\n            attempts++;\n            if (!ex.getMessage().contains('UNABLE_TO_LOCK_ROW') || attempts >= 3) {\n                throw ex;\n            }\n        }\n    }\n}",
+        "language": "apex"
+      },
+      {
+        "stepNumber": 3,
+        "title": "Audit Roll-Up Summaries and Data Skew (>10,000 Children)",
+        "details": "Whenever a child record is inserted/updated, roll-up summary fields and lookup filters lock the parent record. Identify skewed Accounts or generic integration Owner users holding over 10,000 child records.",
+        "commandOrSnippet": "SELECT AccountId, COUNT(Id) childCount\nFROM Contact\nWHERE AccountId != null\nGROUP BY AccountId\nHAVING COUNT(Id) > 10000\nORDER BY COUNT(Id) DESC\nLIMIT 20",
+        "language": "text"
+      },
+      {
+        "stepNumber": 4,
+        "title": "Remove Redundant Parent Updates & Serialize Async Jobs",
+        "details": "Defer non-urgent parent timestamp updates to scheduled batch jobs or Platform Events (configured to process in single-event batches) and consolidate multiple Flows writing to the same parent object.",
+        "commandOrSnippet": "// Platform Event Trigger Config (PlatformEventSubscriberConfig metadata):\n// Set batchSize = 1 to 10 for lock-heavy Account/Order updates\n// Instead of executing concurrent Queueables updating the same parent row,\n// deduplicate target parent IDs before enqueueing.",
+        "language": "apex"
+      }
+    ],
+    "preventionTips": [
+      "Keep fewer than 10,000 child records per Account, Case parent, or single Owner user to avoid Salesforce data skew locks.",
+      "Assign bulk integration records to dedicated queue/pool owners with minimal role-hierarchy sharing recalculation.",
+      "Keep transactions short: perform HTTP callouts before DML and never leave long SOQL loops running while rows are locked."
+    ],
+    "faqs": [
+      {
+        "question": "Why does UNABLE_TO_LOCK_ROW appear even when two users edit completely different child records?",
+        "answer": "Master-Detail relationships, roll-up summary fields, and Account sharing rules automatically lock the parent Account whenever a child Opportunity, Case, or Contact is modified."
+      },
+      {
+        "question": "Does System.runAs or increasing batch size fix UNABLE_TO_LOCK_ROW?",
+        "answer": "No—larger batches usually make locking worse because locks stay held longer. Smaller batches, sorting by parent ID, or Serial Bulk API processing dramatically reduces contention."
+      }
+    ],
+    "relatedSlugs": [
+      "too-many-soql-queries-101",
+      "apex-cpu-time-limit-exceeded",
+      "mixed-dml-operation"
+    ],
+    "lastUpdated": "2026-12-19"
+  },
+  {
+    "slug": "apex-cpu-time-limit-exceeded",
+    "platform": "salesforce",
+    "errorCode": "CPU_TIME_LIMIT",
+    "title": "Salesforce System.LimitException: Apex CPU Time Limit Exceeded",
+    "metaTitle": "Fix Salesforce Apex CPU Time Limit Exceeded (2026)",
+    "metaDescription": "Fix System.LimitException: Apex CPU time limit exceeded by eliminating nested loops, indexing Maps, consolidating Flows, and offloading async jobs.",
+    "severity": "Critical",
+    "affectedVersions": [
+      "Salesforce Apex (Sync 10,000ms / Async 60,000ms)",
+      "Record-Triggered Flows & Process Builder",
+      "Salesforce Lightning & Triggers"
+    ],
+    "rawErrorSignature": "System.LimitException: Apex CPU time limit exceeded\n\nClass.OpportunityTriggerHandler.recalculateTotals: line 84, column 1\nTrigger.OpportunityTrigger: line 12, column 1",
+    "rootCause": "The combined execution time of Apex, record-triggered Flows, validation rules, formula evaluations, and managed package triggers exceeded Salesforce's shared per-transaction CPU governor limit (10,000 ms synchronous, 60,000 ms asynchronous). Common culprits include nested for-loops (O(n²)), repeated string/JSON parsing, unguarded recursive triggers, or heavy Flows running on every DML update.",
+    "quickFixSummary": "Replace nested loops with Map lookups (O(n)), add recursion guards and entry criteria to Flows/Triggers, profile exact hotspots with Limits.getCpuTime(), and move heavy calculations into Queueable/Batch Apex (60s limit).",
+    "fixSteps": [
+      {
+        "stepNumber": 1,
+        "title": "Profile Exact CPU Hotspots Using Debug Logs & Limits.getCpuTime()",
+        "details": "Apex CPU time is shared across ALL automation in a transaction—often a Flow or managed package consumes 8 seconds before your trigger even starts. Measure delta CPU around suspected methods.",
+        "commandOrSnippet": "Integer cpuStart = Limits.getCpuTime();\nOpportunityService.recalculate(Trigger.new);\nSystem.debug(LoggingLevel.INFO, 'CPU used (ms): ' + (Limits.getCpuTime() - cpuStart));\nSystem.debug(LoggingLevel.INFO, 'Total CPU: ' + Limits.getCpuTime() + '/' + Limits.getLimitCpuTime());",
+        "language": "apex"
+      },
+      {
+        "stepNumber": 2,
+        "title": "Replace Nested For-Loops with Map Lookups",
+        "details": "Iterating 200 Opportunities × 200 Account/LineItem rows performs 40,000 iterations per trigger chunk. Index related records into a Map<Id, SObject> once for O(1) lookup speed.",
+        "commandOrSnippet": "// BAD: O(n^2) nested loop burns CPU\n// GOOD: O(n) Map lookup\nMap<Id, Account> accountMap = new Map<Id, Account>([\n    SELECT Id, Tier__c FROM Account WHERE Id IN :accountIds\n]);\nfor (Opportunity opp : newOpps) {\n    Account acc = accountMap.get(opp.AccountId);\n    if (acc != null && acc.Tier__c == 'Enterprise') {\n        opp.Priority__c = 'High';\n    }\n}",
+        "language": "apex"
+      },
+      {
+        "stepNumber": 3,
+        "title": "Convert After-Save Flows to Before-Save & Tighten Entry Criteria",
+        "details": "Before-save (Fast Field Updates) Flows execute dramatically faster because they skip extra DML save cycles. Add strict entry conditions using ISCHANGED() so automation only fires when relevant fields change.",
+        "commandOrSnippet": "// Flow / Apex trigger change filter pattern:\nList<Opportunity> stageChanged = new List<Opportunity>();\nfor (Opportunity opp : Trigger.new) {\n    Opportunity oldOpp = Trigger.oldMap.get(opp.Id);\n    if (opp.StageName != oldOpp.StageName) {\n        stageChanged.add(opp);\n    }\n}\nif (!stageChanged.isEmpty()) {\n    OpportunityService.handleStageChange(stageChanged);\n}",
+        "language": "apex"
+      },
+      {
+        "stepNumber": 4,
+        "title": "Offload Heavy Processing to Queueable or Batch Apex",
+        "details": "If legitimate calculation or large JSON serialization cannot fit in 10 seconds synchronously, enqueue a Queueable job (60,000 ms CPU budget) or lower Bulk API batch size from 200 to 50.",
+        "commandOrSnippet": "public class HeavyCalcQueueable implements Queueable {\n    private final Set<Id> oppIds;\n    public HeavyCalcQueueable(Set<Id> oppIds) { this.oppIds = oppIds; }\n    public void execute(QueueableContext ctx) {\n        // Runs with 60,000 ms CPU time limit\n        OpportunityService.rebuildProjections(oppIds);\n    }\n}\n// System.enqueueJob(new HeavyCalcQueueable(changedIds));",
+        "language": "apex"
+      }
+    ],
+    "preventionTips": [
+      "Note that SOQL/DML wait time does NOT count toward CPU time—only Apex instructions, Flows, loops, regex, and JSON/XML parsing count.",
+      "Cache Schema.getGlobalDescribe() calls in static variables instead of invoking describe methods repeatedly inside loops.",
+      "Migrate legacy Process Builders and Workflow Rules into consolidated Record-Triggered Flows with explicit entry filters."
+    ],
+    "faqs": [
+      {
+        "question": "Can you catch System.LimitException: Apex CPU time limit exceeded with try/catch?",
+        "answer": "No. LimitException is uncatchable in Apex and immediately rolls back the entire transaction. You must prevent reaching the limit through optimization or async offloading."
+      },
+      {
+        "question": "Do Flows count toward the Apex CPU time limit?",
+        "answer": "Yes! Record-triggered Flows, Process Builder actions, and Salesforce formulas all share the same 10,000 ms synchronous (60,000 ms async) CPU limit."
+      }
+    ],
+    "relatedSlugs": [
+      "too-many-soql-queries-101",
+      "unable-to-lock-row",
+      "mixed-dml-operation"
+    ],
+    "lastUpdated": "2026-12-19"
+  },
+  {
+    "slug": "too-many-soql-queries-101",
+    "platform": "salesforce",
+    "errorCode": "SOQL_101",
+    "title": "Salesforce System.LimitException: Too Many SOQL Queries: 101",
+    "metaTitle": "Fix Salesforce Too Many SOQL Queries: 101 (2026)",
+    "metaDescription": "Fix Salesforce System.LimitException: Too many SOQL queries: 101 by bulkifying triggers, moving queries out of loops, and using recursion guards.",
+    "severity": "Critical",
+    "affectedVersions": [
+      "Salesforce Apex Triggers & Classes",
+      "Record-Triggered Flows & Loops",
+      "Sync (100 SOQL) / Async (200 SOQL)"
+    ],
+    "rawErrorSignature": "System.LimitException: Too many SOQL queries: 101\n\nClass.CaseTriggerHelper.populateAccountData: line 27, column 1\nTrigger.CaseTrigger: line 8, column 1",
+    "rootCause": "A single Salesforce transaction executed more than 100 SOQL queries (synchronous) or 200 SOQL queries (asynchronous). The #1 cause is placing a SOQL query (or a Flow 'Get Records' element) inside a for-loop or unguarded trigger recursion where updating records re-fires the same automation repeatedly.",
+    "quickFixSummary": "Collect all needed IDs into a Set<Id>, execute ONE bulkified SOQL query outside the loop into a Map<Id, SObject>, add a static trigger recursion guard, and remove 'Get Records' elements inside Flow loops.",
+    "fixSteps": [
+      {
+        "stepNumber": 1,
+        "title": "Move SOQL Queries Outside For-Loops Using Set + Map",
+        "details": "Query all parent/related records once before iterating Trigger.new. This reduces 200 queries on a bulk upload to exactly 1 query.",
+        "commandOrSnippet": "// BULKIFIED PATTERN (1 SOQL query total)\nSet<Id> accountIds = new Set<Id>();\nfor (Case c : Trigger.new) {\n    if (c.AccountId != null) accountIds.add(c.AccountId);\n}\nMap<Id, Account> accMap = accountIds.isEmpty()\n    ? new Map<Id, Account>()\n    : new Map<Id, Account>([SELECT Id, Support_Tier__c FROM Account WHERE Id IN :accountIds]);\n\nfor (Case c : Trigger.new) {\n    Account a = accMap.get(c.AccountId);\n    if (a != null) c.SLA_Tier__c = a.Support_Tier__c;\n}",
+        "language": "apex"
+      },
+      {
+        "stepNumber": 2,
+        "title": "Add a Record-ID-Based Recursion Guard (Not a Simple Boolean)",
+        "details": "A static boolean breaks when Bulk API passes >200 records across chunks. Track processed record IDs in a static Set<Id> so each record runs once without dropping later chunks.",
+        "commandOrSnippet": "public class TriggerGuard {\n    public static Set<Id> processedCaseIds = new Set<Id>();\n}\n\nList<Case> toProcess = new List<Case>();\nfor (Case c : Trigger.new) {\n    if (!TriggerGuard.processedCaseIds.contains(c.Id)) {\n        TriggerGuard.processedCaseIds.add(c.Id);\n        toProcess.add(c);\n    }\n}",
+        "language": "apex"
+      },
+      {
+        "stepNumber": 3,
+        "title": "Eliminate Flow 'Get Records' Elements Inside Flow Loops",
+        "details": "Open Debug Logs filtered for SOQL_EXECUTE_BEGIN to pinpoint whether a Flow or Apex class is burning queries. In Flows, pull related records once before the loop and use Collection Filter elements inside instead.",
+        "commandOrSnippet": "# Salesforce CLI: inspect recent Apex logs for the repeating SOQL line\nsf apex list log --number 5\nsf apex get log --log-id 07L8Z00000AbCdEQAV | grep 'SOQL_EXECUTE_BEGIN' | sort | uniq -c | sort -nr | head -n 15",
+        "language": "bash"
+      },
+      {
+        "stepNumber": 4,
+        "title": "Cache Static Reference Data & Custom Metadata Queries",
+        "details": "Store unchanging configuration/profile lookups in a static lazy-loaded variable per transaction, or use Custom Metadata getAll() which consumes zero SOQL queries.",
+        "commandOrSnippet": "// Zero SOQL queries using Custom Metadata getAll():\nMap<String, Routing_Rule__mdt> rules = Routing_Rule__mdt.getAll();\n// Zero SOQL for Record Type IDs:\nId entRtId = Schema.SObjectType.Account.getRecordTypeInfosByDeveloperName().get('Enterprise').getRecordTypeId();",
+        "language": "apex"
+      }
+    ],
+    "preventionTips": [
+      "Always write Apex unit tests inserting/updating 200 records at once to catch SOQL-in-loop bugs before deployment.",
+      "Use Custom Metadata getAll() and Schema RecordTypeInfo describes instead of querying reference tables.",
+      "Always inspect Limits.getQueries() in transaction logs before releasing new Flow/Trigger combinations."
+    ],
+    "faqs": [
+      {
+        "question": "Why does my trigger pass with 1 record in the UI but hit SOQL 101 during Data Loader imports?",
+        "answer": "Data Loader processes batches of 200 records in a single trigger execution. Any query inside a loop (or helper called inside a loop) executes up to 200 times and immediately exceeds the 100-query limit."
+      },
+      {
+        "question": "Do SOQL queries inside Test.startTest() / Test.stopTest() get a fresh governor limit?",
+        "answer": "Yes, in unit tests only. Setup DML outside Test.startTest() has its own 100-query budget, and code inside Test.startTest() receives a fresh 100-query context."
+      }
+    ],
+    "relatedSlugs": [
+      "apex-cpu-time-limit-exceeded",
+      "unable-to-lock-row",
+      "mixed-dml-operation"
+    ],
+    "lastUpdated": "2026-12-19"
+  },
+  {
+    "slug": "field-custom-validation-exception",
+    "platform": "salesforce",
+    "errorCode": "FIELD_CUSTOM_VALIDATION_EXCEPTION",
+    "title": "Salesforce Error: FIELD_CUSTOM_VALIDATION_EXCEPTION",
+    "metaTitle": "Fix Salesforce FIELD_CUSTOM_VALIDATION_EXCEPTION",
+    "metaDescription": "Fix Salesforce FIELD_CUSTOM_VALIDATION_EXCEPTION errors in Flows, Apex, and API imports by auditing rules, payloads, and bypass permissions.",
+    "severity": "Medium",
+    "affectedVersions": [
+      "Salesforce Validation Rules",
+      "Apex DML / Flows / REST & Bulk API",
+      "CPQ / Lead Conversion / Integrations"
+    ],
+    "rawErrorSignature": "[{\n  \"message\": \"Close Date cannot be in the past for open Opportunities.\",\n  \"errorCode\": \"FIELD_CUSTOM_VALIDATION_EXCEPTION\",\n  \"fields\": [\"CloseDate\"]\n}]",
+    "rootCause": "An active Salesforce Validation Rule evaluated to TRUE during a save operation from the UI, Flow, Apex DML, Lead Conversion, or REST/Bulk API integration. Either the incoming payload violated genuine business logic (missing/invalid field value), or an automated integration/migration tried to update legacy records without a proper validation bypass permission.",
+    "quickFixSummary": "Read the exact validation error message, inspect the matching rule in Setup → Object Manager → Validation Rules, then either fix the incoming data/Flow values or add a Custom Permission bypass strictly for authorized data migrations.",
+    "fixSteps": [
+      {
+        "stepNumber": 1,
+        "title": "Locate the Exact Validation Rule Formula in Setup",
+        "details": "Query active Validation Rules or search the exact error message string in Setup → Object Manager → [Object] → Validation Rules to inspect every condition, ISCHANGED() check, and field dependency.",
+        "commandOrSnippet": "# Query Validation Rules via Tooling API with Salesforce CLI\nsf data query --use-tooling-api --query \"\n  SELECT ValidationName, Active, ErrorMessage, ErrorDisplayField\n  FROM ValidationRule\n  WHERE EntityDefinition.DeveloperName = 'Opportunity' AND Active = true\"",
+        "language": "bash"
+      },
+      {
+        "stepNumber": 2,
+        "title": "Fix Invalid API / Flow Field Values First",
+        "details": "When possible, satisfy the rule rather than bypassing it. Check for hidden null values, whitespace, picklist mismatches, or dates sent in the wrong format from upstream integrations.",
+        "commandOrSnippet": "// Example REST API PATCH payload fixing CloseDate before resubmitting\nPATCH /services/data/v61.0/sobjects/Opportunity/0068Z00001AbCdEQAV\nContent-Type: application/json\n\n{\n  \"StageName\": \"Qualification\",\n  \"CloseDate\": \"2027-01-31\"\n}",
+        "language": "json"
+      },
+      {
+        "stepNumber": 3,
+        "title": "Add a Custom Permission Bypass for Migrations / Trusted Integrations",
+        "details": "Never hardcode Profile names or User IDs in validation rules. Create a Custom Permission (e.g., Bypass_Validation_Rules), assign it via Permission Set only during controlled migrations/integrations, and check it in the rule formula.",
+        "commandOrSnippet": "AND(\n  NOT($Permission.Bypass_Validation_Rules),\n  NOT(ISPICKVAL(StageName, \"Closed Won\")),\n  CloseDate < TODAY()\n)",
+        "language": "text"
+      },
+      {
+        "stepNumber": 4,
+        "title": "Handle Partial Failures Gracefully in Apex & Bulk API",
+        "details": "Use Database.update(records, false) so one invalid record does not roll back 199 valid records, and log the exact failed field and message for remediation.",
+        "commandOrSnippet": "Database.SaveResult[] results = Database.update(oppsToUpdate, false);\nfor (Integer i = 0; i < results.size(); i++) {\n    if (!results[i].isSuccess()) {\n        for (Database.Error err : results[i].getErrors()) {\n            System.debug('Validation failed on ' + oppsToUpdate[i].Id + ': ' + err.getMessage() + ' Fields=' + err.getFields());\n        }\n    }\n}",
+        "language": "apex"
+      }
+    ],
+    "preventionTips": [
+      "Guard validation rules with NOT($Permission.Bypass_Validation_Rules) so data migrations never require toggling rules off in Production.",
+      "Wrap cross-object validation rules in NOT(ISNEW()) or ISCHANGED() checks so unrelated automated updates on legacy rows don't fail.",
+      "Make error messages include the exact field name and required format so API logs remain immediately actionable."
+    ],
+    "faqs": [
+      {
+        "question": "Why did a validation rule suddenly break Lead Conversion?",
+        "answer": "If Setup → Lead Settings → 'Require Validation for Converted Leads' is checked, Opportunity/Account/Contact validation rules fire during conversion even if those fields aren't mapped on the Lead page."
+      },
+      {
+        "question": "Should I temporarily deactivate Validation Rules in Production during a data load?",
+        "answer": "Avoid deactivating rules org-wide because live users could enter bad data during the load. Use a Custom Permission assigned via temporary Permission Set to the migration user instead."
+      }
+    ],
+    "relatedSlugs": [
+      "required-field-missing",
+      "insufficient-access-on-cross-reference-entity",
+      "unable-to-lock-row"
+    ],
+    "lastUpdated": "2026-12-19"
+  },
+  {
+    "slug": "invalid-session-id",
+    "platform": "salesforce",
+    "errorCode": "INVALID_SESSION_ID",
+    "title": "Salesforce API Error: INVALID_SESSION_ID (Session Expired or Invalid)",
+    "metaTitle": "Fix Salesforce API INVALID_SESSION_ID Error (2026)",
+    "metaDescription": "Fix Salesforce INVALID_SESSION_ID errors by refreshing OAuth tokens, matching instance URLs, checking session timeouts, and handling 401 retries.",
+    "severity": "High",
+    "affectedVersions": [
+      "Salesforce REST / SOAP / Bulk API",
+      "OAuth 2.0 Connected Apps / External Client Apps",
+      "Sandbox & Production Environments"
+    ],
+    "rawErrorSignature": "[{\n  \"message\": \"Session expired or invalid\",\n  \"errorCode\": \"INVALID_SESSION_ID\"\n}]\n\n# HTTP 401 Unauthorized",
+    "rootCause": "The access token or session ID passed in the Authorization: Bearer header is expired, revoked, sent to the wrong Salesforce instance URL, invalidated by IP/password changes, or missing the 'api' OAuth scope. Sandbox refreshes and org-wide session timeout policies also invalidate previously cached tokens immediately.",
+    "quickFixSummary": "Refresh your OAuth 2.0 access token (using refresh_token or Client Credentials flow), verify requests target the exact instance_url returned by the token response (with Authorization: Bearer <token>), and confirm the Connected App includes the 'api' scope.",
+    "fixSteps": [
+      {
+        "stepNumber": 1,
+        "title": "Verify Header Format & Exact Instance URL",
+        "details": "Make sure you pass 'Authorization: Bearer <token>' (with one space, no quotes or newlines) and send API calls strictly to the instance_url returned by OAuth—never mix a Sandbox token with login.salesforce.com.",
+        "commandOrSnippet": "curl -i \"https://yourcompany.my.salesforce.com/services/data/v61.0/limits\" \\\n  -H \"Authorization: Bearer YOUR_ACCESS_TOKEN\" \\\n  -H \"Accept: application/json\"",
+        "language": "bash"
+      },
+      {
+        "stepNumber": 2,
+        "title": "Implement Automatic OAuth Refresh Token Handling",
+        "details": "Salesforce access tokens expire based on org Session Timeout (often 2 hours). Catch HTTP 401 INVALID_SESSION_ID once, exchange the refresh_token (or JWT/Client Credentials), update the cache, and retry the request.",
+        "commandOrSnippet": "curl -X POST \"https://login.salesforce.com/services/oauth2/token\" \\\n  -H \"Content-Type: application/x-www-form-urlencoded\" \\\n  -d \"grant_type=refresh_token\" \\\n  -d \"client_id=YOUR_CONSUMER_KEY\" \\\n  -d \"client_secret=YOUR_CONSUMER_SECRET\" \\\n  -d \"refresh_token=YOUR_REFRESH_TOKEN\"",
+        "language": "bash"
+      },
+      {
+        "stepNumber": 3,
+        "title": "Check Connected App OAuth Scopes & IP Locking Settings",
+        "details": "In Setup → App Manager → Connected App → Edit, verify 'Manage user data via APIs (api)' and 'Perform requests at any time (refresh_token, offline_access)' are enabled. Also check Setup → Session Settings for 'Lock sessions to the IP address from which they originated', which breaks serverless/NAT workers.",
+        "commandOrSnippet": "# Key Session Settings to verify:\n# - 'Lock sessions to the IP address from which they originated' -> disable for dynamic cloud IPs\n# - 'Lock sessions to the domain in which they were first used' -> verify my.salesforce.com matches\n# - Connected App Permitted Users -> 'Admin approved users are pre-authorized'",
+        "language": "text"
+      },
+      {
+        "stepNumber": 4,
+        "title": "Avoid Concurrent Refresh Token Revocation & Check User Password",
+        "details": "If multiple workers rotate/revoke tokens simultaneously or the integration user's password was reset/frozen, re-authorize the integration using OAuth 2.0 Client Credentials Flow or JWT Bearer Flow (no user password expiry).",
+        "commandOrSnippet": "# OAuth 2.0 Client Credentials Flow (recommended for server-to-server)\ncurl -X POST \"https://yourcompany.my.salesforce.com/services/oauth2/token\" \\\n  -d \"grant_type=client_credentials\" \\\n  -d \"client_id=YOUR_CLIENT_ID\" \\\n  -d \"client_secret=YOUR_CLIENT_SECRET\"",
+        "language": "bash"
+      }
+    ],
+    "preventionTips": [
+      "Prefer OAuth 2.0 JWT Bearer Flow or Client Credentials Flow for backend integrations instead of username-password grant.",
+      "Always pair a cached access_token with its returned instance_url so org migrations or My Domain changes don't break calls.",
+      "Monitor Connected App token revocations and integration user password expiration in Salesforce Event Monitoring."
+    ],
+    "faqs": [
+      {
+        "question": "Why does my Salesforce refresh token suddenly stop working?",
+        "answer": "Refresh tokens are revoked if the integration user's password changes, the user is deactivated, an admin clicks Revoke in OAuth Usage, or the Connected App exceeds its 5-active-refresh-tokens-per-user limit (oldest token gets evicted)."
+      },
+      {
+        "question": "Does a newly refreshed Sandbox invalidate existing OAuth tokens?",
+        "answer": "Yes. Refreshing a Sandbox changes its org ID/instance and invalidates every previously issued access and refresh token immediately."
+      }
+    ],
+    "relatedSlugs": [
+      "insufficient-access-on-cross-reference-entity",
+      "required-field-missing",
+      "field-custom-validation-exception"
+    ],
+    "lastUpdated": "2026-12-19"
+  },
+  {
+    "slug": "mixed-dml-operation",
+    "platform": "salesforce",
+    "errorCode": "MIXED_DML_OPERATION",
+    "title": "Salesforce Error: MIXED_DML_OPERATION (Setup vs. Non-Setup Object)",
+    "metaTitle": "Fix Salesforce MIXED_DML_OPERATION Error (2026)",
+    "metaDescription": "Fix Salesforce MIXED_DML_OPERATION between Setup and non-Setup objects using Queueable Apex, @future methods, Platform Events, and System.runAs.",
+    "severity": "High",
+    "affectedVersions": [
+      "Salesforce Apex & Unit Tests",
+      "Record-Triggered Flows & User Provisioning",
+      "Setup Objects (User, PermissionSet, Group)"
+    ],
+    "rawErrorSignature": "System.DmlException: Insert failed. First exception on row 0; first error: MIXED_DML_OPERATION, DML operation on setup object is not permitted after you have updated a non-setup object (or vice versa): User, original object: Account: []",
+    "rootCause": "Salesforce forbids performing DML on Setup objects (User, UserRole, Group, GroupMember, PermissionSetAssignment, Profile, QueueSObject) and non-Setup objects (Account, Contact, Opportunity, custom objects) inside the same database transaction. Mixing them prevents inconsistencies in sharing/access recalculation during the commit.",
+    "quickFixSummary": "Separate the Setup and non-Setup DML into two distinct transactions using Queueable Apex (preferred), an @future method, an asynchronous Flow path, or System.runAs(currentUser) inside Apex unit tests.",
+    "fixSteps": [
+      {
+        "stepNumber": 1,
+        "title": "Move Setup Object DML into Queueable Apex (Separate Transaction)",
+        "details": "Perform the non-Setup DML (Account/Contact) in the main transaction, then enqueue a Queueable Apex job to insert/update the User, GroupMember, or PermissionSetAssignment cleanly.",
+        "commandOrSnippet": "public class AssignPermSetQueueable implements Queueable {\n    private final Id userId;\n    private final Id permSetId;\n    public AssignPermSetQueueable(Id userId, Id permSetId) {\n        this.userId = userId;\n        this.permSetId = permSetId;\n    }\n    public void execute(QueueableContext ctx) {\n        insert new PermissionSetAssignment(AssigneeId = userId, PermissionSetId = permSetId);\n    }\n}\n\n// In main transaction after Account/Contact DML:\nSystem.enqueueJob(new AssignPermSetQueueable(u.Id, ps.Id));",
+        "language": "apex"
+      },
+      {
+        "stepNumber": 2,
+        "title": "Or Use an @future Method for Simple Primitive Inputs",
+        "details": "When you only need to pass IDs or Strings (not complex SObjects) and don't need chaining, an @future method is a minimal fix.",
+        "commandOrSnippet": "public class UserSetupAsync {\n    @future\n    public static void addUserToGroup(Id userId, Id groupId) {\n        insert new GroupMember(GroupId = groupId, UserOrGroupId = userId);\n    }\n}",
+        "language": "apex"
+      },
+      {
+        "stepNumber": 3,
+        "title": "Fix MIXED_DML_OPERATION in Apex Unit Tests with System.runAs()",
+        "details": "Inside @IsTest methods, wrap Setup object DML (like creating a test User or assigning PermissionSetAssignment) inside System.runAs(new User(Id = UserInfo.getUserId())) to isolate it from Account/Contact test data.",
+        "commandOrSnippet": "@IsTest\nstatic void testAccountProvisioning() {\n    Account acc = new Account(Name = 'Acme Corp');\n    insert acc;\n\n    System.runAs(new User(Id = UserInfo.getUserId())) {\n        User testUser = [SELECT Id FROM User WHERE Id = :UserInfo.getUserId()];\n        PermissionSet ps = [SELECT Id FROM PermissionSet WHERE Name = 'Sales_Ops' LIMIT 1];\n        insert new PermissionSetAssignment(AssigneeId = testUser.Id, PermissionSetId = ps.Id);\n    }\n}",
+        "language": "apex"
+      },
+      {
+        "stepNumber": 4,
+        "title": "Split Record-Triggered Flows Using an Asynchronous Path",
+        "details": "In Flow Builder, keep Account/Contact updates in the 'Run Immediately' path and move any Create/Update records on User, GroupMember, or PermissionSetAssignment into an 'Async Path' (or Scheduled Path +0 minutes).",
+        "commandOrSnippet": "# Flow Builder pattern:\n# 1. Start -> After-Save Trigger -> Check 'Include a Run Asynchronously path'\n# 2. Immediate Path: Update Account / Contact / Custom Object\n# 3. Async Path: Create PermissionSetAssignment / GroupMember / User",
+        "language": "text"
+      }
+    ],
+    "preventionTips": [
+      "Prefer Queueable Apex over @future because Queueables accept SObject lists, support job IDs, and avoid '@future cannot be called from @future' errors.",
+      "Always create Setup test records inside a System.runAs() block in @TestSetup methods.",
+      "Remember that GroupMember, QueueSObject, and PermissionSetAssignment count as Setup objects even though they feel like data records."
+    ],
+    "faqs": [
+      {
+        "question": "Which objects most commonly cause unexpected MIXED_DML_OPERATION errors?",
+        "answer": "User, UserRole, Group, GroupMember, PermissionSetAssignment, PermissionSetLicenseAssign, QueueSObject, and EmailTemplate are common Setup objects that cannot share a transaction with standard or custom data objects."
+      },
+      {
+        "question": "Can I fix MIXED_DML_OPERATION by updating the User first and the Account second?",
+        "answer": "No. Order does not matter—Salesforce rejects mixing Setup and non-Setup DML in either order within the same transaction."
+      }
+    ],
+    "relatedSlugs": [
+      "unable-to-lock-row",
+      "too-many-soql-queries-101",
+      "apex-cpu-time-limit-exceeded"
+    ],
+    "lastUpdated": "2026-12-19"
+  },
+  {
+    "slug": "required-field-missing",
+    "platform": "salesforce",
+    "errorCode": "REQUIRED_FIELD_MISSING",
+    "title": "Salesforce Error: REQUIRED_FIELD_MISSING",
+    "metaTitle": "Fix Salesforce REQUIRED_FIELD_MISSING Error (2026)",
+    "metaDescription": "Fix Salesforce REQUIRED_FIELD_MISSING errors during REST/Bulk API inserts, Flows, and Apex DML by mapping mandatory fields and validation defaults.",
+    "severity": "Medium",
+    "affectedVersions": [
+      "Salesforce REST / SOAP / Bulk API 2.0",
+      "Apex DML & Screen/Record-Triggered Flows",
+      "Data Loader / ETL Integrations"
+    ],
+    "rawErrorSignature": "[{\n  \"message\": \"Required fields are missing: [LastName, Company]\",\n  \"errorCode\": \"REQUIRED_FIELD_MISSING\",\n  \"fields\": [\"LastName\", \"Company\"]\n}]",
+    "rootCause": "An insert or update attempted to create/save a Salesforce record while leaving one or more schema-required fields null or empty string (\"\"). Required fields can come from standard object requirements (e.g., Lead.LastName, Lead.Company, Opportunity.CloseDate, Opportunity.StageName), custom field 'Always require a value' flags, or Master-Detail parent lookup fields.",
+    "quickFixSummary": "Inspect the bracketed field list in the error message, verify required fields via Object Describe API, fix null/empty string mappings in your integration or Flow, and check if a Before-Save Flow or trigger cleared a field during save.",
+    "fixSteps": [
+      {
+        "stepNumber": 1,
+        "title": "Query Required (Non-Nillable) Fields via Salesforce Describe API",
+        "details": "Do not rely solely on Page Layout asterisks—check true database-level required fields (nillable == false and defaultedOnCreate == false) for the exact target SObject.",
+        "commandOrSnippet": "sf sobject describe --sobject Lead | jq -r '\n  .fields[]\n  | select(.createable == true and .nillable == false and .defaultedOnCreate == false)\n  | \"\\(.name) (\\(.type))\"'",
+        "language": "bash"
+      },
+      {
+        "stepNumber": 2,
+        "title": "Map Missing Fields & Guard Against Blank Strings in API Payloads",
+        "details": "Salesforce treats empty strings (\"\") as null for required fields and rejects them. Supply fallback defaults where appropriate (such as '[Unknown]' for Company when capturing email-only leads) before POSTing.",
+        "commandOrSnippet": "POST /services/data/v61.0/sobjects/Lead\nContent-Type: application/json\n\n{\n  \"FirstName\": \"Jordan\",\n  \"LastName\": \"Patel\",\n  \"Company\": \"Patel Logistics LLC\",\n  \"Email\": \"jordan@patellogistics.com\",\n  \"LeadSource\": \"Web\"\n}",
+        "language": "json"
+      },
+      {
+        "stepNumber": 3,
+        "title": "Check Before-Save Flows & Triggers Overwriting Fields with Null",
+        "details": "If your API payload clearly includes the field but Salesforce still throws REQUIRED_FIELD_MISSING, inspect Before-Save Flows and before-insert/before-update triggers for assignments overwriting that field with a blank variable.",
+        "commandOrSnippet": "// Safe Apex guard before setting a required field\nif (String.isBlank(leadRec.Company)) {\n    leadRec.Company = 'Not Provided';\n}\nif (String.isBlank(leadRec.LastName)) {\n    leadRec.LastName = 'Unknown';\n}",
+        "language": "apex"
+      },
+      {
+        "stepNumber": 4,
+        "title": "Watch Out for Upsert / External ID & RecordType Name Mismatches",
+        "details": "During Data Loader/ETL imports, confirm CSV column headers map cleanly to API Names (not Labels), and confirm UTF-8 encoding has no hidden BOM characters breaking the first column header.",
+        "commandOrSnippet": "# Strip UTF-8 BOM from CSV before Bulk API upload\nsed -i '1s/^\\xEF\\xBB\\xBF//' leads_import.csv\nhead -n 2 leads_import.csv",
+        "language": "bash"
+      }
+    ],
+    "preventionTips": [
+      "Prefer Page Layout / Lightning Record Page requirements over database-level 'Required' flags for fields that integrations populate later.",
+      "Always validate ETL/webhook payloads against Salesforce field API names and nullability before sending batches.",
+      "Note that Opportunity inserts always require Name, StageName, and CloseDate; Leads always require LastName and Company."
+    ],
+    "faqs": [
+      {
+        "question": "Why does REQUIRED_FIELD_MISSING throw even when a field is NOT required on the Page Layout?",
+        "answer": "API requests bypass Page Layouts completely and enforce schema-level required fields (standard fields, custom 'Always require a value' checkbox, and Master-Detail fields)."
+      },
+      {
+        "question": "Can a Validation Rule throw REQUIRED_FIELD_MISSING?",
+        "answer": "No—custom Validation Rules throw FIELD_CUSTOM_VALIDATION_EXCEPTION. REQUIRED_FIELD_MISSING always originates from schema-level required fields."
+      }
+    ],
+    "relatedSlugs": [
+      "field-custom-validation-exception",
+      "insufficient-access-on-cross-reference-entity",
+      "invalid-session-id"
+    ],
+    "lastUpdated": "2026-12-19"
+  },
+  {
+    "slug": "insufficient-access-on-cross-reference-entity",
+    "platform": "salesforce",
+    "errorCode": "INSUFFICIENT_ACCESS_ON_CROSS_REFERENCE_ENTITY",
+    "title": "Salesforce Error: INSUFFICIENT_ACCESS_ON_CROSS_REFERENCE_ENTITY",
+    "metaTitle": "Fix Salesforce INSUFFICIENT_ACCESS_ON_CROSS_REF",
+    "metaDescription": "Fix INSUFFICIENT_ACCESS_ON_CROSS_REFERENCE_ENTITY errors by verifying Record IDs, sharing rules, object/FLS permissions, and Guest User access.",
+    "severity": "High",
+    "affectedVersions": [
+      "Salesforce Sharing & Security Model",
+      "Apex 'with sharing' / Flows / REST API",
+      "Experience Cloud Guest Users"
+    ],
+    "rawErrorSignature": "[{\n  \"message\": \"insufficient access rights on cross-reference id: 0018Z00002xAbCd\",\n  \"errorCode\": \"INSUFFICIENT_ACCESS_ON_CROSS_REFERENCE_ENTITY\",\n  \"fields\": []\n}]",
+    "rootCause": "The running user attempted to link, reference, or update a related Salesforce record ID (lookup, Master-Detail, OwnerId, RecordTypeId, or Queue ID) that either: (1) does not exist in the target org (e.g., Sandbox ID pasted into Production), (2) is invisible under the user's OWD/Sharing Rules, (3) lacks Record Type or Object access, or (4) is owned by an inactive user / restricted Guest User profile.",
+    "quickFixSummary": "Inspect the exact 15/18-character ID in the error message to confirm the object type and existence in the current org, verify the running user has Read/Edit sharing access and Record Type permission, and grant System Context only where strictly safe.",
+    "fixSteps": [
+      {
+        "stepNumber": 1,
+        "title": "Decode the Cross-Reference Record ID and Confirm It Exists",
+        "details": "The first 3 characters of the ID reveal the object (001=Account, 003=Contact, 005=User, 00G=Group/Queue, 012=RecordType). Confirm the record exists in THIS org and isn't a deleted record or hardcoded Sandbox ID.",
+        "commandOrSnippet": "# Example: check Account ID 0018Z00002xAbCdQAK using an Admin user\nsf data query --query \"SELECT Id, Name, OwnerId, IsDeleted FROM Account WHERE Id = '0018Z00002xAbCdQAK'\" --all-rows",
+        "language": "bash"
+      },
+      {
+        "stepNumber": 2,
+        "title": "Verify Sharing Access & Record Ownership for the Running User",
+        "details": "Query the UserRecordAccess object as an Admin to see immediately whether the failing user holds Read, Edit, Delete, or Transfer access to that specific referenced record.",
+        "commandOrSnippet": "SELECT RecordId, HasReadAccess, HasEditAccess, HasDeleteAccess, MaxAccessLevel\nFROM UserRecordAccess\nWHERE UserId = '0058Z000009UserQAA'\nAND RecordId = '0018Z00002xAbCdQAK'",
+        "language": "text"
+      },
+      {
+        "stepNumber": 3,
+        "title": "Grant Missing Record Type, Queue, or Permission Set Access",
+        "details": "If the ID starts with 012 (RecordType), confirm the user's Profile/Permission Set has that Record Type assigned. For sharing gaps, add a Criteria-Based Sharing Rule or assign the appropriate Permission Set.",
+        "commandOrSnippet": "# Common ID prefixes:\n# 001 = Account  | 003 = Contact  | 005 = User\n# 006 = Opportunity | 00G = Queue/Group | 012 = RecordType\n# 500 = Case     | 701 = Campaign | 01t = Product2\n# Check Experience Cloud Guest User Sharing Rules if triggered from a public site.",
+        "language": "text"
+      },
+      {
+        "stepNumber": 4,
+        "title": "Avoid Hardcoded IDs & Scope Flow System Context Carefully",
+        "details": "Replace hardcoded Sandbox IDs in Flows/Apex with dynamic lookups by DeveloperName/Email/External ID. If a legitimate automation triggered by a restricted user must link records, configure the Flow to run in 'System Context Without Sharing' only after strict input validation.",
+        "commandOrSnippet": "// BAD: hardcoding ID breaks across Sandbox -> Production\n// opp.RecordTypeId = '0128Z000000AbCdQAK';\n\n// GOOD: dynamic lookup by DeveloperName\nopp.RecordTypeId = Schema.SObjectType.Opportunity\n    .getRecordTypeInfosByDeveloperName()\n    .get('Enterprise_Sales')\n    .getRecordTypeId();",
+        "language": "apex"
+      }
+    ],
+    "preventionTips": [
+      "Never hardcode 15- or 18-character Salesforce IDs in Apex, Flows, or Formulas—use DeveloperName, External IDs, or Custom Metadata.",
+      "Review Experience Cloud Guest User security rules whenever public web-to-case/lead forms suddenly fail after a Salesforce release.",
+      "Ensure referenced Owners and Queue members are active before running bulk imports."
+    ],
+    "faqs": [
+      {
+        "question": "Why does INSUFFICIENT_ACCESS_ON_CROSS_REFERENCE_ENTITY say 'cross-reference id' when the record definitely exists?",
+        "answer": "To protect data privacy, Salesforce uses this same error both when a referenced ID doesn't exist in the org AND when the running user lacks sharing/Read access to see that record."
+      },
+      {
+        "question": "Why did Experience Cloud Guest Users suddenly start hitting this error?",
+        "answer": "Salesforce enforces Guest User sharing restrictions so guests cannot own or edit records via lookups without explicit Guest User Sharing Rules and carefully scoped Flow/Apex sharing."
+      }
+    ],
+    "relatedSlugs": [
+      "invalid-session-id",
+      "field-custom-validation-exception",
+      "required-field-missing"
+    ],
+    "lastUpdated": "2026-12-19"
+  }
+]

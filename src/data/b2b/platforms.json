@@ -104,7 +104,7 @@
     "name": "Salesforce",
     "category": "Automation & CRM",
     "description": "Fix Apex Governor Limits exceeded, SOQL 101 query limits, duplicate rule validation halts, and connected app OAuth 2.0 handshake errors.",
-    "active": false,
+    "active": true,
     "icon": "salesforce",
     "badge": "CRM & Apex",
     "docsUrl": "https://help.salesforce.com/"
@@ -114,7 +114,7 @@
     "name": "HubSpot",
     "category": "Automation & CRM",
     "description": "Resolve HubSpot CRM sync property validation failures, workflow enrollment race conditions, and private app API token revocation.",
-    "active": false,
+    "active": true,
     "icon": "hubspot",
     "badge": "CRM & Workflows",
     "docsUrl": "https://knowledge.hubspot.com/"
