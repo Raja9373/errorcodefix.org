@@ -128,6 +128,7 @@ function slugToken(str) {
 }
 
 function findLongSlugRedirectTarget(normPath) {
+  if (normPath === "/b2b-software" || normPath.startsWith("/b2b/")) return null;
   const { catalog, longRedirects, byBrandCode } = getCuratedIndexes();
   if (catalog[normPath]) return null;
   if (longRedirects[normPath]) return longRedirects[normPath];
@@ -1110,6 +1111,583 @@ function renderNotFoundHtml(baseHtml, normPath) {
   });
 }
 
+let cachedB2BPlatforms = null;
+const cachedB2BErrors = new Map();
+
+function loadB2BPlatforms() {
+  if (cachedB2BPlatforms) return cachedB2BPlatforms;
+  const candidates = [
+    path.join(process.cwd(), "src", "data", "b2b", "platforms.json"),
+    path.join(process.cwd(), "data", "b2b", "platforms.json")
+  ];
+  for (const p of candidates) {
+    if (fs.existsSync(p)) {
+      cachedB2BPlatforms = JSON.parse(fs.readFileSync(p, "utf8"));
+      return cachedB2BPlatforms;
+    }
+  }
+  return [];
+}
+
+function loadB2BPlatformErrors(platformId) {
+  const norm = String(platformId || "").trim().toLowerCase();
+  if (cachedB2BErrors.has(norm)) return cachedB2BErrors.get(norm);
+  const candidates = [
+    path.join(process.cwd(), "src", "data", "b2b", "errors", `${norm}.json`),
+    path.join(process.cwd(), "data", "b2b", "errors", `${norm}.json`)
+  ];
+  for (const p of candidates) {
+    if (fs.existsSync(p)) {
+      const list = JSON.parse(fs.readFileSync(p, "utf8"));
+      cachedB2BErrors.set(norm, list);
+      return list;
+    }
+  }
+  cachedB2BErrors.set(norm, []);
+  return [];
+}
+
+function renderB2BDirectoryHtml(baseHtml, robotsContent) {
+  const platforms = loadB2BPlatforms();
+  const canonicalUrl = `${CANONICAL_ORIGIN}/b2b-software`;
+  const metaTitle = "B2B & SaaS Error Code Directory — Accounting, E-Commerce, CRM & Cloud | errorcodefix.org";
+  const metaDescription = "Troubleshoot enterprise SaaS & developer error codes across QuickBooks, Shopify, WooCommerce, Stripe, Zapier, Excel, and AWS. Zero-downtime fixes.";
+
+  const activePlatforms = platforms.filter(p => p.active);
+  const categories = [
+    "Accounting & Finance",
+    "E-Commerce",
+    "Automation & CRM",
+    "Spreadsheets & BI",
+    "Cloud & Payment Gateways"
+  ];
+
+  const schemaJson = JSON.stringify({
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "CollectionPage",
+        "@id": canonicalUrl,
+        "url": canonicalUrl,
+        "name": "B2B & SaaS Error Code Directory",
+        "description": metaDescription
+      },
+      {
+        "@type": "BreadcrumbList",
+        "itemListElement": [
+          { "@type": "ListItem", position: 1, name: "Home", item: `${CANONICAL_ORIGIN}/` },
+          { "@type": "ListItem", position: 2, name: "B2B Software Directory", item: canonicalUrl }
+        ]
+      },
+      {
+        "@type": "ItemList",
+        "name": "Active Enterprise Software Platforms",
+        "itemListElement": activePlatforms.map((p, idx) => ({
+          "@type": "ListItem",
+          position: idx + 1,
+          name: p.name,
+          url: `${CANONICAL_ORIGIN}/b2b/${p.id}`
+        }))
+      }
+    ]
+  });
+
+  const modalTitleHtml = `<span translate="no" class="error-code-tag notranslate">B2B</span> Software &amp; SaaS Troubleshooting Hub`;
+
+  const fixBodyHtml = `<main style="max-width:1100px; margin:0 auto;">
+    <nav aria-label="Breadcrumb" style="font-size:0.84rem; color:var(--text-muted); margin-bottom:12px;">
+      <a href="/" style="color:var(--navy-deep); font-weight:700; text-decoration:none;" onclick="event.preventDefault(); closeRoyalModal();">Home</a> &rsaquo; <span>B2B Software Directory</span>
+    </nav>
+    <div style="display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:12px; margin-bottom:14px;">
+      <div>
+        <h1 class="fix-h1" style="font-size:1.65rem; margin-bottom:6px;">B2B &amp; SaaS Software Error Directory</h1>
+        <p style="font-size:0.96rem; color:var(--text-muted); margin:0;">Zero-downtime diagnostic playbooks, API error matrices, and resolution guides for engineering leads, sysadmins, and operators.</p>
+      </div>
+      <span class="badge-verified" style="font-size:0.85rem; padding:5px 12px;">Production Ready · Dec 2026</span>
+    </div>
+
+    <!-- Live Search & Category Filter -->
+    <div style="background:var(--ivory); border:1.5px solid var(--gold); border-radius:var(--radius-md); padding:16px; margin-bottom:24px;">
+      <div style="display:flex; flex-direction:column; gap:12px;">
+        <div style="position:relative;">
+          <input
+            id="b2bPlatformSearch"
+            type="text"
+            placeholder="Search platforms (e.g., QuickBooks, Stripe, Shopify, AWS, Excel)..."
+            style="width:100%; height:46px; padding:10px 16px; border:1.5px solid rgba(10,22,51,0.2); border-radius:var(--radius-sm); font-size:1rem; font-family:var(--font-sans); background:#fff; color:var(--navy-deep); outline:none;"
+            oninput="filterB2BPlatforms(this.value)"
+          />
+        </div>
+        <div style="display:flex; flex-wrap:wrap; gap:8px;" id="b2bCatFilters">
+          <button type="button" class="b2b-cat-btn active" onclick="filterB2BCategory('all', this)" style="background:var(--navy-deep); color:var(--gold-light); border:1px solid var(--gold); border-radius:6px; padding:6px 12px; font-size:0.82rem; font-weight:700; cursor:pointer;">All Platforms (${platforms.length})</button>
+          ${categories.map(c => `<button type="button" class="b2b-cat-btn" onclick="filterB2BCategory('${escapeHtml(c)}', this)" style="background:#fff; color:var(--navy-deep); border:1px solid rgba(10,22,51,0.2); border-radius:6px; padding:6px 12px; font-size:0.82rem; font-weight:600; cursor:pointer;">${escapeHtml(c)}</button>`).join("")}
+        </div>
+      </div>
+    </div>
+
+    <!-- Platform Categories Sections -->
+    <div id="b2bPlatformsContainer" style="display:grid; gap:26px;">
+      ${categories.map(cat => {
+        const catPlatforms = platforms.filter(p => p.category === cat);
+        return `<section class="b2b-cat-group" data-category="${escapeHtml(cat)}">
+          <div style="display:flex; align-items:center; justify-content:space-between; border-bottom:2px solid rgba(201,162,39,0.35); padding-bottom:6px; margin-bottom:14px;">
+            <h2 class="fix-section-h2" style="border:none; margin:0; padding:0; font-size:1.2rem;">${escapeHtml(cat)}</h2>
+            <span style="font-size:0.8rem; font-weight:700; color:var(--text-muted);">${catPlatforms.length} Platforms</span>
+          </div>
+          <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(300px, 1fr)); gap:14px;">
+            ${catPlatforms.map(p => {
+              const errors = p.active ? loadB2BPlatformErrors(p.id) : [];
+              return `<div class="b2b-platform-card" data-platform-name="${escapeHtml(p.name.toLowerCase())}" data-category="${escapeHtml(p.category)}" style="background:#fff; border:1.5px solid ${p.active ? "var(--gold)" : "rgba(10,22,51,0.12)"}; border-radius:var(--radius-md); padding:16px 18px; display:flex; flex-direction:column; justify-content:space-between; gap:12px; transition:transform 0.15s ease, box-shadow 0.15s ease;">
+                <div>
+                  <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:6px;">
+                    <h3 style="font-family:var(--font-serif); font-size:1.15rem; color:var(--navy-deep); margin:0;">${escapeHtml(p.name)}</h3>
+                    ${p.active ? `<span class="badge-verified" style="font-size:0.75rem;">${errors.length} Verified ${errors.length === 1 ? "Guide" : "Guides"}</span>` : `<span style="font-size:0.74rem; font-weight:700; background:#f1f5f9; color:#64748b; padding:2px 8px; border-radius:4px;">In Verification</span>`}
+                  </div>
+                  <p style="font-size:0.86rem; color:var(--text-muted); line-height:1.5; margin:0;">${escapeHtml(p.description)}</p>
+                </div>
+                <div>
+                  ${p.active ? `<a href="/b2b/${escapeHtml(p.id)}" class="btn-gold" style="width:100%; text-decoration:none; padding:8px 14px; font-size:0.88rem; justify-content:center; display:inline-flex;">View ${escapeHtml(p.name)} Guides &rarr;</a>` : `<span style="display:inline-block; font-size:0.8rem; color:#94a3b8; font-weight:600;">Manual verification in progress</span>`}
+                </div>
+              </div>`;
+            }).join("")}
+          </div>
+        </section>`;
+      }).join("")}
+    </div>
+
+    <!-- Empty search placeholder -->
+    <div id="b2bNoResults" style="display:none; text-align:center; padding:40px 20px; background:var(--ivory); border-radius:var(--radius-md); border:1.5px dashed var(--gold); margin-top:20px;">
+      <h3 style="color:var(--navy-deep); margin-bottom:6px;">No Matching Software Platforms Found</h3>
+      <p style="color:var(--text-muted); font-size:0.92rem; margin-bottom:14px;">Need error diagnostics for a specific enterprise tool or custom stack?</p>
+      <a href="mailto:info@errorcodefix.org?subject=B2B%20Platform%20Diagnostic%20Request" class="btn-gold" style="padding:8px 16px; font-size:0.9rem; text-decoration:none; display:inline-block;">Request Manual Verification</a>
+    </div>
+
+    <script>
+      var currentB2BCat = 'all';
+      function filterB2BPlatforms(term) {
+        var query = (term || '').trim().toLowerCase();
+        var cards = document.querySelectorAll('.b2b-platform-card');
+        var groups = document.querySelectorAll('.b2b-cat-group');
+        var visibleCount = 0;
+
+        cards.forEach(function(card) {
+          var name = card.getAttribute('data-platform-name') || '';
+          var cat = card.getAttribute('data-category') || '';
+          var matchesQuery = !query || name.indexOf(query) !== -1 || cat.toLowerCase().indexOf(query) !== -1;
+          var matchesCat = currentB2BCat === 'all' || cat === currentB2BCat;
+          if (matchesQuery && matchesCat) {
+            card.style.display = 'flex';
+            visibleCount++;
+          } else {
+            card.style.display = 'none';
+          }
+        });
+
+        groups.forEach(function(group) {
+          var groupCat = group.getAttribute('data-category') || '';
+          var hasVisible = group.querySelectorAll('.b2b-platform-card:not([style*="display: none"])').length > 0;
+          group.style.display = hasVisible ? 'block' : 'none';
+        });
+
+        var noRes = document.getElementById('b2bNoResults');
+        if (noRes) noRes.style.display = visibleCount === 0 ? 'block' : 'none';
+      }
+
+      function filterB2BCategory(cat, btn) {
+        currentB2BCat = cat;
+        var buttons = document.querySelectorAll('#b2bCatFilters .b2b-cat-btn');
+        buttons.forEach(function(b) {
+          b.style.background = '#fff';
+          b.style.color = 'var(--navy-deep)';
+          b.style.border = '1px solid rgba(10,22,51,0.2)';
+          b.style.fontWeight = '600';
+        });
+        if (btn) {
+          btn.style.background = 'var(--navy-deep)';
+          btn.style.color = 'var(--gold-light)';
+          btn.style.border = '1px solid var(--gold)';
+          btn.style.fontWeight = '700';
+        }
+        var searchInput = document.getElementById('b2bPlatformSearch');
+        filterB2BPlatforms(searchInput ? searchInput.value : '');
+      }
+    </script>
+  </main>`;
+
+  return applySeoShell(baseHtml, {
+    lang: "en",
+    metaTitle,
+    metaDescription,
+    canonicalUrl,
+    schemaJson,
+    modalTitleHtml,
+    fixBodyHtml,
+    robotsContent
+  });
+}
+
+function renderB2BPlatformHubHtml(baseHtml, platform, errors, robotsContent) {
+  const canonicalUrl = `${CANONICAL_ORIGIN}/b2b/${platform.id}`;
+  const metaTitle = `${platform.name} Error Codes & Troubleshooting Hub (2026) | errorcodefix.org`;
+  const metaDescription = `Troubleshoot ${platform.name} error codes. Verified developer and IT admin fix guides, root causes, severity ratings, and recovery steps safely.`;
+
+  const critCount = errors.filter(e => e.severity === "Critical").length;
+  const highCount = errors.filter(e => e.severity === "High").length;
+  const medCount = errors.filter(e => e.severity === "Medium").length;
+  const lowCount = errors.filter(e => e.severity === "Low").length;
+
+  const schemaJson = JSON.stringify({
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "CollectionPage",
+        "@id": canonicalUrl,
+        "url": canonicalUrl,
+        "name": `${platform.name} Error Codes & Troubleshooting Directory`,
+        "description": metaDescription
+      },
+      {
+        "@type": "BreadcrumbList",
+        "itemListElement": [
+          { "@type": "ListItem", position: 1, name: "Home", item: `${CANONICAL_ORIGIN}/` },
+          { "@type": "ListItem", position: 2, name: "B2B Software", item: `${CANONICAL_ORIGIN}/b2b-software` },
+          { "@type": "ListItem", position: 3, name: platform.name, item: canonicalUrl }
+        ]
+      },
+      {
+        "@type": "ItemList",
+        "name": `${platform.name} Error Guides`,
+        "itemListElement": errors.map((err, idx) => ({
+          "@type": "ListItem",
+          position: idx + 1,
+          name: `${platform.name} ${err.errorCode}: ${err.title}`,
+          url: `${CANONICAL_ORIGIN}/b2b/${platform.id}/${err.slug}`
+        }))
+      }
+    ]
+  });
+
+  const modalTitleHtml = `<span translate="no" class="error-code-tag notranslate">${escapeHtml(platform.name)}</span> Hub (${errors.length} Fixes)`;
+
+  const fixBodyHtml = `<main style="max-width:1050px; margin:0 auto;">
+    <nav aria-label="Breadcrumb" style="font-size:0.84rem; color:var(--text-muted); margin-bottom:12px;">
+      <a href="/" style="color:var(--navy-deep); font-weight:700; text-decoration:none;" onclick="event.preventDefault(); closeRoyalModal();">Home</a> &rsaquo;
+      <a href="/b2b-software" style="color:var(--navy-deep); font-weight:700; text-decoration:none;">B2B Software</a> &rsaquo;
+      <span>${escapeHtml(platform.name)}</span>
+    </nav>
+    <div style="display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:12px; margin-bottom:14px;">
+      <div>
+        <h1 class="fix-h1" style="font-size:1.6rem; margin-bottom:6px;">${escapeHtml(platform.name)} Error Codes &amp; Diagnostic Hub</h1>
+        <p style="font-size:0.96rem; color:var(--text-muted); margin:0;">${escapeHtml(platform.description)} Step-by-step developer and IT admin recovery playbooks.</p>
+      </div>
+      <div style="display:flex; align-items:center; gap:8px;">
+        <span class="badge-verified" style="font-size:0.85rem; padding:4px 10px;">${escapeHtml(platform.category)}</span>
+        <span class="badge-verified" style="font-size:0.85rem; padding:4px 10px;">${errors.length} Active Guides</span>
+      </div>
+    </div>
+
+    <!-- Live Error Search & Severity Filter -->
+    <div style="background:var(--ivory); border:1.5px solid var(--gold); border-radius:var(--radius-md); padding:16px; margin-bottom:22px;">
+      <div style="display:flex; flex-direction:column; gap:12px;">
+        <input
+          id="b2bErrorSearch"
+          type="text"
+          placeholder="Filter by error code, symptom, or version (e.g. 6000, 429, timeout, webhook)..."
+          style="width:100%; height:44px; padding:10px 16px; border:1.5px solid rgba(10,22,51,0.2); border-radius:var(--radius-sm); font-size:0.98rem; font-family:var(--font-sans); background:#fff; color:var(--navy-deep); outline:none;"
+          oninput="filterB2BErrors(this.value)"
+        />
+        <div style="display:flex; flex-wrap:wrap; gap:8px;" id="b2bSeverityFilters">
+          <button type="button" class="b2b-sev-btn active" onclick="filterB2BSeverity('all', this)" style="background:var(--navy-deep); color:var(--gold-light); border:1px solid var(--gold); border-radius:6px; padding:5px 12px; font-size:0.8rem; font-weight:700; cursor:pointer;">All (${errors.length})</button>
+          ${critCount > 0 ? `<button type="button" class="b2b-sev-btn" onclick="filterB2BSeverity('Critical', this)" style="background:#fef2f2; color:#991b1b; border:1px solid #ef4444; border-radius:6px; padding:5px 12px; font-size:0.8rem; font-weight:700; cursor:pointer;">Critical (${critCount})</button>` : ""}
+          ${highCount > 0 ? `<button type="button" class="b2b-sev-btn" onclick="filterB2BSeverity('High', this)" style="background:#fff7ed; color:#c2410c; border:1px solid #f97316; border-radius:6px; padding:5px 12px; font-size:0.8rem; font-weight:700; cursor:pointer;">High (${highCount})</button>` : ""}
+          ${medCount > 0 ? `<button type="button" class="b2b-sev-btn" onclick="filterB2BSeverity('Medium', this)" style="background:#fffbeb; color:#b45309; border:1px solid #f59e0b; border-radius:6px; padding:5px 12px; font-size:0.8rem; font-weight:700; cursor:pointer;">Medium (${medCount})</button>` : ""}
+          ${lowCount > 0 ? `<button type="button" class="b2b-sev-btn" onclick="filterB2BSeverity('Low', this)" style="background:#eff6ff; color:#1d4ed8; border:1px solid #3b82f6; border-radius:6px; padding:5px 12px; font-size:0.8rem; font-weight:700; cursor:pointer;">Low (${lowCount})</button>` : ""}
+        </div>
+      </div>
+    </div>
+
+    <!-- Errors Grid -->
+    <div id="b2bErrorList" style="display:grid; gap:14px; margin-bottom:28px;">
+      ${errors.map(err => {
+        const sevBg = err.severity === "Critical" ? "#fef2f2" : (err.severity === "High" ? "#fff7ed" : (err.severity === "Medium" ? "#fffbeb" : "#eff6ff"));
+        const sevBorder = err.severity === "Critical" ? "#ef4444" : (err.severity === "High" ? "#f97316" : (err.severity === "Medium" ? "#f59e0b" : "#3b82f6"));
+        const sevColor = err.severity === "Critical" ? "#991b1b" : (err.severity === "High" ? "#c2410c" : (err.severity === "Medium" ? "#b45309" : "#1d4ed8"));
+
+        return `<div class="b2b-error-card" data-code="${escapeHtml(err.errorCode.toLowerCase())}" data-title="${escapeHtml(err.title.toLowerCase())}" data-summary="${escapeHtml(err.quickFixSummary.toLowerCase())}" data-severity="${escapeHtml(err.severity)}" style="background:#fff; border:1.5px solid rgba(201,162,39,0.35); border-radius:var(--radius-md); padding:18px 20px; display:flex; flex-direction:column; gap:10px; transition:border-color 0.15s ease, box-shadow 0.15s ease;">
+          <div style="display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:8px;">
+            <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+              <span class="error-code-tag" style="font-size:0.95rem; font-weight:800; padding:4px 10px;">${escapeHtml(err.errorCode)}</span>
+              <span style="background:${sevBg}; border:1px solid ${sevBorder}; color:${sevColor}; font-size:0.75rem; font-weight:800; padding:2px 8px; border-radius:4px; text-transform:uppercase;">${escapeHtml(err.severity)}</span>
+              ${err.affectedVersions && err.affectedVersions.length ? `<span style="font-size:0.78rem; color:#64748b; background:#f1f5f9; padding:2px 8px; border-radius:4px;">${escapeHtml(err.affectedVersions.slice(0, 2).join(", "))}</span>` : ""}
+            </div>
+            <span style="font-size:0.78rem; color:#94a3b8;">Updated ${escapeHtml(err.lastUpdated || "Dec 2026")}</span>
+          </div>
+          <div>
+            <h2 style="font-family:var(--font-sans); font-size:1.15rem; font-weight:700; color:var(--navy-deep); margin:0 0 6px;">
+              <a href="/b2b/${escapeHtml(platform.id)}/${escapeHtml(err.slug)}" style="color:var(--navy-deep); text-decoration:none;" onmouseover="this.style.color='var(--gold-dark)'" onmouseout="this.style.color='var(--navy-deep)'">${escapeHtml(err.title)}</a>
+            </h2>
+            <p style="font-size:0.9rem; color:var(--text-main); line-height:1.55; margin:0;">${escapeHtml(err.quickFixSummary)}</p>
+          </div>
+          <div style="display:flex; justify-content:space-between; align-items:center; padding-top:8px; border-top:1px solid rgba(10,22,51,0.08); margin-top:4px;">
+            <span style="font-size:0.8rem; color:var(--text-muted);">${err.fixSteps.length} Step Verified Troubleshooting</span>
+            <a href="/b2b/${escapeHtml(platform.id)}/${escapeHtml(err.slug)}" class="btn-gold" style="padding:6px 14px; font-size:0.84rem; text-decoration:none;">Follow Step-by-Step Fix &rarr;</a>
+          </div>
+        </div>`;
+      }).join("")}
+    </div>
+
+    <!-- Empty error results -->
+    <div id="b2bErrorNoResults" style="display:none; text-align:center; padding:36px 20px; background:var(--ivory); border-radius:var(--radius-md); border:1.5px dashed var(--gold); margin-bottom:28px;">
+      <h3 style="color:var(--navy-deep); margin-bottom:6px;">No Matching Error Codes Found</h3>
+      <p style="color:var(--text-muted); font-size:0.92rem; margin-bottom:14px;">Looking for an unlisted ${escapeHtml(platform.name)} error code or custom API response?</p>
+      <a href="mailto:info@errorcodefix.org?subject=${encodeURIComponent(platform.name)}%20Error%20Code%20Request" class="btn-gold" style="padding:8px 16px; font-size:0.9rem; text-decoration:none; display:inline-block;">Email Support for Manual Verification</a>
+    </div>
+
+    <!-- Navigation footer inside modal -->
+    <div class="fix-content-card">
+      <h3 class="fix-section-h2" style="font-size:1.05rem;">Explore Other Software Directories</h3>
+      <div style="display:flex; flex-wrap:wrap; gap:10px;">
+        <a href="/b2b-software" class="btn-gold" style="padding:8px 14px; font-size:0.86rem; text-decoration:none;">&larr; All B2B Platforms</a>
+        <a href="/" class="btn-gold" style="padding:8px 14px; font-size:0.86rem; background:var(--ivory); color:var(--navy-deep); border:1px solid var(--gold); text-decoration:none;" onclick="event.preventDefault(); closeRoyalModal();">Consumer Device Fixes</a>
+      </div>
+    </div>
+
+    <script>
+      var currentSeverity = 'all';
+      function filterB2BErrors(term) {
+        var q = (term || '').trim().toLowerCase();
+        var cards = document.querySelectorAll('.b2b-error-card');
+        var visibleCount = 0;
+
+        cards.forEach(function(card) {
+          var code = card.getAttribute('data-code') || '';
+          var title = card.getAttribute('data-title') || '';
+          var summary = card.getAttribute('data-summary') || '';
+          var sev = card.getAttribute('data-severity') || '';
+
+          var matchesQuery = !q || code.indexOf(q) !== -1 || title.indexOf(q) !== -1 || summary.indexOf(q) !== -1;
+          var matchesSev = currentSeverity === 'all' || sev.toLowerCase() === currentSeverity.toLowerCase();
+
+          if (matchesQuery && matchesSev) {
+            card.style.display = 'flex';
+            visibleCount++;
+          } else {
+            card.style.display = 'none';
+          }
+        });
+
+        var noRes = document.getElementById('b2bErrorNoResults');
+        if (noRes) noRes.style.display = visibleCount === 0 ? 'block' : 'none';
+      }
+
+      function filterB2BSeverity(sev, btn) {
+        currentSeverity = sev;
+        var buttons = document.querySelectorAll('#b2bSeverityFilters .b2b-sev-btn');
+        buttons.forEach(function(b) {
+          b.style.opacity = '0.7';
+          b.style.transform = 'none';
+        });
+        if (btn) {
+          btn.style.opacity = '1';
+          btn.style.transform = 'scale(1.03)';
+        }
+        var searchInput = document.getElementById('b2bErrorSearch');
+        filterB2BErrors(searchInput ? searchInput.value : '');
+      }
+    </script>
+  </main>`;
+
+  return applySeoShell(baseHtml, {
+    lang: "en",
+    metaTitle,
+    metaDescription,
+    canonicalUrl,
+    schemaJson,
+    modalTitleHtml,
+    fixBodyHtml,
+    robotsContent
+  });
+}
+
+function renderB2BErrorDetailHtml(baseHtml, platform, errorEntry, allPlatformErrors, robotsContent) {
+  const canonicalUrl = `${CANONICAL_ORIGIN}/b2b/${platform.id}/${errorEntry.slug}`;
+  const metaTitle = `${platform.name} ${errorEntry.errorCode}: ${errorEntry.title} — Fix Guide | errorcodefix.org`;
+  const metaDescription = buildMetaDesc145to155({
+    brand: platform.name,
+    group: "Software",
+    code: errorEntry.errorCode,
+    meaning: errorEntry.quickFixSummary.slice(0, 40)
+  });
+
+  const schemaJson = JSON.stringify({
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "TechArticle",
+        headline: `${platform.name} ${errorEntry.errorCode}: ${errorEntry.title}`,
+        description: metaDescription,
+        inLanguage: "en",
+        dateModified: errorEntry.lastUpdated || "2026-12-18",
+        mainEntityOfPage: canonicalUrl
+      },
+      {
+        "@type": "HowTo",
+        name: `How to Fix ${platform.name} ${errorEntry.errorCode}: ${errorEntry.title}`,
+        description: errorEntry.quickFixSummary,
+        totalTime: "PT10M",
+        step: errorEntry.fixSteps.map((s, idx) => ({
+          "@type": "HowToStep",
+          position: idx + 1,
+          name: s.title,
+          text: s.instruction
+        }))
+      },
+      {
+        "@type": "FAQPage",
+        mainEntity: errorEntry.faqs.map(f => ({
+          "@type": "Question",
+          name: f.question,
+          acceptedAnswer: { "@type": "Answer", text: f.answer }
+        }))
+      },
+      {
+        "@type": "BreadcrumbList",
+        itemListElement: [
+          { "@type": "ListItem", position: 1, name: "Home", item: `${CANONICAL_ORIGIN}/` },
+          { "@type": "ListItem", position: 2, name: "B2B Software", item: `${CANONICAL_ORIGIN}/b2b-software` },
+          { "@type": "ListItem", position: 3, name: platform.name, item: `${CANONICAL_ORIGIN}/b2b/${platform.id}` },
+          { "@type": "ListItem", position: 4, name: errorEntry.errorCode, item: canonicalUrl }
+        ]
+      }
+    ]
+  });
+
+  const modalTitleHtml = `<span translate="no" class="error-code-tag notranslate">${escapeHtml(errorEntry.errorCode)}</span> ${escapeHtml(platform.name)} — ${escapeHtml(errorEntry.title)}`;
+
+  const sevBg = errorEntry.severity === "Critical" ? "#fef2f2" : (errorEntry.severity === "High" ? "#fff7ed" : (errorEntry.severity === "Medium" ? "#fffbeb" : "#eff6ff"));
+  const sevBorder = errorEntry.severity === "Critical" ? "#ef4444" : (errorEntry.severity === "High" ? "#f97316" : (errorEntry.severity === "Medium" ? "#f59e0b" : "#3b82f6"));
+  const sevColor = errorEntry.severity === "Critical" ? "#991b1b" : (errorEntry.severity === "High" ? "#c2410c" : (errorEntry.severity === "Medium" ? "#b45309" : "#1d4ed8"));
+
+  const relatedErrors = allPlatformErrors.filter(e => e.slug !== errorEntry.slug).slice(0, 4);
+
+  const fixBodyHtml = `<main style="max-width:1000px; margin:0 auto;">
+    <nav aria-label="Breadcrumb" style="font-size:0.84rem; color:var(--text-muted); margin-bottom:12px;">
+      <a href="/" style="color:var(--navy-deep); font-weight:700; text-decoration:none;" onclick="event.preventDefault(); closeRoyalModal();">Home</a> &rsaquo;
+      <a href="/b2b-software" style="color:var(--navy-deep); font-weight:700; text-decoration:none;">B2B Software</a> &rsaquo;
+      <a href="/b2b/${escapeHtml(platform.id)}" style="color:var(--navy-deep); font-weight:700; text-decoration:none;">${escapeHtml(platform.name)}</a> &rsaquo;
+      <span>${escapeHtml(errorEntry.errorCode)}</span>
+    </nav>
+
+    <!-- Title & Status Header -->
+    <h1 class="fix-h1" style="font-size:1.55rem; line-height:1.3; margin-bottom:12px;">${escapeHtml(platform.name)} ${escapeHtml(errorEntry.errorCode)}: ${escapeHtml(errorEntry.title)}</h1>
+
+    <div class="fix-last-updated-bar">
+      <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+        <span><strong>Last Updated:</strong> <time>${escapeHtml(errorEntry.lastUpdated || "Dec 2026")}</time></span>
+        <span style="background:${sevBg}; border:1px solid ${sevBorder}; color:${sevColor}; font-size:0.75rem; font-weight:800; padding:2px 8px; border-radius:4px; text-transform:uppercase;">${escapeHtml(errorEntry.severity)} Severity</span>
+        ${errorEntry.affectedVersions && errorEntry.affectedVersions.length ? `<span style="font-size:0.78rem; background:#f1f5f9; color:#475569; padding:2px 8px; border-radius:4px;">Versions: ${escapeHtml(errorEntry.affectedVersions.join(", "))}</span>` : ""}
+      </div>
+      <span class="badge-verified">Verified SaaS &amp; API Manual Fix</span>
+    </div>
+
+    <!-- Quick Fix Summary Banner -->
+    <div style="background:#FFFBEB; border:1.5px solid #C9A227; border-left:5px solid var(--navy-deep); border-radius:var(--radius-md); padding:16px 18px; margin-bottom:22px;">
+      <div style="display:flex; align-items:center; gap:8px; margin-bottom:6px;">
+        <strong style="color:var(--navy-deep); font-size:1.02rem;">Quick Fix Summary</strong>
+      </div>
+      <p style="font-size:0.95rem; line-height:1.6; color:var(--text-main); margin:0;">${escapeHtml(errorEntry.quickFixSummary)}</p>
+    </div>
+
+    <!-- Raw Error Signature Box with Copy Button -->
+    ${errorEntry.rawErrorSignature ? `<div class="fix-content-card" style="margin-bottom:22px;">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+        <h2 class="fix-section-h2" style="border:none; margin:0; padding:0; font-size:1.05rem;">Raw Error Signature &amp; Log Output</h2>
+        <button type="button" onclick="navigator.clipboard.writeText(this.parentElement.nextElementSibling.innerText); this.textContent='Copied!'; setTimeout(()=>this.textContent='Copy Signature', 1800);" style="background:var(--navy-deep); color:var(--gold-light); border:1px solid var(--gold); border-radius:4px; padding:4px 10px; font-size:0.76rem; font-weight:700; cursor:pointer;">Copy Signature</button>
+      </div>
+      <pre style="background:#070F24; color:#F8FAFC; border:1px solid rgba(201,162,39,0.3); border-radius:var(--radius-sm); padding:14px; font-family:var(--font-mono); font-size:0.86rem; line-height:1.5; overflow-x:auto; margin:0; white-space:pre-wrap; word-break:break-all;"><code>${escapeHtml(errorEntry.rawErrorSignature)}</code></pre>
+    </div>` : ""}
+
+    <!-- Root Cause Explanation -->
+    <div class="fix-content-card" style="margin-bottom:22px;">
+      <h2 class="fix-section-h2">Root Cause Technical Analysis</h2>
+      <p style="font-size:0.94rem; line-height:1.7; color:var(--text-main); margin:0;">${escapeHtml(errorEntry.rootCause)}</p>
+    </div>
+
+    <!-- Step-by-Step Resolution Steps -->
+    <div style="margin-bottom:22px;">
+      <h2 class="fix-section-h2">Step-by-Step Resolution Playbook</h2>
+      <div style="display:grid; gap:16px;">
+        ${errorEntry.fixSteps.map((st, idx) => {
+          const stepNum = st.stepNumber || st.step || idx + 1;
+          const stepText = st.details || st.instruction || "";
+          const snippet = st.commandOrSnippet || st.codeSnippet;
+          return `<div style="background:#fff; border:1.5px solid rgba(201,162,39,0.4); border-radius:var(--radius-md); padding:18px 20px; box-shadow:0 2px 8px rgba(10,22,51,0.04);">
+            <div style="display:flex; align-items:center; gap:10px; margin-bottom:10px;">
+              <span class="step-num-circle" style="width:28px; height:28px; font-size:0.86rem;">${stepNum}</span>
+              <h3 style="font-size:1.06rem; font-weight:700; color:var(--navy-deep); margin:0;">${escapeHtml(st.title)}</h3>
+            </div>
+            <p style="font-size:0.93rem; line-height:1.65; color:var(--text-main); margin:0 0 10px;">${escapeHtml(stepText)}</p>
+            ${snippet ? `<div style="position:relative; margin-top:10px;">
+              <div style="display:flex; justify-content:space-between; align-items:center; background:#0F2048; color:var(--gold-light); font-size:0.75rem; font-family:var(--font-mono); font-weight:700; padding:4px 10px; border-radius:6px 6px 0 0; border:1px solid rgba(201,162,39,0.3); border-bottom:none;">
+                <span>Command / Config Snippet</span>
+                <button type="button" onclick="navigator.clipboard.writeText(this.closest('div').nextElementSibling.innerText); this.textContent='Copied!'; setTimeout(()=>this.textContent='Copy', 1500);" style="background:rgba(201,162,39,0.2); border:1px solid var(--gold); color:var(--gold-light); font-size:0.72rem; font-weight:700; padding:2px 8px; border-radius:4px; cursor:pointer;">Copy</button>
+              </div>
+              <pre style="background:#070F24; color:#F8FAFC; border:1px solid rgba(201,162,39,0.3); border-radius:0 0 6px 6px; padding:12px 14px; font-family:var(--font-mono); font-size:0.84rem; line-height:1.5; overflow-x:auto; margin:0; white-space:pre-wrap; word-break:break-all;"><code>${escapeHtml(snippet)}</code></pre>
+            </div>` : ""}
+          </div>`;
+        }).join("")}
+      </div>
+    </div>
+
+    <!-- Prevention Tips Checklist -->
+    ${errorEntry.preventionTips && errorEntry.preventionTips.length ? `<div class="fix-content-card" style="margin-bottom:22px;">
+      <h2 class="fix-section-h2">Prevention &amp; Best Practices Checklist</h2>
+      <ul class="fix-avoid-list">
+        ${errorEntry.preventionTips.map(tip => `<li>${escapeHtml(tip)}</li>`).join("")}
+      </ul>
+    </div>` : ""}
+
+    <!-- FAQs Section -->
+    ${errorEntry.faqs && errorEntry.faqs.length ? `<div class="fix-content-card" style="margin-bottom:22px;">
+      <h2 class="fix-section-h2">Frequently Asked Questions (${errorEntry.faqs.length})</h2>
+      <div class="fix-faq-list">
+        ${errorEntry.faqs.map(f => `<div class="fix-faq-item">
+          <div class="fix-faq-q">${escapeHtml(f.question)}</div>
+          <div class="fix-faq-a">${escapeHtml(f.answer)}</div>
+        </div>`).join("")}
+      </div>
+    </div>` : ""}
+
+    <!-- Related Errors for Platform -->
+    ${relatedErrors.length ? `<div class="fix-content-card" style="margin-bottom:22px;">
+      <h2 class="fix-section-h2">More ${escapeHtml(platform.name)} Error Guides</h2>
+      <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(280px, 1fr)); gap:10px;">
+        ${relatedErrors.map(rel => `<a href="/b2b/${escapeHtml(platform.id)}/${escapeHtml(rel.slug)}" class="internal-fix-link" style="padding:10px 12px;">
+          <span><strong>${escapeHtml(rel.errorCode)}</strong>: ${escapeHtml(rel.title)}</span>
+          <span class="il-code">${escapeHtml(rel.severity)}</span>
+        </a>`).join("")}
+      </div>
+    </div>` : ""}
+
+    <!-- Bottom Navigation Link -->
+    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-top:20px; padding-top:16px; border-top:1.5px solid rgba(201,162,39,0.3);">
+      <a href="/b2b/${escapeHtml(platform.id)}" class="btn-gold" style="padding:8px 16px; font-size:0.88rem; text-decoration:none;">&larr; Back to all ${escapeHtml(platform.name)} error codes</a>
+      <a href="/b2b-software" class="btn-gold" style="background:var(--ivory); color:var(--navy-deep); border:1px solid var(--gold); padding:8px 16px; font-size:0.88rem; text-decoration:none;">Browse All Software Platforms</a>
+    </div>
+  </main>`;
+
+  return applySeoShell(baseHtml, {
+    lang: "en",
+    metaTitle,
+    metaDescription,
+    canonicalUrl,
+    schemaJson,
+    modalTitleHtml,
+    fixBodyHtml,
+    robotsContent
+  });
+}
+
 export function renderFixHtml(baseHtml, reqPath, opts = {}) {
   const normPath = "/" + String(reqPath || "").split("?")[0].replace(/^\/+/, "").replace(/\/+$/, "").toLowerCase();
   const hiData = loadHighIntentData();
@@ -1147,6 +1725,31 @@ export function renderFixHtml(baseHtml, reqPath, opts = {}) {
   }
   if (hiData.guides && hiData.guides[normPath]) {
     return renderCuratedGuideHtml(baseHtml, hiData.guides[normPath], robotsContent);
+  }
+  if (normPath === "/b2b-software") {
+    return renderB2BDirectoryHtml(baseHtml, robotsContent);
+  }
+  if (normPath.startsWith("/b2b/")) {
+    const parts = normPath.replace(/^\/b2b\//, "").split("/").filter(Boolean);
+    const platformId = parts[0];
+    const errorSlug = parts[1];
+    const platforms = loadB2BPlatforms();
+    const platform = platforms.find(p => p.id === platformId);
+    if (!platform || !platform.active) {
+      return renderNotFoundHtml(baseHtml, normPath);
+    }
+    const errors = loadB2BPlatformErrors(platformId);
+    if (parts.length === 1) {
+      return renderB2BPlatformHubHtml(baseHtml, platform, errors, robotsContent);
+    }
+    if (parts.length === 2) {
+      const errorEntry = errors.find(e => e.slug === errorSlug);
+      if (errorEntry) {
+        return renderB2BErrorDetailHtml(baseHtml, platform, errorEntry, errors, robotsContent);
+      }
+      return renderNotFoundHtml(baseHtml, normPath);
+    }
+    return renderNotFoundHtml(baseHtml, normPath);
   }
   if (catalog[normPath]) {
     return renderCuratedCatalogEntryHtml(baseHtml, catalog[normPath], robotsContent);
@@ -1253,6 +1856,28 @@ export function resolveRouteSsr(baseHtml, rawUrl, reqHost = "") {
   // 4. Verify whether normPath is an active curated route
   const isKnownTrust = Boolean(tcData.trustPages && tcData.trustPages[normPath]);
   const isKnownCat = normPath.startsWith("/category/") && Array.isArray(tcData.categories) && tcData.categories.some(c => c.slug === normPath);
+
+  let isKnownB2B = false;
+  if (normPath === "/b2b-software") {
+    isKnownB2B = true;
+  } else if (normPath.startsWith("/b2b/")) {
+    const parts = normPath.replace(/^\/b2b\//, "").split("/").filter(Boolean);
+    const platformId = parts[0];
+    const errorSlug = parts[1];
+    const platforms = loadB2BPlatforms();
+    const platform = platforms.find(p => p.id === platformId);
+    if (platform && platform.active) {
+      if (parts.length === 1) {
+        isKnownB2B = true;
+      } else if (parts.length === 2) {
+        const errors = loadB2BPlatformErrors(platformId);
+        if (errors.some(e => e.slug === errorSlug)) {
+          isKnownB2B = true;
+        }
+      }
+    }
+  }
+
   const isKnownCurated = Boolean(
     normPath === "/" ||
     normPath === "/ecf-ops-9x7k" ||
@@ -1260,6 +1885,7 @@ export function resolveRouteSsr(baseHtml, rawUrl, reqHost = "") {
     normPath === "/da/hvidevare-fejlkode" ||
     isKnownTrust ||
     isKnownCat ||
+    isKnownB2B ||
     (hiData.guides && hiData.guides[normPath]) ||
     catalog[normPath]
   );

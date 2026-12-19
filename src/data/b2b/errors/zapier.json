@@ -1,0 +1,134 @@
+[
+  {
+    "slug": "rate-limit-exceeded-429",
+    "platform": "zapier",
+    "errorCode": "Error 429",
+    "title": "Zapier Error 429 Rate Limit Exceeded Throttling",
+    "metaTitle": "Zapier Error 429 Rate Limit Fix (2026) — Zaps Guide",
+    "metaDescription": "Fix Zapier Error 429 Rate Limit Exceeded. Implement batching, adjust polling intervals, and configure webhook delays to stop throttling.",
+    "severity": "High",
+    "affectedVersions": [
+      "Zapier Core Platform",
+      "Zapier Webhooks & App Connectors"
+    ],
+    "rawErrorSignature": "Error from partner service: 429 Too Many Requests. The target application rate limit has been exceeded. Zap execution held.",
+    "rootCause": "A high-velocity trigger fired hundreds of concurrent actions, exceeding the downstream API's allowed requests-per-minute or burst thresholds.",
+    "quickFixSummary": "Add a Zapier Delay step (Delay by Zapier) to throttle throughput, consolidate single records into digest batches using Digest by Zapier, or upgrade API plan limits.",
+    "fixSteps": [
+      {
+        "stepNumber": 1,
+        "title": "Insert Delay by Zapier Step",
+        "details": "Between your trigger and downstream action, add a 'Delay by Zapier' step with 'Delay After Queue' configured to 1–5 seconds per item to pace requests evenly."
+      },
+      {
+        "stepNumber": 2,
+        "title": "Switch to Scheduled Batching (Digest by Zapier)",
+        "details": "For high-volume webhooks, use 'Digest by Zapier' to accumulate events and release them in scheduled batches once every 15–60 minutes."
+      },
+      {
+        "stepNumber": 3,
+        "title": "Enable Autoreplay on Held Tasks",
+        "details": "Go to Zap History > Zap Runs, select Held tasks, and enable Autoreplay so Zapier automatically retries actions once rate limit windows reset."
+      }
+    ],
+    "preventionTips": [
+      "Use webhook triggers with filtered paths instead of polling triggers checking every 1 minute.",
+      "Check target API rate limits (e.g. HubSpot allows 100 requests per 10 seconds on standard tiers)."
+    ],
+    "faqs": [
+      {
+        "question": "Does Zapier count held 429 tasks against my monthly task quota?",
+        "answer": "No. Held tasks do not consume your Zapier task quota until they are successfully executed or replayed."
+      }
+    ],
+    "relatedSlugs": [
+      "trigger-partner-timed-out",
+      "auth-expired-token-revoked"
+    ],
+    "lastUpdated": "2026-12-18"
+  },
+  {
+    "slug": "trigger-partner-timed-out",
+    "platform": "zapier",
+    "errorCode": "Partner Timeout",
+    "title": "Zapier Trigger Partner Timed Out (30s Limit)",
+    "metaTitle": "Zapier Partner Timeout Error Fix (2026) — Troubleshooting",
+    "metaDescription": "Fix Zapier Trigger partner timed out error. Resolve 30-second execution limits, optimize external API response times, and prevent dropped Zaps.",
+    "severity": "Medium",
+    "affectedVersions": [
+      "Zapier All Tiers"
+    ],
+    "rawErrorSignature": "Trigger partner timed out while waiting for a response. The app didn't respond within 30 seconds.",
+    "rootCause": "The connected app's API server failed to respond to Zapier's webhook or polling query within the hardcoded 30,000ms timeout limit.",
+    "quickFixSummary": "Reduce payload sizes by querying only recent IDs, ensure the origin server database query is indexed, or use Catch Hook endpoints.",
+    "fixSteps": [
+      {
+        "stepNumber": 1,
+        "title": "Add Database Indexes to Origin API Query",
+        "details": "If querying a custom REST endpoint or WooCommerce store, add indexes to timestamp and order_id columns so queries complete within 1–2 seconds."
+      },
+      {
+        "stepNumber": 2,
+        "title": "Switch from Polling to Instant Webhook (Catch Hook)",
+        "details": "Create a 'Webhooks by Zapier' step with event 'Catch Hook', and configure your application to POST payloads directly to Zapier as events occur."
+      }
+    ],
+    "preventionTips": [
+      "Never run unpaginated SQL queries in custom Zapier integrations.",
+      "Monitor origin server CPU load during scheduled Zap poll intervals."
+    ],
+    "faqs": [
+      {
+        "question": "Can I increase Zapier's 30-second timeout limit?",
+        "answer": "No. The 30-second execution ceiling is enforced across all Zapier tiers to protect worker concurrency."
+      }
+    ],
+    "relatedSlugs": [
+      "rate-limit-exceeded-429",
+      "auth-expired-token-revoked"
+    ],
+    "lastUpdated": "2026-12-18"
+  },
+  {
+    "slug": "auth-expired-token-revoked",
+    "platform": "zapier",
+    "errorCode": "AuthExpired",
+    "title": "Zapier Authentication Expired / Refresh Token Revoked",
+    "metaTitle": "Zapier Auth Expired Fix (2026) — Reconnect Account",
+    "metaDescription": "Fix Zapier Authentication Expired: Reconnect your account. Resolve OAuth 2.0 token revocations and password reset disconnections.",
+    "severity": "High",
+    "affectedVersions": [
+      "Zapier App Connections"
+    ],
+    "rawErrorSignature": "Authentication expired: The access credentials for this app account have expired or were revoked by the partner service. Please reconnect your account.",
+    "rootCause": "The connected service's OAuth refresh token expired (common with Google, QuickBooks, and Facebook after 60–180 days) or password/permission changes revoked active sessions.",
+    "quickFixSummary": "Navigate to Zapier > Apps, click Reconnect next to the flagged connection, authenticate with administrative credentials, and replay halted runs.",
+    "fixSteps": [
+      {
+        "stepNumber": 1,
+        "title": "Reconnect Account in Zapier Apps Manager",
+        "details": "Go to https://zapier.com/app/connections, find the service showing 'Needs Reconnection', click the three dots, and select 'Reconnect'. Complete the provider login dialog."
+      },
+      {
+        "stepNumber": 2,
+        "title": "Bulk Replay Halted Zap Runs",
+        "details": "After successful re-authentication, navigate to Zap History, filter by 'Stopped / Errored', and select 'Rerun all' to clear the backlog."
+      }
+    ],
+    "preventionTips": [
+      "Use dedicated service accounts (e.g. integrations@company.com) rather than personal employee accounts whose passwords frequently rotate.",
+      "Ensure MFA security policies do not enforce 7-day token revocations on machine-to-machine connected apps."
+    ],
+    "faqs": [
+      {
+        "question": "Will re-authenticating modify my Zap configuration steps?",
+        "answer": "No. Your field mappings, filters, and step logic remain intact. Re-authentication only refreshes the underlying OAuth secret tokens."
+      }
+    ],
+    "relatedSlugs": [
+      "rate-limit-exceeded-429",
+      "trigger-partner-timed-out"
+    ],
+    "lastUpdated": "2026-12-18"
+  }
+]

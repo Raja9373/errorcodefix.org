@@ -1,0 +1,232 @@
+[
+  {
+    "id": "quickbooks",
+    "name": "QuickBooks",
+    "category": "Accounting & Finance",
+    "description": "Troubleshoot QuickBooks Desktop & Online multi-user hosting, company file lockouts, sync errors, and licensing verification failures.",
+    "active": true,
+    "icon": "qb",
+    "badge": "Desktop & Online",
+    "docsUrl": "https://quickbooks.intuit.com/learn-support/"
+  },
+  {
+    "id": "shopify",
+    "name": "Shopify",
+    "category": "E-Commerce",
+    "description": "Resolve Shopify Admin API rate limits, inventory checkout locks, webhook delivery drops, and theme liquid rendering failures.",
+    "active": true,
+    "icon": "shopify",
+    "badge": "Admin API & Liquid",
+    "docsUrl": "https://shopify.dev/docs"
+  },
+  {
+    "id": "woocommerce",
+    "name": "WooCommerce",
+    "category": "E-Commerce",
+    "description": "Fix WordPress WooCommerce checkout AJAX errors, REST API 401 unauthenticated drops, cURL timeouts, and payment gateway nonces.",
+    "active": true,
+    "icon": "woo",
+    "badge": "WordPress & REST API",
+    "docsUrl": "https://woocommerce.com/documentation/"
+  },
+  {
+    "id": "stripe",
+    "name": "Stripe",
+    "category": "Cloud & Payment Gateways",
+    "description": "Diagnose Stripe API card declines, signature verification webhook failures, idempotency conflicts, and SCA authentication fallbacks.",
+    "active": true,
+    "icon": "stripe",
+    "badge": "Payments & Webhooks",
+    "docsUrl": "https://stripe.com/docs"
+  },
+  {
+    "id": "zapier",
+    "name": "Zapier",
+    "category": "Automation & CRM",
+    "description": "Resolve Zapier webhook drops, 429 throttling errors, OAuth token expirations, and multi-step payload transformation exceptions.",
+    "active": true,
+    "icon": "zapier",
+    "badge": "Zaps & Webhooks",
+    "docsUrl": "https://help.zapier.com/"
+  },
+  {
+    "id": "make",
+    "name": "Make (Integromat)",
+    "category": "Automation & CRM",
+    "description": "Troubleshoot Make scenario execution halts, DataError 400 validation drops, ConnectionError rate locks, and router filter deadlocks.",
+    "active": false,
+    "icon": "make",
+    "badge": "Scenarios & Routers",
+    "docsUrl": "https://www.make.com/en/help"
+  },
+  {
+    "id": "excel",
+    "name": "Microsoft Excel",
+    "category": "Spreadsheets & BI",
+    "description": "Fix dynamic array formula #SPILL! overlaps, circular reference calculation loops, VLOOKUP #N/A drops, and Power Query refresh crashes.",
+    "active": true,
+    "icon": "excel",
+    "badge": "Formulas & Power Query",
+    "docsUrl": "https://support.microsoft.com/excel"
+  },
+  {
+    "id": "google-sheets",
+    "name": "Google Sheets",
+    "category": "Spreadsheets & BI",
+    "description": "Resolve IMPORTRANGE permissions revoked, Apps Script quota exceeded exceptions, array formula mismatches, and pivot table query stalls.",
+    "active": false,
+    "icon": "sheets",
+    "badge": "IMPORTRANGE & Apps Script",
+    "docsUrl": "https://support.google.com/docs"
+  },
+  {
+    "id": "aws",
+    "name": "Amazon Web Services (AWS)",
+    "category": "Cloud & Payment Gateways",
+    "description": "Troubleshoot S3 SignatureDoesNotMatch 403s, API Gateway 504 timeouts, Lambda execution limits, and DynamoDB throughput throttling.",
+    "active": true,
+    "icon": "aws",
+    "badge": "S3, Lambda & IAM",
+    "docsUrl": "https://docs.aws.amazon.com/"
+  },
+  {
+    "id": "cloudflare",
+    "name": "Cloudflare",
+    "category": "Cloud & Payment Gateways",
+    "description": "Diagnose Cloudflare Error 520, 521 web server down, 522 connection timed out, 524 origin timeout, and SSL 525/526 handshake errors.",
+    "active": false,
+    "icon": "cloudflare",
+    "badge": "DNS, CDN & WAF",
+    "docsUrl": "https://developers.cloudflare.com/"
+  },
+  {
+    "id": "salesforce",
+    "name": "Salesforce",
+    "category": "Automation & CRM",
+    "description": "Fix Apex Governor Limits exceeded, SOQL 101 query limits, duplicate rule validation halts, and connected app OAuth 2.0 handshake errors.",
+    "active": false,
+    "icon": "salesforce",
+    "badge": "CRM & Apex",
+    "docsUrl": "https://help.salesforce.com/"
+  },
+  {
+    "id": "hubspot",
+    "name": "HubSpot",
+    "category": "Automation & CRM",
+    "description": "Resolve HubSpot CRM sync property validation failures, workflow enrollment race conditions, and private app API token revocation.",
+    "active": false,
+    "icon": "hubspot",
+    "badge": "CRM & Workflows",
+    "docsUrl": "https://knowledge.hubspot.com/"
+  },
+  {
+    "id": "xero",
+    "name": "Xero",
+    "category": "Accounting & Finance",
+    "description": "Troubleshoot Xero API bank feed synchronization timeouts, invoice locked period lockouts, and multi-currency exchange rounding conflicts.",
+    "active": false,
+    "icon": "xero",
+    "badge": "Cloud Accounting",
+    "docsUrl": "https://central.xero.com/"
+  },
+  {
+    "id": "paypal",
+    "name": "PayPal",
+    "category": "Cloud & Payment Gateways",
+    "description": "Diagnose PayPal IPN handshake drops, REST API capture order expired, instrument declined, and webhook verification failures.",
+    "active": false,
+    "icon": "paypal",
+    "badge": "Checkout & IPN",
+    "docsUrl": "https://developer.paypal.com/docs"
+  },
+  {
+    "id": "vercel",
+    "name": "Vercel",
+    "category": "Cloud & Payment Gateways",
+    "description": "Fix Next.js build command failed, Edge function memory exceeded, serverless timeout 504, and domain DNS propagation pending alerts.",
+    "active": false,
+    "icon": "vercel",
+    "badge": "Deployments & Edge",
+    "docsUrl": "https://vercel.com/docs"
+  },
+  {
+    "id": "docker",
+    "name": "Docker",
+    "category": "Cloud & Payment Gateways",
+    "description": "Resolve Docker daemon connection refused, bind port already in use, permission denied on socket, and container OOM killed exits.",
+    "active": false,
+    "icon": "docker",
+    "badge": "Containers & Compose",
+    "docsUrl": "https://docs.docker.com/"
+  },
+  {
+    "id": "power-bi",
+    "name": "Power BI",
+    "category": "Spreadsheets & BI",
+    "description": "Troubleshoot Power BI gateway connection offline, DAX circular dependency errors, scheduled data refresh timeout, and memory spills.",
+    "active": false,
+    "icon": "powerbi",
+    "badge": "DAX & Data Gateway",
+    "docsUrl": "https://learn.microsoft.com/power-bi/"
+  },
+  {
+    "id": "magento",
+    "name": "Magento (Adobe Commerce)",
+    "category": "E-Commerce",
+    "description": "Fix Magento 2 bin/magento compilation errors, indexer lock deadlocks, static content deploy 404s, and Elasticsearch connection drops.",
+    "active": false,
+    "icon": "magento",
+    "badge": "Adobe Commerce",
+    "docsUrl": "https://experienceleague.adobe.com/docs/commerce.html"
+  },
+  {
+    "id": "bigcommerce",
+    "name": "BigCommerce",
+    "category": "E-Commerce",
+    "description": "Resolve BigCommerce V3 Catalog API 422 unprocessable entity, Stencil theme bundle compilation faults, and shipping carrier timeout drops.",
+    "active": false,
+    "icon": "bigcommerce",
+    "badge": "Catalog API & Stencil",
+    "docsUrl": "https://developer.bigcommerce.com/docs"
+  },
+  {
+    "id": "jira",
+    "name": "Jira (Atlassian)",
+    "category": "Automation & CRM",
+    "description": "Troubleshoot Jira automation rule execution limits, issue security scheme permission blocks, and workflow validator script failures.",
+    "active": false,
+    "icon": "jira",
+    "badge": "Atlassian & Workflows",
+    "docsUrl": "https://support.atlassian.com/jira-software-cloud/"
+  },
+  {
+    "id": "sage",
+    "name": "Sage",
+    "category": "Accounting & Finance",
+    "description": "Diagnose Sage 50 Accounting multi-user connection drops, company data file corruption, and payroll tax calculation update lockouts.",
+    "active": false,
+    "icon": "sage",
+    "badge": "Sage 50 & 100",
+    "docsUrl": "https://www.sage.com/en-us/support/"
+  },
+  {
+    "id": "freshbooks",
+    "name": "FreshBooks",
+    "category": "Accounting & Finance",
+    "description": "Fix FreshBooks recurring invoice generation halts, bank reconciliation mismatch alerts, and client portal authentication drops.",
+    "active": false,
+    "icon": "freshbooks",
+    "badge": "Invoicing & Payroll",
+    "docsUrl": "https://support.freshbooks.com/"
+  },
+  {
+    "id": "ga4",
+    "name": "Google Analytics 4 (GA4)",
+    "category": "Spreadsheets & BI",
+    "description": "Resolve GA4 BigQuery export schema mismatch, conversion event thresholding omissions, and measurement protocol 400 payload errors.",
+    "active": false,
+    "icon": "ga4",
+    "badge": "Events & BigQuery",
+    "docsUrl": "https://support.google.com/analytics"
+  }
+]

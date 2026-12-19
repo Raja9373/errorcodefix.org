@@ -1,0 +1,140 @@
+[
+  {
+    "slug": "card-declined-do-not-honor",
+    "platform": "stripe",
+    "errorCode": "do_not_honor",
+    "title": "Stripe Card Declined 'do_not_honor' (Decline Code 05)",
+    "metaTitle": "Stripe do_not_honor Decline Fix (2026) — Card Error",
+    "metaDescription": "Fix Stripe card_declined do_not_honor error. Understand issuer security locks, 3D Secure SCA triggers, and recovery strategies.",
+    "severity": "High",
+    "affectedVersions": [
+      "Stripe API 2020-08–2026-01+",
+      "Stripe Elements / Checkout"
+    ],
+    "rawErrorSignature": "{\n  \"error\": {\n    \"code\": \"card_declined\",\n    \"decline_code\": \"do_not_honor\",\n    \"doc_url\": \"https://stripe.com/docs/error-codes/card-declined\",\n    \"message\": \"Your card was declined.\",\n    \"type\": \"card_error\"\n  }\n}",
+    "rootCause": "The cardholder's issuing bank declined the transaction with generic code 05 (Do Not Honor). This happens when the bank flags unusual location/velocity patterns, missing Strong Customer Authentication (SCA / 3D Secure), or overseas merchant restrictions.",
+    "quickFixSummary": "Trigger 3D Secure authentication via stripe.confirmCardPayment, prompt the customer to contact their card-issuing bank to lift fraud blocks, or request an alternate payment method.",
+    "fixSteps": [
+      {
+        "stepNumber": 1,
+        "title": "Trigger Strong Customer Authentication (3D Secure)",
+        "details": "Ensure your frontend handles PaymentIntent status 'requires_action' or 'requires_payment_method' to present the 3DS verification modal.",
+        "commandOrSnippet": "const { paymentIntent, error } = await stripe.confirmCardPayment(clientSecret);\nif (error && error.decline_code === 'do_not_honor') {\n  // Prompt user to verify billing address or try an alternate card\n  showPaymentError('Your bank declined the charge. Please contact your bank or use another card.');\n}",
+        "language": "javascript"
+      },
+      {
+        "stepNumber": 2,
+        "title": "Provide Accurate Billing Details (AVS / CVC Matching)",
+        "details": "Ensure billing postal code, cardholder name, and CVC are included in the PaymentMethod payload to increase card network authorization scores."
+      }
+    ],
+    "preventionTips": [
+      "Enable Stripe Radar rules to evaluate risk scores before submitting authorization requests.",
+      "Support digital wallets (Apple Pay, Google Pay) which carry native cryptographic authentication with significantly lower decline rates."
+    ],
+    "faqs": [
+      {
+        "question": "Can a merchant override a 'do_not_honor' decline?",
+        "answer": "No. The decline comes directly from the cardholder's issuing bank network. Only the customer can instruct their bank to approve the merchant charge."
+      },
+      {
+        "question": "Should automated subscriptions retry a 'do_not_honor' charge?",
+        "answer": "Yes, using Stripe Smart Retries. Stripe uses machine learning to re-attempt the charge at optimal times over several days before canceling the invoice."
+      }
+    ],
+    "relatedSlugs": [
+      "idempotency-key-in-use",
+      "webhook-signature-verification-failed"
+    ],
+    "lastUpdated": "2026-12-18"
+  },
+  {
+    "slug": "idempotency-key-in-use",
+    "platform": "stripe",
+    "errorCode": "idempotency_error",
+    "title": "Stripe Idempotency Error: Key in Use with Differing Parameters",
+    "metaTitle": "Stripe Idempotency Key Error Fix (2026) — API Guide",
+    "metaDescription": "Fix Stripe idempotency_error. Learn how to format unique idempotency keys per distinct charge and prevent duplicate billing exceptions.",
+    "severity": "Medium",
+    "affectedVersions": [
+      "Stripe API (All Versions)"
+    ],
+    "rawErrorSignature": "{\n  \"error\": {\n    \"type\": \"idempotency_error\",\n    \"message\": \"Keys for idempotent requests can only be used with the same parameters they were first used with. Try using a key other than 'order_100234'.\"\n  }\n}",
+    "rootCause": "A request was sent containing an Idempotency-Key header identical to an earlier request, but with altered request body payload parameters (e.g., modified amount, currency, or metadata).",
+    "quickFixSummary": "Generate a unique UUIDv4 per distinct transaction attempt or include a payload hash in the key (e.g., order_123_attempt_2) so retries on modified orders do not conflict.",
+    "fixSteps": [
+      {
+        "stepNumber": 1,
+        "title": "Generate Distinct UUIDv4 Keys per Unique Request",
+        "details": "Ensure idempotency keys are tied to the exact user action rather than generic static IDs.",
+        "commandOrSnippet": "import { randomUUID } from 'crypto';\n\nconst paymentIntent = await stripe.paymentIntents.create(\n  {\n    amount: 4900,\n    currency: 'usd',\n    customer: customerId,\n    metadata: { orderId: '100234' }\n  },\n  {\n    idempotencyKey: `charge_${orderId}_${randomUUID()}`\n  }\n);",
+        "language": "typescript"
+      },
+      {
+        "stepNumber": 2,
+        "title": "Understand Stripe Idempotency Cache Lifespan",
+        "details": "Stripe caches idempotency keys for 24 hours. After 24 hours, the key expires and can be reused, but best practice is never to reuse keys."
+      }
+    ],
+    "preventionTips": [
+      "Never hardcode static idempotency strings in automated test suites.",
+      "Store the Stripe PaymentIntent ID in your database as soon as the first call succeeds."
+    ],
+    "faqs": [
+      {
+        "question": "What happens if a network disconnects and I retry with the same key?",
+        "answer": "If you retry with the exact same key and exact same payload, Stripe returns the original cached response without double-charging the customer."
+      }
+    ],
+    "relatedSlugs": [
+      "card-declined-do-not-honor",
+      "webhook-signature-verification-failed"
+    ],
+    "lastUpdated": "2026-12-18"
+  },
+  {
+    "slug": "webhook-signature-verification-failed",
+    "platform": "stripe",
+    "errorCode": "StripeSignatureVerificationError",
+    "title": "Stripe Webhook Signature Verification Failed",
+    "metaTitle": "Stripe Webhook Signature Error Fix (2026) — Node/Next",
+    "metaDescription": "Fix StripeSignatureVerificationError in Node.js, Express, and Next.js. Avoid parsed JSON body modifications by preserving raw Buffer payloads.",
+    "severity": "Critical",
+    "affectedVersions": [
+      "Stripe Node.js SDK 10.0–17.0+",
+      "Stripe Python, Ruby, PHP"
+    ],
+    "rawErrorSignature": "StripeSignatureVerificationError: No signatures found matching the expected signature for payload. Are you passing the raw request body you received from Stripe?",
+    "rootCause": "The incoming webhook request body was parsed or serialized by body-parser, express.json(), or Next.js before being passed to stripe.webhooks.constructEvent. Signature verification requires the exact, unmodified byte-for-byte raw buffer.",
+    "quickFixSummary": "Use express.raw({ type: 'application/json' }) or disable Next.js body parser to feed the unmodified raw Buffer into stripe.webhooks.constructEvent.",
+    "fixSteps": [
+      {
+        "stepNumber": 1,
+        "title": "Configure Express with express.raw() on Webhook Route",
+        "details": "Mount the webhook route BEFORE applying app.use(express.json()) to the rest of your server.",
+        "commandOrSnippet": "import express from 'express';\nimport Stripe from 'stripe';\n\nconst stripe = new Stripe(process.env.STRIPE_SECRET_KEY);\nconst app = express();\n\napp.post('/webhook', express.raw({ type: 'application/json' }), (req, res) => {\n  const sig = req.headers['stripe-signature'];\n  let event;\n  try {\n    event = stripe.webhooks.constructEvent(req.body, sig, process.env.STRIPE_WEBHOOK_SECRET);\n  } catch (err) {\n    return res.status(400).send(`Webhook Error: ${err.message}`);\n  }\n  // Handle event\n  res.json({ received: true });\n});",
+        "language": "typescript"
+      },
+      {
+        "stepNumber": 2,
+        "title": "Verify Endpoint Secret Matching Environment",
+        "details": "Ensure your STRIPE_WEBHOOK_SECRET starts with 'whsec_' and matches the specific endpoint configured in your Stripe Dashboard (Developers > Webhooks)."
+      }
+    ],
+    "preventionTips": [
+      "Never use JSON.stringify(req.body) as a substitute for the raw body buffer; JSON serialization alters whitespace and key ordering.",
+      "Check that your server clock is synchronized via NTP, as signatures older than 5 minutes are rejected for replay attack prevention."
+    ],
+    "faqs": [
+      {
+        "question": "Can I test webhook signatures locally?",
+        "answer": "Yes. Run 'stripe listen --forward-to localhost:3000/webhook' via the official Stripe CLI to stream signed test events and receive a local whsec_ secret."
+      }
+    ],
+    "relatedSlugs": [
+      "card-declined-do-not-honor",
+      "idempotency-key-in-use"
+    ],
+    "lastUpdated": "2026-12-18"
+  }
+]

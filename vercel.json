@@ -88,6 +88,32 @@
       ]
     },
     {
+      "source": "/b2b-software",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=3600, s-maxage=86400, stale-while-revalidate=86400"
+        },
+        {
+          "key": "CDN-Cache-Control",
+          "value": "public, max-age=86400"
+        }
+      ]
+    },
+    {
+      "source": "/b2b/(.*)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=3600, s-maxage=86400, stale-while-revalidate=86400"
+        },
+        {
+          "key": "CDN-Cache-Control",
+          "value": "public, max-age=86400"
+        }
+      ]
+    },
+    {
       "source": "/da/(.*)",
       "headers": [
         {
@@ -129,7 +155,7 @@
   ],
   "functions": {
     "api/fix.js": {
-      "includeFiles": "{index.html,src/data/highIntentFixes.json,src/data/brandDeviceHubs.json,src/data/trustAndCategories.json,src/data/curatedCatalog.json}"
+      "includeFiles": "{index.html,src/data/highIntentFixes.json,src/data/brandDeviceHubs.json,src/data/trustAndCategories.json,src/data/curatedCatalog.json,src/data/b2b/**}"
     }
   },
   "redirects": [
@@ -177,6 +203,14 @@
     {
       "source": "/fix/:path*",
       "destination": "/api/fix?path=/fix/:path*"
+    },
+    {
+      "source": "/b2b-software",
+      "destination": "/api/fix?path=/b2b-software"
+    },
+    {
+      "source": "/b2b/:path*",
+      "destination": "/api/fix?path=/b2b/:path*"
     },
     {
       "source": "/da/:path*",

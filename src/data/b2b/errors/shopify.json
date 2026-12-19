@@ -1,0 +1,147 @@
+[
+  {
+    "slug": "graphql-throttled",
+    "platform": "shopify",
+    "errorCode": "THROTTLED",
+    "title": "Shopify GraphQL Error THROTTLED (Query Cost Rate Limit)",
+    "metaTitle": "Shopify GraphQL THROTTLED Fix (2026) — Rate Limit",
+    "metaDescription": "Fix Shopify GraphQL THROTTLED errors. Optimize query cost calculation, implement exponential backoff, and inspect restoreRate limits.",
+    "severity": "High",
+    "affectedVersions": [
+      "Shopify Admin API 2024-01 through 2026-10",
+      "Shopify Storefront API"
+    ],
+    "rawErrorSignature": "{\"errors\":[{\"message\":\"Throttled\",\"extensions\":{\"code\":\"THROTTLED\",\"documentation\":\"https://shopify.dev/api/usage/rate-limits\"}}]}",
+    "rootCause": "Your API client consumed more cost points than available in the leaky bucket quota (maximum 1,000 points on standard plans, 2,000 points on Shopify Plus). The bucket restores 50 points/second (100 points/sec on Plus).",
+    "quickFixSummary": "Inspect cost extensions in the GraphQL response header, trim nested connection fields, and implement automatic exponential backoff retry when currentlyAvailable drops below 100 points.",
+    "fixSteps": [
+      {
+        "stepNumber": 1,
+        "title": "Extract and Monitor Query Cost Headers",
+        "details": "Inspect the extensions.cost object in every response payload. Compare requestedQueryCost against currentlyAvailable before issuing the next concurrent batch.",
+        "commandOrSnippet": "{\n  \"extensions\": {\n    \"cost\": {\n      \"requestedQueryCost\": 142,\n      \"actualQueryCost\": 84,\n      \"throttleStatus\": {\n        \"maximumAvailable\": 1000.0,\n        \"currentlyAvailable\": 12.0,\n        \"restoreRate\": 50.0\n      }\n    }\n  }\n}",
+        "language": "json"
+      },
+      {
+        "stepNumber": 2,
+        "title": "Implement Exponential Backoff Jitter in Node.js / Fetch",
+        "details": "Catch status 429 or THROTTLED extensions and calculate dynamic sleep duration using restoreRate.",
+        "commandOrSnippet": "async function callShopifyWithRetry(query, variables, maxRetries = 4) {\n  for (let attempt = 0; attempt < maxRetries; attempt++) {\n    const res = await fetch(`https://${SHOP}.myshopify.com/admin/api/2026-01/graphql.json`, {\n      method: 'POST',\n      headers: { 'X-Shopify-Access-Token': TOKEN, 'Content-Type': 'application/json' },\n      body: JSON.stringify({ query, variables })\n    });\n    const data = await res.json();\n    const isThrottled = data.errors?.some(e => e.extensions?.code === 'THROTTLED');\n    if (!isThrottled) return data;\n    const waitSec = Math.pow(2, attempt) + Math.random();\n    await new Promise(r => setTimeout(r, waitSec * 1000));\n  }\n  throw new Error('Shopify rate limit exceeded after maximum retries');\n}",
+        "language": "typescript"
+      },
+      {
+        "stepNumber": 3,
+        "title": "Prune Deep Nested Edge Queries",
+        "details": "Avoid requesting products(first: 50) { variants(first: 50) { metaields(first: 20) } } in a single query. Paginate top-level resources with cursor-based pagination (after: $cursor)."
+      }
+    ],
+    "preventionTips": [
+      "Use bulk operations (bulkOperationRunQuery) for exports or batch synchronizations containing over 10,000 records.",
+      "Upgrade to Shopify Plus if your application requires 2,000 points bucket capacity and 100 points/second restore rate.",
+      "Cache product catalogs in Redis with a 15-minute TTL to reduce repetitive storefront reads."
+    ],
+    "faqs": [
+      {
+        "question": "What is the difference between REST 429 and GraphQL THROTTLED?",
+        "answer": "Shopify REST API uses a bucket of 40 calls per second, whereas GraphQL tracks calculated query complexity cost points (1,000 max capacity on standard stores)."
+      },
+      {
+        "question": "Does bulkOperationRunQuery consume standard rate limit points?",
+        "answer": "Bulk operations only cost 10 points to initialize, running asynchronously on Shopify background workers without depleting your synchronous interactive query bucket."
+      }
+    ],
+    "relatedSlugs": [
+      "inventory-policy-denied",
+      "webhook-delivery-failed-504"
+    ],
+    "lastUpdated": "2026-12-18"
+  },
+  {
+    "slug": "inventory-policy-denied",
+    "platform": "shopify",
+    "errorCode": "422 Unprocessable Entity",
+    "title": "Shopify Inventory Policy Mutation Denied (422 Error)",
+    "metaTitle": "Shopify 422 Inventory Policy Fix (2026) — Mutation",
+    "metaDescription": "Fix Shopify 422 Unprocessable Entity on inventoryAdjustment and policy updates. Resolve location ID mismatches and tracking state locks.",
+    "severity": "Medium",
+    "affectedVersions": [
+      "Shopify Admin API 2023-10–2026-10"
+    ],
+    "rawErrorSignature": "{\"errors\":{\"inventory_levels\":\"Inventory item does not have inventory tracking enabled at the designated location ID 68421094852.\"}}",
+    "rootCause": "The target inventoryItem is set to tracked: false, or the item has not been stocked or activated at the specified fulfillment location ID.",
+    "quickFixSummary": "Verify that inventoryItem.tracked is true, activate the item at the target location using inventoryActivate, and confirm your app has write_inventory access scope.",
+    "fixSteps": [
+      {
+        "stepNumber": 1,
+        "title": "Activate Location via GraphQL inventoryActivate",
+        "details": "Before sending an inventorySetQuantities or inventoryAdjustQuantities mutation, ensure the inventory item is linked to the location.",
+        "commandOrSnippet": "mutation ActivateInventoryItem($inventoryItemId: ID!, $locationId: ID!) {\n  inventoryActivate(inventoryItemId: $inventoryItemId, locationId: $locationId) {\n    inventoryLevel {\n      id\n      available\n    }\n    userErrors {\n      field\n      message\n    }\n  }\n}",
+        "language": "graphql"
+      },
+      {
+        "stepNumber": 2,
+        "title": "Confirm API Access Scopes",
+        "details": "Verify your Custom App or Shopify CLI Partner App has both read_inventory, write_inventory, and read_locations granted in the Partner Dashboard."
+      }
+    ],
+    "preventionTips": [
+      "Query inventoryLevels on products before triggering bulk sync to skip unstocked locations.",
+      "Check fulfillment service assignments if third-party logistics (3PL) apps manage SKU tracking."
+    ],
+    "faqs": [
+      {
+        "question": "Can I adjust inventory if tracked is false?",
+        "answer": "No. Shopify requires tracked: true on the inventory item before accepting quantity modifications."
+      }
+    ],
+    "relatedSlugs": [
+      "graphql-throttled",
+      "webhook-delivery-failed-504"
+    ],
+    "lastUpdated": "2026-12-18"
+  },
+  {
+    "slug": "webhook-delivery-failed-504",
+    "platform": "shopify",
+    "errorCode": "504 Gateway Timeout",
+    "title": "Shopify Webhook Delivery Failed 504 Timeout & Auto-Removal",
+    "metaTitle": "Shopify Webhook 504 Timeout Fix (2026) — Delivery",
+    "metaDescription": "Fix Shopify Webhook Delivery 504 Gateway Timeout. Prevent automated webhook subscription deletion and offload processing to async message queues.",
+    "severity": "High",
+    "affectedVersions": [
+      "Shopify Webhook API (All Versions)"
+    ],
+    "rawErrorSignature": "Webhook delivery to https://api.yourdomain.com/webhooks/orders-create failed with HTTP status 504 (Gateway Timeout). Consecutive failure count: 19/20.",
+    "rootCause": "Your webhook receiver took longer than 5 seconds to respond with a 2xx status code. Shopify enforces a strict 5,000ms timeout window; after 19 consecutive failures, Shopify automatically deletes the webhook subscription.",
+    "quickFixSummary": "Immediately return an HTTP 200 response upon HMAC SHA256 validation, and push the payload to an asynchronous queue (SQS, BullMQ, Cloud Tasks) for background execution.",
+    "fixSteps": [
+      {
+        "stepNumber": 1,
+        "title": "Implement Fast HTTP 200 Acknowledge Pattern",
+        "details": "Validate the X-Shopify-Hmac-Sha256 header, push the event to a background queue, and return 200 OK within 200ms.",
+        "commandOrSnippet": "import crypto from 'crypto';\n\nexport async function handleShopifyWebhook(req, res) {\n  const hmac = req.headers['x-shopify-hmac-sha256'];\n  const generatedHash = crypto\n    .createHmac('sha256', process.env.SHOPIFY_WEBHOOK_SECRET)\n    .update(req.rawBody, 'utf8')\n    .digest('base64');\n\n  if (generatedHash !== hmac) return res.status(401).send('Unauthorized');\n\n  // Immediately acknowledge receipt to avoid 5-second timeout\n  res.status(200).send('OK');\n\n  // Enqueue async job for processing\n  await eventQueue.add('order_created', JSON.parse(req.rawBody));\n}",
+        "language": "javascript"
+      },
+      {
+        "stepNumber": 2,
+        "title": "Inspect Failed Subscriptions in Shopify Admin",
+        "details": "Go to Settings > Notifications > Webhooks in your Shopify Admin or query webhookSubscriptions via GraphQL to re-subscribe any dropped topics."
+      }
+    ],
+    "preventionTips": [
+      "Never execute database writes, email notifications, or external ERP syncs directly inside the webhook request handler.",
+      "Set up CloudWatch or Datadog alerts on endpoint latency exceeding 1,500ms."
+    ],
+    "faqs": [
+      {
+        "question": "Does Shopify retry failed webhooks?",
+        "answer": "Yes. Shopify retries failed webhooks 19 times over a 48-hour exponential window before automatically dropping the endpoint."
+      }
+    ],
+    "relatedSlugs": [
+      "graphql-throttled",
+      "inventory-policy-denied"
+    ],
+    "lastUpdated": "2026-12-18"
+  }
+]

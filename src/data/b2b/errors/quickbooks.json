@@ -1,0 +1,227 @@
+[
+  {
+    "slug": "error-6000-83",
+    "platform": "quickbooks",
+    "errorCode": "Error -6000, -83",
+    "title": "QuickBooks Error -6000, -83 Company File Access Failure",
+    "metaTitle": "QuickBooks Error -6000, -83 Fix (2026) — Company File",
+    "metaDescription": "Fix QuickBooks Error -6000, -83 in 3 steps. Resolve network permissions, rename .ND/.TLG files, and restore multi-user company file access.",
+    "severity": "Critical",
+    "affectedVersions": [
+      "QuickBooks Desktop Pro 2021–2026",
+      "QuickBooks Premier 2021–2026",
+      "QuickBooks Enterprise Solutions 21.0–26.0"
+    ],
+    "rawErrorSignature": "An error occurred when QuickBooks tried to access the company file. Please try again. If the problem persists, contact Intuit Technical Support and provide them with the following error codes: (-6000, -83).",
+    "rootCause": "QuickBooks Database Server Manager lacks read/write NTFS permissions on the shared hosting folder, or the network descriptor (.ND) and transaction log (.TLG) files have become corrupted during a network drop or improper host shutdown.",
+    "quickFixSummary": "Rename the matching .ND and .TLG configuration files, restart the QuickBooksDBXX Windows service on the host server, and verify Windows user permissions on the shared folder.",
+    "fixSteps": [
+      {
+        "stepNumber": 1,
+        "title": "Rename Corrupted .ND and .TLG Files",
+        "details": "Open File Explorer on the host server where your QuickBooks company file (.QBW) is stored. Locate the files with identical names ending in .ND and .TLG. Right-click each and rename them to .ND.old and .TLG.old. QuickBooks will automatically regenerate clean configuration files when reopened.",
+        "commandOrSnippet": "ren \"CompanyFile.qbw.nd\" \"CompanyFile.qbw.nd.old\"\nren \"CompanyFile.qbw.tlg\" \"CompanyFile.qbw.tlg.old\"",
+        "language": "cmd"
+      },
+      {
+        "stepNumber": 2,
+        "title": "Restart QuickBooks Database Server Manager Service",
+        "details": "Press Win + R, type services.msc, and press Enter. Locate the service named QuickBooksDBXX (where XX corresponds to your QuickBooks version, e.g., QuickBooksDB33 for version 2023 or QuickBooksDB34 for 2024). Right-click the service, select Properties, ensure Startup type is set to Automatic, and click Restart.",
+        "commandOrSnippet": "Get-Service -Name \"QuickBooksDB*\" | Restart-Service -Verbose",
+        "language": "powershell"
+      },
+      {
+        "stepNumber": 3,
+        "title": "Verify Shared Folder NTFS Permissions",
+        "details": "Right-click the folder containing your .QBW file, choose Properties > Security > Edit. Ensure that the 'QBDataServiceUserXX' user account and 'Everyone' (or your authenticated Domain Users group) have Full Control permissions enabled."
+      }
+    ],
+    "preventionTips": [
+      "Never host QuickBooks company files inside synced cloud folders like Dropbox, OneDrive, or Google Drive, which lock .ND files mid-write.",
+      "Schedule nightly QuickBooks Database Server Manager rescans to verify multi-user network indexing.",
+      "Configure your host server with a static IP address to prevent DNS lease expirations from severing client connections."
+    ],
+    "faqs": [
+      {
+        "question": "Will renaming the .TLG file cause me to lose accounting data?",
+        "answer": "No. The .TLG (Transaction Log) file is used to rebuild transactions only if you restore an older backup. Your primary ledger data is safely preserved inside the .QBW file."
+      },
+      {
+        "question": "Can I open the company file locally if the host server is unreachable?",
+        "answer": "Yes. Copy the .QBW file directly to your local desktop drive (C:\\), open QuickBooks, select 'Open or Restore an Existing Company', and browse to the local file to verify database integrity."
+      },
+      {
+        "question": "What if QuickBooks Error -6000, -83 persists after renaming .ND files?",
+        "answer": "Run the QuickBooks File Doctor utility from the official QuickBooks Tool Hub to repair damaged network socket listeners and verify firewall port rules (ports 8019, 56728, 55378-55382)."
+      }
+    ],
+    "relatedSlugs": [
+      "error-h202",
+      "error-6123-0",
+      "error-3371-11118"
+    ],
+    "lastUpdated": "2026-12-18"
+  },
+  {
+    "slug": "error-3371-11118",
+    "platform": "quickbooks",
+    "errorCode": "Error 3371, Status Code 11118",
+    "title": "QuickBooks Error 3371, 11118 License Initialization Fault",
+    "metaTitle": "QuickBooks Error 3371, 11118 Fix (2026) — License Guide",
+    "metaDescription": "Fix QuickBooks Error 3371, Status Code 11118. Recreate the EntitlementDataStore.ecml file and repair Microsoft MSXML dependencies in minutes.",
+    "severity": "High",
+    "affectedVersions": [
+      "QuickBooks Desktop Pro / Premier 2020–2026",
+      "QuickBooks Enterprise 20.0–26.0"
+    ],
+    "rawErrorSignature": "Could not initialize license properties. [Error 3371, Status Code -11118] QuickBooks could not load the license data. This may be caused by missing or damaged files.",
+    "rootCause": "The encrypted EntitlementDataStore.ecml registration file is corrupted, or essential Windows components (Microsoft MSXML or .NET Framework) required for license decryption have failed.",
+    "quickFixSummary": "Delete the damaged EntitlementDataStore.ecml file from C:\\ProgramData\\Intuit\\Entitlement Client\\v8, relaunch QuickBooks, and re-enter your valid product registration key.",
+    "fixSteps": [
+      {
+        "stepNumber": 1,
+        "title": "Close All Active QuickBooks Processes",
+        "details": "Press Ctrl + Shift + Esc to open Task Manager. Select Details, sort by Name, and terminate QBW32.exe, QBDBMgrN.exe, and qbupdate.exe.",
+        "commandOrSnippet": "taskkill /F /IM QBW32.exe /T\ntaskkill /F /IM QBDBMgrN.exe /T",
+        "language": "cmd"
+      },
+      {
+        "stepNumber": 2,
+        "title": "Delete EntitlementDataStore.ecml",
+        "details": "Press Win + R, type C:\\ProgramData\\Intuit\\Entitlement Client\\v8 (or v6/v7 depending on installed edition), and press Enter. Locate and delete the file named EntitlementDataStore.ecml.",
+        "commandOrSnippet": "Remove-Item -Path \"C:\\ProgramData\\Intuit\\Entitlement Client\\v*\\EntitlementDataStore.ecml\" -Force",
+        "language": "powershell"
+      },
+      {
+        "stepNumber": 3,
+        "title": "Relaunch QuickBooks and Re-register",
+        "details": "Open QuickBooks as Administrator. The registration wizard will initialize a clean entitlement store. Enter your Product Number and License Number to complete validation."
+      }
+    ],
+    "preventionTips": [
+      "Always install Windows Updates before performing a major QuickBooks Desktop release migration.",
+      "Ensure third-party endpoint security software does not quarantine the Intuit Entitlement Client folder.",
+      "Keep an offline copy of your License Key and Product Code stored securely in your password manager."
+    ],
+    "faqs": [
+      {
+        "question": "Will deleting EntitlementDataStore.ecml delete my company file or accounts?",
+        "answer": "No. The ECML file contains only software registration and seat licensing data. Your financial transactions and company files remain completely untouched."
+      },
+      {
+        "question": "What should I do if Error 3371 reappears immediately after rebooting?",
+        "answer": "Re-register Microsoft MSXML components by running 'regsvr32.exe msxml6.dll' in an elevated Command Prompt or use the QuickBooks Install Diagnostic Tool from the Tool Hub."
+      }
+    ],
+    "relatedSlugs": [
+      "error-6000-83",
+      "error-h202"
+    ],
+    "lastUpdated": "2026-12-18"
+  },
+  {
+    "slug": "error-h202",
+    "platform": "quickbooks",
+    "errorCode": "Error H202",
+    "title": "QuickBooks Error H202 Multi-User Network Connection Blocked",
+    "metaTitle": "QuickBooks Error H202 Fix (2026) — Multi-User Guide",
+    "metaDescription": "Fix QuickBooks Error H202 in multi-user mode. Resolve server IP handshake failures, open inbound firewall ports, and repair DNS hosting.",
+    "severity": "Critical",
+    "affectedVersions": [
+      "QuickBooks Desktop Pro / Premier / Enterprise 2021–2026"
+    ],
+    "rawErrorSignature": "This company file is on another computer, and QuickBooks needs some help connecting. Here's how to fix this: (Error code H202).",
+    "rootCause": "Workstations cannot establish TCP/IP communication with the QuickBooks Database Server Manager on the host server due to firewall port blocks, DNS resolution failure, or conflicting hosting configurations.",
+    "quickFixSummary": "Verify that multi-user hosting is enabled ONLY on the server, add server IP and hostname to the workstation hosts file, and open inbound firewall ports 8019 and 55378-55382.",
+    "fixSteps": [
+      {
+        "stepNumber": 1,
+        "title": "Verify Hosting Mode on Workstations",
+        "details": "Open QuickBooks on each workstation (not the host server). Go to File > Utilities. If you see 'Stop Hosting Multi-User Access', click it to turn off hosting. If you see 'Host Multi-User Access', leave it alone. Hosting must be enabled ONLY on the designated host server.",
+        "commandOrSnippet": "File > Utilities > Stop Hosting Multi-User Access",
+        "language": "text"
+      },
+      {
+        "stepNumber": 2,
+        "title": "Test Network Ping and Add Server to Windows Hosts File",
+        "details": "On the client workstation, open Command Prompt and ping your host server by name. If the IP address does not match or drops packets, edit C:\\Windows\\System32\\drivers\\etc\\hosts as Administrator and append your host server IP and name.",
+        "commandOrSnippet": "192.168.1.100    QB-SERVER-01",
+        "language": "text"
+      },
+      {
+        "stepNumber": 3,
+        "title": "Configure Inbound Windows Firewall Rules on Host Server",
+        "details": "On the host server, open Windows Defender Firewall with Advanced Security. Create a new Inbound Rule allowing TCP traffic on ports 8019, 56728, and 55378-55382 for Domain and Private profiles.",
+        "commandOrSnippet": "netsh advfirewall firewall add rule name=\"QuickBooks DB Ports\" dir=in action=allow protocol=TCP localport=8019,56728,55378-55382",
+        "language": "cmd"
+      }
+    ],
+    "preventionTips": [
+      "Reserve DHCP IP addresses or assign static IPs to the host server and all primary accounting workstations.",
+      "Ensure workgroup and domain profiles on the workstation match the server's network configuration.",
+      "Run the QuickBooks Database Server Manager scan whenever company files are relocated."
+    ],
+    "faqs": [
+      {
+        "question": "Why does H202 happen on one computer while others connect fine?",
+        "answer": "This indicates a local firewall or DNS resolution issue specifically on that workstation. Flushing DNS and checking network adapter profile (Public vs. Private) resolves it."
+      },
+      {
+        "question": "Can Wi-Fi connections cause Error H202?",
+        "answer": "Yes. Intuit strongly recommends dedicated Gigabit Ethernet cables for multi-user QuickBooks, as minor wireless packet latency can trigger H202 dropouts."
+      }
+    ],
+    "relatedSlugs": [
+      "error-6000-83",
+      "error-6123-0"
+    ],
+    "lastUpdated": "2026-12-18"
+  },
+  {
+    "slug": "error-6123-0",
+    "platform": "quickbooks",
+    "errorCode": "Error 6123, 0",
+    "title": "QuickBooks Error 6123, 0 Lost Connection to Company File",
+    "metaTitle": "QuickBooks Error 6123, 0 Fix (2026) — Connection Lost",
+    "metaDescription": "Fix QuickBooks Error 6123, 0 when opening or restoring company files. Resolve McAfee/antivirus locks and domain user authentication drops.",
+    "severity": "High",
+    "affectedVersions": [
+      "QuickBooks Desktop 2020–2026"
+    ],
+    "rawErrorSignature": "We're sorry, but QuickBooks can't open your company file. We'll try to fix the problem... (Error codes: 6123, 0).",
+    "rootCause": "Third-party antivirus or firewall software abruptly severed the connection between the QuickBooks client process and the Database Server Manager, or your Windows user account lacks permission to authenticate across the domain.",
+    "quickFixSummary": "Temporarily disable active antivirus network inspection, run QuickBooks File Doctor, or create a fresh Windows local administrator account.",
+    "fixSteps": [
+      {
+        "stepNumber": 1,
+        "title": "Whitelist QuickBooks Executables in Antivirus",
+        "details": "Open your security software (McAfee, Norton, Bitdefender, or Windows Defender). Add exclusions for QBW32.exe, QBDBMgrN.exe, and your company file folder path (e.g. C:\\Users\\Public\\Documents\\Intuit\\QuickBooks\\Company Files)."
+      },
+      {
+        "stepNumber": 2,
+        "title": "Repair Network with QuickBooks File Doctor",
+        "details": "Open the official QuickBooks Tool Hub, click Company File Issues, and select Run QuickBooks File Doctor. Choose your company file from the drop-down menu, check 'Check your file and network', and let the scan complete."
+      },
+      {
+        "stepNumber": 3,
+        "title": "Restore Backup to a Clean Directory",
+        "details": "If opening a backup file (.QBB) fails with 6123, copy the backup file directly to your local C:\\ drive rather than a flash drive or network path before running the restore wizard."
+      }
+    ],
+    "preventionTips": [
+      "Never restore company files directly from USB flash drives or mapped cloud drives.",
+      "Keep QuickBooks Tool Hub installed on all bookkeeping administrator machines for instant diagnosis."
+    ],
+    "faqs": [
+      {
+        "question": "Can a damaged Windows user profile cause Error 6123, 0?",
+        "answer": "Yes. If the current Windows user profile has corrupted registry keys, creating a new local Windows Administrator user and opening QuickBooks under that profile resolves the error."
+      }
+    ],
+    "relatedSlugs": [
+      "error-6000-83",
+      "error-h202"
+    ],
+    "lastUpdated": "2026-12-18"
+  }
+]

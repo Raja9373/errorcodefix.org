@@ -1,0 +1,149 @@
+[
+  {
+    "slug": "spill-error",
+    "platform": "excel",
+    "errorCode": "#SPILL!",
+    "title": "Excel #SPILL! Error: Dynamic Array Formula Collision",
+    "metaTitle": "Excel #SPILL! Error Fix (2026) — Array Formula Guide",
+    "metaDescription": "Fix Excel #SPILL! error. Clear blocking cells in the spill range, remove merged cells, and fix unbounded table column references.",
+    "severity": "Medium",
+    "affectedVersions": [
+      "Microsoft Excel 365 (Windows & Mac)",
+      "Excel 2021 / 2024",
+      "Excel for the Web"
+    ],
+    "rawErrorSignature": "#SPILL! — Spill range isn't blank. Clear the obstacle or change the formula's destination.",
+    "rootCause": "A dynamic array formula (such as FILTER, UNIQUE, SORT, XLOOKUP, or SEQUENCE) returned multiple values, but one or more cells in the calculated output range already contain text, numbers, formatting, spaces, or merged cells.",
+    "quickFixSummary": "Click the warning indicator tag, choose 'Select Obstructing Cells', clear or move the blocking data, and ensure the spill area contains zero merged cells.",
+    "fixSteps": [
+      {
+        "stepNumber": 1,
+        "title": "Select and Clear Obstructing Cells",
+        "details": "Click on the cell displaying #SPILL!. A dashed floating border will highlight the intended spill range. Click the yellow warning icon and choose 'Select Obstructing Cells'. Press the Delete key to clear invisible characters or values.",
+        "commandOrSnippet": "=FILTER(A2:C100, B2:B100=\"Active\", \"No records\")",
+        "language": "excel"
+      },
+      {
+        "stepNumber": 2,
+        "title": "Unmerge Cells Across the Target Range",
+        "details": "Dynamic array formulas cannot spill into merged cells. Select the output column, go to Home > Alignment, and click 'Merge & Center' to unmerge any merged headings or rows."
+      },
+      {
+        "stepNumber": 3,
+        "title": "Avoid Spilling Inside an Excel Table (ListObject)",
+        "details": "Excel structured Tables (Insert > Table) do not support spilling formulas. Convert the table back to a regular range via Table Design > Convert to Range, or place the dynamic formula outside the table grid."
+      }
+    ],
+    "preventionTips": [
+      "Always leave sufficient blank rows beneath dynamic FILTER or UNIQUE formulas.",
+      "Use the implicit intersection operator (@) if you intended to return only a single scalar value: =@A:A.",
+      "Never place summary footer rows immediately below dynamic array formulas."
+    ],
+    "faqs": [
+      {
+        "question": "Why does #SPILL! appear even when adjacent cells look completely empty?",
+        "answer": "A cell may contain an invisible space character (' ') or an empty string ('') returned by an earlier copy-paste. Using 'Select Obstructing Cells' immediately targets the offending cell."
+      },
+      {
+        "question": "Can #SPILL! happen with entire column references?",
+        "answer": "Yes. Formulas like =VLOOKUP(A:A, D:E, 2, FALSE) attempt to calculate 1,048,576 rows, exceeding sheet boundaries and triggering #SPILL!."
+      }
+    ],
+    "relatedSlugs": [
+      "calc-error",
+      "vlookup-na-error"
+    ],
+    "lastUpdated": "2026-12-18"
+  },
+  {
+    "slug": "calc-error",
+    "platform": "excel",
+    "errorCode": "#CALC!",
+    "title": "Excel #CALC! Error: Calculation Engine Overflow",
+    "metaTitle": "Excel #CALC! Error Fix (2026) — Calculation Guide",
+    "metaDescription": "Fix Excel #CALC! error. Resolve empty array returns in FILTER, nested array limitations, and unsupported lambda recursion overflows.",
+    "severity": "Medium",
+    "affectedVersions": [
+      "Microsoft Excel 365",
+      "Excel 2021 / 2024"
+    ],
+    "rawErrorSignature": "#CALC! — Calculation error: Empty array returned or nested arrays not supported.",
+    "rootCause": "The formula encountered a calculation error that Excel's calculation engine cannot resolve, such as a FILTER formula where no records matched and the optional [if_empty] argument was omitted, or an array containing another nested array.",
+    "quickFixSummary": "Provide the third fallback argument in FILTER formulas: =FILTER(range, criteria, \"No matches found\"), and wrap LAMBDA/MAP functions in scalar conversions.",
+    "fixSteps": [
+      {
+        "stepNumber": 1,
+        "title": "Supply Fallback [if_empty] in FILTER",
+        "details": "When filtering a dataset where criteria evaluate to all FALSE, FILTER throws #CALC! if the 3rd argument is omitted.",
+        "commandOrSnippet": "# Before: =FILTER(A2:D50, B2:B50=\"Closed\") -> Throws #CALC! if 0 rows\n# After:  =FILTER(A2:D50, B2:B50=\"Closed\", \"No matching records\")",
+        "language": "excel"
+      },
+      {
+        "stepNumber": 2,
+        "title": "Avoid Nested Arrays in MAP and BYROW",
+        "details": "Excel cannot return an array of arrays. Ensure custom LAMBDA functions passed to MAP, BYROW, or BYCOL return a single scalar value per iteration."
+      }
+    ],
+    "preventionTips": [
+      "Always include defensive defaults in search and filter formulas.",
+      "Use IFERROR or ISCALC checks when processing dynamic external Power Query feeds."
+    ],
+    "faqs": [
+      {
+        "question": "What does 'Nested arrays not supported' mean in Excel?",
+        "answer": "Excel dynamic arrays must be 2D grids of scalar numbers or text. You cannot place an array inside a cell of another array."
+      }
+    ],
+    "relatedSlugs": [
+      "spill-error",
+      "vlookup-na-error"
+    ],
+    "lastUpdated": "2026-12-18"
+  },
+  {
+    "slug": "vlookup-na-error",
+    "platform": "excel",
+    "errorCode": "#N/A",
+    "title": "Excel #N/A Error: VLOOKUP & XLOOKUP Match Failure",
+    "metaTitle": "Excel #N/A VLOOKUP Error Fix (2026) — Match Guide",
+    "metaDescription": "Fix Excel #N/A in VLOOKUP and XLOOKUP formulas. Resolve leading/trailing space mismatches, text vs number formats, and col_index offsets.",
+    "severity": "Low",
+    "affectedVersions": [
+      "All Excel Editions (2010–2026, 365, Web)"
+    ],
+    "rawErrorSignature": "#N/A — Value Not Available. A value is not available to the formula or function.",
+    "rootCause": "The lookup value does not exist in the leftmost column of the table_array, or there is a data type mismatch (e.g., number stored as text '1001' vs numeric 1001), or hidden leading/trailing whitespace causes exact match comparison to fail.",
+    "quickFixSummary": "Wrap lookup values in TRIM() and CLEAN(), coerce numeric formatting using VALUE(), or upgrade legacy VLOOKUP to modern XLOOKUP with built-in [if_not_found] handling.",
+    "fixSteps": [
+      {
+        "stepNumber": 1,
+        "title": "Upgrade to XLOOKUP with Built-in Fallback",
+        "details": "XLOOKUP defaults to exact match and eliminates column offset counting errors.",
+        "commandOrSnippet": "# Replace fragile VLOOKUP:\n=VLOOKUP(A2, D:F, 3, FALSE)\n\n# With resilient XLOOKUP:\n=XLOOKUP(TRIM(A2), TRIM(D:D), F:F, \"Not Found\")",
+        "language": "excel"
+      },
+      {
+        "stepNumber": 2,
+        "title": "Coerce Text to Numbers with Double Unary (--)",
+        "details": "If the lookup key is stored as text while the database table contains numbers, coerce the data type.",
+        "commandOrSnippet": "=XLOOKUP(--A2, D:D, F:F, \"Not Found\")",
+        "language": "excel"
+      }
+    ],
+    "preventionTips": [
+      "Run Data > Text to Columns to clean whole columns of numbers accidentally imported as text from CSV exports.",
+      "Use TRIM on imported database keys to remove non-breaking spaces (ASCII 160)."
+    ],
+    "faqs": [
+      {
+        "question": "Why did VLOOKUP return #N/A after I sorted the table?",
+        "answer": "If the 4th argument [range_lookup] was omitted or set to TRUE, VLOOKUP performs an approximate match requiring strict ascending sorting. Always use FALSE or 0 for exact matches."
+      }
+    ],
+    "relatedSlugs": [
+      "spill-error",
+      "calc-error"
+    ],
+    "lastUpdated": "2026-12-18"
+  }
+]

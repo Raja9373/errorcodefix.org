@@ -1,0 +1,158 @@
+[
+  {
+    "slug": "curl-error-28",
+    "platform": "woocommerce",
+    "errorCode": "cURL Error 28",
+    "title": "WooCommerce cURL Error 28 Connection Timed Out",
+    "metaTitle": "WooCommerce cURL Error 28 Fix (2026) — Timeout Guide",
+    "metaDescription": "Fix WooCommerce cURL Error 28: Operation timed out after 30000 milliseconds. Resolve host firewall blocks, DNS loops, and gateway timeouts.",
+    "severity": "High",
+    "affectedVersions": [
+      "WooCommerce 8.0–9.8+",
+      "WordPress 6.2–6.7+",
+      "PHP 8.1–8.3"
+    ],
+    "rawErrorSignature": "cURL error 28: Operation timed out after 30001 milliseconds with 0 out of 0 bytes received (http_request_failed).",
+    "rootCause": "Your web server's outbound cURL request to an external payment processor (Stripe, PayPal) or the WordPress REST API was blocked by hosting firewall rules (Cloudflare, ModSecurity), DNS resolution latency, or low PHP max_execution_time.",
+    "quickFixSummary": "Whitelist outgoing loopback connections in your host firewall, increase default cURL timeout via functions.php, and disable conflicting security plugins inspecting admin-ajax requests.",
+    "fixSteps": [
+      {
+        "stepNumber": 1,
+        "title": "Increase HTTP Request Timeout via WordPress Filter",
+        "details": "Add a filter snippet to your child theme's functions.php or a custom must-use (MU) plugin to increase default HTTP request timeout from 5/10 seconds to 60 seconds.",
+        "commandOrSnippet": "add_filter( 'http_request_timeout', function( $timeout ) {\n    return 60;\n});\nadd_filter( 'http_request_args', function( $args, $url ) {\n    $args['timeout'] = 60;\n    return $args;\n}, 10, 2 );",
+        "language": "php"
+      },
+      {
+        "stepNumber": 2,
+        "title": "Check Server DNS and Outbound Port 443 Connectivity",
+        "details": "SSH into your server and test outbound connectivity directly via cURL to ensure port 443 is not blocked by iptables or UFW.",
+        "commandOrSnippet": "curl -Iv https://api.stripe.com/v1/charges\ncurl -Iv https://woocommerce.com",
+        "language": "bash"
+      },
+      {
+        "stepNumber": 3,
+        "title": "Inspect Loopback Requests in WooCommerce Status",
+        "details": "Navigate to WooCommerce > Status in WP Admin. Look for 'WP Remote Get / WP Remote Post' and 'Loopback request'. If red, your host is blocking self-referential server calls required by scheduled actions."
+      }
+    ],
+    "preventionTips": [
+      "Ensure your hosting provider allows loopback connections to your server's own public IP address.",
+      "Keep OpenSSL and libcurl updated on your Linux VPS (Debian/Ubuntu/CentOS).",
+      "Avoid running aggressive caching plugins that intercept /wp-json/wc/ or admin-ajax.php."
+    ],
+    "faqs": [
+      {
+        "question": "Can Cloudflare cause WooCommerce cURL Error 28?",
+        "answer": "Yes. If Cloudflare WAF or Bot Fight Mode blocks requests originating from your own server IP, WooCommerce webhooks and REST endpoints will time out with cURL 28."
+      },
+      {
+        "question": "Does cURL 28 cause customer payments to fail?",
+        "answer": "Yes. If your server cannot connect to Stripe or PayPal API endpoints before the 30-second timeout, the checkout page will display 'Payment processing failed'."
+      }
+    ],
+    "relatedSlugs": [
+      "nonce-verification-failed-403",
+      "rest-api-cannot-view-401"
+    ],
+    "lastUpdated": "2026-12-18"
+  },
+  {
+    "slug": "nonce-verification-failed-403",
+    "platform": "woocommerce",
+    "errorCode": "403 Forbidden Nonce",
+    "title": "WooCommerce Checkout Nonce Verification Failed (403)",
+    "metaTitle": "WooCommerce 403 Nonce Error Fix (2026) — Checkout",
+    "metaDescription": "Fix WooCommerce Checkout 403 Nonce Verification Failed. Prevent stale session tokens caused by aggressive page caching and Redis cache locks.",
+    "severity": "Critical",
+    "affectedVersions": [
+      "WooCommerce 7.5–9.8+",
+      "WordPress 6.0–6.7"
+    ],
+    "rawErrorSignature": "{\"result\":\"failure\",\"messages\":\"<ul class=\\\"woocommerce-error\\\">\\n\\t\\t\\t<li>Session expired or security check failed. Please refresh the page and try again.</li>\\n\\t</ul>\\n\",\"refresh\":\"true\",\"reload\":\"true\"}",
+    "rootCause": "Full-page caching plugins (WP Rocket, LiteSpeed Cache, W3 Total Cache) or Cloudflare HTML edge cache cached the dynamic WooCommerce checkout security token (woocommerce-process-checkout-nonce). When a customer submits an expired nonce older than 12–24 hours, WordPress terminates checkout with 403.",
+    "quickFixSummary": "Exclude /cart/*, /checkout/*, and /my-account/* from all server-side and CDN caching, purge stale Redis/Memcached object caches, and verify wp_nonce lifespans.",
+    "fixSteps": [
+      {
+        "stepNumber": 1,
+        "title": "Exclude WooCommerce Dynamic Pages from Caching",
+        "details": "In your caching plugin settings (or Nginx/Apache configuration), add checkout and cart URL patterns to the bypass list.",
+        "commandOrSnippet": "# Nginx sample fastcgi cache bypass\nif ($request_uri ~* \"/cart|/checkout|/my-account|/wp-json/wc/\") {\n    set $skip_cache 1;\n}",
+        "language": "nginx"
+      },
+      {
+        "stepNumber": 2,
+        "title": "Enable Cloudflare Bypass Cache on Cookie",
+        "details": "Create a Cloudflare Page Rule or Cache Rule with expression: (http.cookie contains \"woocommerce_items_in_cart\") or (http.cookie contains \"wp_woocommerce_session_\") -> Action: Bypass Cache."
+      },
+      {
+        "stepNumber": 3,
+        "title": "Purge Server Object Cache (Redis / Memcached)",
+        "details": "Clear stale object cache transients that may hold invalid customer session IDs.",
+        "commandOrSnippet": "wp cache flush\nwp transient delete --all",
+        "language": "bash"
+      }
+    ],
+    "preventionTips": [
+      "Never enable HTML page caching on pages that output security nonces.",
+      "Check WooCommerce > Status > Logs > fatal-errors.log after plugin updates."
+    ],
+    "faqs": [
+      {
+        "question": "How long do WooCommerce nonces remain valid by default?",
+        "answer": "WordPress nonces are valid for 12 to 24 hours. If a customer leaves a cached tab open overnight, an unbypassed checkout page will fail validation."
+      }
+    ],
+    "relatedSlugs": [
+      "curl-error-28",
+      "rest-api-cannot-view-401"
+    ],
+    "lastUpdated": "2026-12-18"
+  },
+  {
+    "slug": "rest-api-cannot-view-401",
+    "platform": "woocommerce",
+    "errorCode": "woocommerce_rest_cannot_view",
+    "title": "WooCommerce REST API 401 Unauthorized Permission Error",
+    "metaTitle": "WooCommerce REST API 401 Fix (2026) — Unauthorized",
+    "metaDescription": "Fix WooCommerce REST API 401 Unauthorized woocommerce_rest_cannot_view. Repair missing Authorization headers in Apache/Nginx FastCGI.",
+    "severity": "Medium",
+    "affectedVersions": [
+      "WooCommerce REST API v3 / WP REST API"
+    ],
+    "rawErrorSignature": "{\"code\":\"woocommerce_rest_cannot_view\",\"message\":\"Sorry, you cannot view this resource.\",\"data\":{\"status\":401}}",
+    "rootCause": "Apache or Nginx running in FastCGI/PHP-FPM mode strips the HTTP_AUTHORIZATION header before passing requests to WordPress, preventing consumer key/secret authentication.",
+    "quickFixSummary": "Add SetEnvIf Authorization or fastcgi_pass_request_headers directives to Apache .htaccess or Nginx configuration.",
+    "fixSteps": [
+      {
+        "stepNumber": 1,
+        "title": "Pass Authorization Header in Apache .htaccess",
+        "details": "Open your root .htaccess file and add the SetEnvIf directive before the WordPress rewrite rules.",
+        "commandOrSnippet": "<IfModule mod_setenvif.c>\n    SetEnvIf Authorization \"(.*)\" HTTP_AUTHORIZATION=$1\n</IfModule>",
+        "language": "apache"
+      },
+      {
+        "stepNumber": 2,
+        "title": "Configure Nginx fastcgi_param",
+        "details": "In your Nginx server block, ensure fastcgi_pass_request_headers is on and HTTP_AUTHORIZATION is mapped.",
+        "commandOrSnippet": "fastcgi_param HTTP_AUTHORIZATION $http_authorization;\nfastcgi_pass_request_headers on;",
+        "language": "nginx"
+      }
+    ],
+    "preventionTips": [
+      "Always test WooCommerce REST API endpoints using HTTPS; basic auth over unencrypted HTTP is automatically blocked.",
+      "Verify that the WordPress user linked to the API key possesses Administrator or Shop Manager permissions."
+    ],
+    "faqs": [
+      {
+        "question": "Why does Postman work while my live integration returns 401?",
+        "answer": "Postman may pass credentials as query parameters (consumer_key & consumer_secret), whereas production code often uses the Authorization header, which the web server strips."
+      }
+    ],
+    "relatedSlugs": [
+      "curl-error-28",
+      "nonce-verification-failed-403"
+    ],
+    "lastUpdated": "2026-12-18"
+  }
+]
