@@ -1,134 +1,1008 @@
 [
   {
-    "slug": "rate-limit-exceeded-429",
+    "slug": "zap-halted-401-unauthorized",
     "platform": "zapier",
-    "errorCode": "Error 429",
-    "title": "Zapier Error 429 Rate Limit Exceeded Throttling",
-    "metaTitle": "Zapier Error 429 Rate Limit Fix (2026) — Zaps Guide",
-    "metaDescription": "Fix Zapier Error 429 Rate Limit Exceeded. Implement batching, adjust polling intervals, and configure webhook delays to stop throttling.",
-    "severity": "High",
+    "errorCode": "HTTP 401",
+    "title": "Zapier Task Halted: 401 Unauthorized (Invalid Auth Token)",
+    "metaTitle": "Zapier 401 Unauthorized Fix — Halted Task Guide",
+    "metaDescription": "Fix Zapier task halted 401 Unauthorized errors. Resolve invalid API keys, missing Bearer headers, basic auth typos, and expired webhook tokens.",
+    "severity": "Critical",
     "affectedVersions": [
-      "Zapier Core Platform",
-      "Zapier Webhooks & App Connectors"
+      "Zapier Webhooks & Custom Request",
+      "Zapier App Connections (REST / OAuth 2.0)"
     ],
-    "rawErrorSignature": "Error from partner service: 429 Too Many Requests. The target application rate limit has been exceeded. Zap execution held.",
-    "rootCause": "A high-velocity trigger fired hundreds of concurrent actions, exceeding the downstream API's allowed requests-per-minute or burst thresholds.",
-    "quickFixSummary": "Add a Zapier Delay step (Delay by Zapier) to throttle throughput, consolidate single records into digest batches using Digest by Zapier, or upgrade API plan limits.",
+    "rawErrorSignature": "The app returned \"Unauthorized\" (HTTP 401). Halted: Invalid API key or Authorization header rejected by endpoint.",
+    "rootCause": "A Custom Request webhook or app connector sent a missing, malformed, rotated, or expired API key / Bearer token, or the receiving server stripped the Authorization header before reaching application code.",
+    "quickFixSummary": "Verify the exact Authorization header prefix (Bearer vs Basic), test the credential directly with curl, reconnect the app inside Zapier Apps Manager, and replay halted runs.",
     "fixSteps": [
       {
         "stepNumber": 1,
-        "title": "Insert Delay by Zapier Step",
-        "details": "Between your trigger and downstream action, add a 'Delay by Zapier' step with 'Delay After Queue' configured to 1–5 seconds per item to pace requests evenly."
+        "title": "Inspect Authorization Header Format in Custom Request",
+        "details": "Open the failing Webhooks by Zapier step and check the Headers table. Ensure exact spelling (`Authorization`, not `Authorisation`), a single space after `Bearer`, and no trailing quotes or newline characters.",
+        "commandOrSnippet": "{\n  \"Authorization\": \"Bearer YOUR_ACTIVE_API_TOKEN\",\n  \"Content-Type\": \"application/json\",\n  \"Accept\": \"application/json\"\n}",
+        "language": "json"
       },
       {
         "stepNumber": 2,
-        "title": "Switch to Scheduled Batching (Digest by Zapier)",
-        "details": "For high-volume webhooks, use 'Digest by Zapier' to accumulate events and release them in scheduled batches once every 15–60 minutes."
+        "title": "Test the Exact Endpoint & Token Directly via curl",
+        "details": "Run the identical POST/GET outside Zapier to confirm whether the API key itself was rotated, disabled, or restricted by IP allowlists.",
+        "commandOrSnippet": "curl -i -X POST \"https://api.example.com/v1/leads\" \\\n  -H \"Authorization: Bearer $API_TOKEN\" \\\n  -H \"Content-Type: application/json\" \\\n  -d '{\"email\":\"test@example.com\"}'",
+        "language": "bash"
       },
       {
         "stepNumber": 3,
-        "title": "Enable Autoreplay on Held Tasks",
-        "details": "Go to Zap History > Zap Runs, select Held tasks, and enable Autoreplay so Zapier automatically retries actions once rate limit windows reset."
+        "title": "Check Reverse-Proxy Header Stripping (Apache / Nginx)",
+        "details": "If curl fails with 401 against WordPress/WooCommerce/custom PHP APIs, confirm your web server forwards HTTP_AUTHORIZATION into PHP-FPM instead of dropping it.",
+        "commandOrSnippet": "curl -sI \"https://api.example.com/wp-json/wc/v3/orders\" -u \"ck_key:cs_secret\" | grep -i \"HTTP/\"",
+        "language": "bash"
+      },
+      {
+        "stepNumber": 4,
+        "title": "Reconnect & Bulk Replay Halted Zap Runs",
+        "details": "Once verified, update the token inside Zapier > Apps > Connections (or the Custom Request header), publish the Zap update, then open Zap History, filter by Errored/Halted, and click Replay.",
+        "commandOrSnippet": "Zapier > Apps > Connections > Test Connection -> Zap History > Replay",
+        "language": "bash"
       }
     ],
     "preventionTips": [
-      "Use webhook triggers with filtered paths instead of polling triggers checking every 1 minute.",
-      "Check target API rate limits (e.g. HubSpot allows 100 requests per 10 seconds on standard tiers)."
+      "Store shared webhooks/API tokens inside a dedicated service account rather than personal employee keys that expire when staff depart.",
+      "Schedule API key rotation with a dual-key overlap window before disabling the old credential.",
+      "Enable Zapier email/Slack notifications for errored runs so 401 halts are caught within minutes."
     ],
     "faqs": [
       {
-        "question": "Does Zapier count held 429 tasks against my monthly task quota?",
-        "answer": "No. Held tasks do not consume your Zapier task quota until they are successfully executed or replayed."
+        "question": "Why does Zapier say Halted instead of Errored on 401?",
+        "answer": "Zapier treats authentication failures as fatal configuration errors—halting runs immediately so you can fix credentials once and replay cleanly."
+      },
+      {
+        "question": "Do replayed 401 runs count double against my task quota?",
+        "answer": "No. Failed/halted runs do not consume task quota until they execute successfully on replay."
+      }
+    ],
+    "relatedSlugs": [
+      "auth-expired-token-revoked",
+      "zap-403-forbidden-permission-denied",
+      "zap-turned-off-high-error-rate"
+    ],
+    "lastUpdated": "2026-12-19"
+  },
+  {
+    "slug": "rate-limit-exceeded-429",
+    "platform": "zapier",
+    "errorCode": "HTTP 429",
+    "title": "Zapier 429 Too Many Requests / Throttled by App Fix",
+    "metaTitle": "Zapier 429 Rate Limit Throttled Fix — Delay & Batch",
+    "metaDescription": "Fix Zapier 429 Too Many Requests throttling errors. Use Delay After Queue, Digest batching, Autoreplay, and rate-limited webhooks cleanly.",
+    "severity": "High",
+    "affectedVersions": [
+      "Zapier Core Platform",
+      "Zapier Webhooks & App Connectors",
+      "Zapier Autoreplay (Professional+)"
+    ],
+    "rawErrorSignature": "Error from partner service: 429 Too Many Requests. The target application rate limit has been exceeded. Retry-After: 10. Zap execution held.",
+    "rootCause": "A burst trigger (CSV upload, CRM mass update, or webhook flood) fired more concurrent requests than the downstream app allows per second or minute (e.g., HubSpot 100/10s, Airtable 5/sec, Shopify 40 bucket).",
+    "quickFixSummary": "Pace outbound calls with Delay by Zapier (Delay After Queue), aggregate events into periodic Digest batches, enable Autoreplay on Held tasks, and reduce polling bursts.",
+    "fixSteps": [
+      {
+        "stepNumber": 1,
+        "title": "Insert Delay After Queue to Pace Requests",
+        "details": "Add a 'Delay by Zapier' step with action 'Delay After Queue' immediately before the throttled app step. Assign a consistent Queue Title and delay each run by 1–3 seconds (or 1 min for strict APIs like Airtable/Sheets).",
+        "commandOrSnippet": "{\n  \"app\": \"Delay by Zapier\",\n  \"event\": \"Delay After Queue\",\n  \"queue_title\": \"crm-sync-queue\",\n  \"delay_value\": 1,\n  \"delay_unit\": \"minutes\"\n}",
+        "language": "json"
+      },
+      {
+        "stepNumber": 2,
+        "title": "Batch High-Volume Events With Digest by Zapier",
+        "details": "For Slack/email summaries or bulk sheet inserts, accumulate events inside 'Digest by Zapier' and release one combined payload every 15–60 minutes instead of 100 separate API calls.",
+        "commandOrSnippet": "Trigger -> Digest (Append Entry & Schedule Digest every 15 min) -> Single Batch Action",
+        "language": "bash"
+      },
+      {
+        "stepNumber": 3,
+        "title": "Filter Out Unnecessary Trigger Noise Before Action Steps",
+        "details": "Insert a 'Filter by Zapier' step immediately after the trigger so internal bot edits, test contacts, or unchanged records never waste downstream API calls.",
+        "commandOrSnippet": "// Only proceed when status changed to active\nif (inputData.status === 'active' && inputData.email.includes('@')) {\n  return { proceed: true };\n}",
+        "language": "javascript"
+      },
+      {
+        "stepNumber": 4,
+        "title": "Enable Autoreplay for Held 429 Tasks",
+        "details": "Go to Zapier Settings > Data Management > Autoreplay (available on Professional+ plans). Autoreplay retries throttled 429 runs automatically on exponential intervals until the API bucket refills.",
+        "commandOrSnippet": "curl -i \"https://api.example.com/v1/resource\" | grep -iE \"HTTP/|x-ratelimit|retry-after\"",
+        "language": "bash"
+      }
+    ],
+    "preventionTips": [
+      "Audit documented rate limits of target apps before running bulk backfills through Zapier.",
+      "Prefer batch/upsert endpoints via Custom Request or Code steps when syncing hundreds of rows at once.",
+      "Keep webhook triggers clean by excluding bulk-import events whenever possible."
+    ],
+    "faqs": [
+      {
+        "question": "Do held 429 tasks consume my Zapier monthly task quota?",
+        "answer": "No. Held tasks wait without charging your quota until they either succeed on replay or are canceled."
+      },
+      {
+        "question": "Can I combine Delay After Queue with a very fast bulk import of 5,000 rows?",
+        "answer": "Yes, though delaying 5,000 items by 1 minute each takes over 3 days—use a native bulk CSV import or Digest batching for huge backfills."
       }
     ],
     "relatedSlugs": [
       "trigger-partner-timed-out",
-      "auth-expired-token-revoked"
+      "salesforce-zap-unable-to-lock-row",
+      "zap-turned-off-high-error-rate"
     ],
-    "lastUpdated": "2026-12-18"
+    "lastUpdated": "2026-12-19"
+  },
+  {
+    "slug": "zap-turned-off-high-error-rate",
+    "platform": "zapier",
+    "errorCode": "Zap Turned Off",
+    "title": "Zap Automatically Turned Off Due to Repeated Errors Fix",
+    "metaTitle": "Zapier Zap Turned Off Error Rate — Fix & Replay",
+    "metaDescription": "Fix Zaps automatically turned off due to high error ratios. Identify root step failures, enable safe Autoreplay, and replay missed runs cleanly.",
+    "severity": "Critical",
+    "affectedVersions": [
+      "Zapier All Plans",
+      "Zap History & Monitoring"
+    ],
+    "rawErrorSignature": "Your Zap was automatically turned off because it experienced too many consecutive errors (error ratio exceeded threshold).",
+    "rootCause": "Zapier's automated circuit breaker disables a Zap when consecutive runs fail repeatedly (often from expired OAuth tokens, deleted spreadsheet columns/dropdown options, or a downstream 500/404 outage) to protect your quota and downstream systems.",
+    "quickFixSummary": "Open Zap History to diagnose the very first failing error signature, repair the broken credential/field/column, publish the fix, turn the Zap back ON, and replay missed runs in batches.",
+    "fixSteps": [
+      {
+        "stepNumber": 1,
+        "title": "Find the Root Error in Zap History (Earliest Failure)",
+        "details": "Go to Zapier > Zap History, filter by the disabled Zap and status 'Stopped / Errored', and open the oldest run in the failure streak to capture the exact HTTP code and step name.",
+        "commandOrSnippet": "Zap History -> Filter: [Zap Name] + Status: Errored -> Inspect earliest failed payload",
+        "language": "bash"
+      },
+      {
+        "stepNumber": 2,
+        "title": "Repair Schema, Credential, or Field Mapping Changes",
+        "details": "Verify whether a teammate renamed a Google Sheet column, deleted a Slack channel/HubSpot dropdown option, or rotated an API key. Refresh fields inside the failing Zap step and re-map accurately.",
+        "commandOrSnippet": "{\n  \"common_causes\": [\n    \"401/invalid_grant OAuth expired\",\n    \"404 deleted sheet/channel/list ID\",\n    \"400 renamed required field or invalid enum\"\n  ]\n}",
+        "language": "json"
+      },
+      {
+        "stepNumber": 3,
+        "title": "Test Each Modified Step & Re-enable the Zap",
+        "details": "Run 'Test step' inside the Zap editor to verify a 2xx success payload before toggling the Zap back ON and publishing the new version.",
+        "commandOrSnippet": "Zap Editor -> Edit Draft -> Retest Failing Step -> Publish -> Toggle ON",
+        "language": "bash"
+      },
+      {
+        "stepNumber": 4,
+        "title": "Safely Replay Missed Runs Without Triggering 429 Bursts",
+        "details": "Select errored runs in Zap History and replay a small batch (5–10 runs) first to verify downstream records look correct before bulk-replaying the remainder.",
+        "commandOrSnippet": "Zap History > Select 5 Errored Runs > Play/Replay -> Verify Destination App -> Replay Rest",
+        "language": "bash"
+      }
+    ],
+    "preventionTips": [
+      "Enable instant email/Slack alerts inside Zapier > Settings > Notifications for every 'Zap Turned Off' event.",
+      "Document critical Zap dependencies inside shared spreadsheets and CRMs ('Do not rename headers — used by Zapier').",
+      "Use Zapier Manager ('Zap Turned Off' trigger) to notify your ops Slack channel automatically."
+    ],
+    "faqs": [
+      {
+        "question": "Will Zapier capture new trigger events while a Zap is turned OFF?",
+        "answer": "For polling triggers, Zapier normally ignores events fired while OFF and won't retroactively pull them once re-enabled—export missed rows manually or replay historical webhooks."
+      },
+      {
+        "question": "Can I stop Zapier from auto-disabling critical production Zaps?",
+        "answer": "You cannot bypass the safety circuit breaker completely, though fixing errors quickly and using Error Handler / Autoreplay prevents hitting the shutoff threshold."
+      }
+    ],
+    "relatedSlugs": [
+      "zap-halted-401-unauthorized",
+      "missing-required-field-error",
+      "zap-looping-infinite-trigger"
+    ],
+    "lastUpdated": "2026-12-19"
+  },
+  {
+    "slug": "missing-required-field-error",
+    "platform": "zapier",
+    "errorCode": "Missing Required Field",
+    "title": "Zapier Error: Required Field Is Missing or Blank Fix",
+    "metaTitle": "Zapier Missing Required Field Fix — Fallback Guide",
+    "metaDescription": "Fix Zapier 'Required field is missing' errors. Add Formatter default fallbacks, Filter guards, and handle empty trigger payloads cleanly.",
+    "severity": "High",
+    "affectedVersions": [
+      "Zapier All Plans",
+      "Formatter by Zapier / Filter by Zapier"
+    ],
+    "rawErrorSignature": "Error: Required field \"email\" (or \"name\" / \"title\") is missing. The action step could not run because a mapped value was empty or null.",
+    "rootCause": "The trigger payload returned an empty string, null, or omitted key for a field marked mandatory by the downstream action (e.g., CRM email, ticket subject, invoice amount) while the field worked only during sample testing.",
+    "quickFixSummary": "Add a Filter by Zapier check to skip incomplete records, or insert a Formatter/Code step providing safe default fallback values before the action step.",
+    "fixSteps": [
+      {
+        "stepNumber": 1,
+        "title": "Inspect the Trigger Data In Payload in Zap History",
+        "details": "Compare the failing run's trigger payload (`Data In`) against the original test sample. Confirm whether the field name changed, arrived nested inside an array, or came in blank.",
+        "commandOrSnippet": "{\n  \"expected\": { \"email\": \"jane@acme.com\", \"full_name\": \"Jane Doe\" },\n  \"actual\":   { \"email\": \"\", \"contact_email\": \"jane@acme.com\", \"full_name\": null }\n}",
+        "language": "json"
+      },
+      {
+        "stepNumber": 2,
+        "title": "Guard Against Incomplete Records With Filter by Zapier",
+        "details": "Insert a Filter step immediately before the action requiring: `[Email] -> (Text) Exists` AND `[Full Name] -> (Text) Exists` so empty submissions stop quietly without throwing errors.",
+        "commandOrSnippet": "Filter Rule: Field 'email' -> Exists\nFilter Rule: Field 'amount' -> Greater than 0",
+        "language": "bash"
+      },
+      {
+        "stepNumber": 3,
+        "title": "Provide Safe Default Fallbacks via Code or Formatter",
+        "details": "When optional names or notes must still populate a required field, use a tiny Code by Zapier step to coalesce alternate keys or supply a fallback label.",
+        "commandOrSnippet": "const email = (inputData.email || inputData.contact_email || '').trim();\nconst fullName = (inputData.full_name || `${inputData.first_name || ''} ${inputData.last_name || ''}`).trim() || 'Unknown Contact';\n\noutput = {\n  email,\n  fullName,\n  hasValidEmail: /^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)\n};",
+        "language": "javascript"
+      },
+      {
+        "stepNumber": 4,
+        "title": "Use Formatter -> Utilities -> Pick From List for Nested Arrays",
+        "details": "If the upstream webhook sent an array (line_items[], contacts[]) instead of a flat object, extract index 0 safely or use Looping by Zapier before mapping into required fields.",
+        "commandOrSnippet": "const items = JSON.parse(inputData.line_items_json || '[]');\nconst firstSku = items[0]?.sku || 'DEFAULT-SKU';\noutput = { firstSku };",
+        "language": "javascript"
+      }
+    ],
+    "preventionTips": [
+      "Always mark mandatory form inputs (email, phone, company) as Required directly inside Typeform, Webflow, or HubSpot forms.",
+      "Map multiple fallback paths or default text in Formatter whenever optional fields feed strict CRMs.",
+      "Test Zaps with an intentionally sparse payload—not just a perfectly filled sample record."
+    ],
+    "faqs": [
+      {
+        "question": "Does a Filter step stopping an incomplete record trigger an error alert?",
+        "answer": "No. Filtered runs show status 'Filtered' in Zap History, send zero error alerts, and do not consume paid task quota."
+      },
+      {
+        "question": "Why did my Zap pass the editor test but fail live with Missing Required Field?",
+        "answer": "Your sample record happened to contain a value in that field, whereas a real live submission left it blank or changed optional form branching."
+      }
+    ],
+    "relatedSlugs": [
+      "zap-filter-stopped-no-match",
+      "zap-400-bad-request-invalid-json",
+      "zap-turned-off-high-error-rate"
+    ],
+    "lastUpdated": "2026-12-19"
+  },
+  {
+    "slug": "webhook-payload-too-large-413",
+    "platform": "zapier",
+    "errorCode": "HTTP 413",
+    "title": "Zapier Webhook Error 413: Payload Too Large Fix Guide",
+    "metaTitle": "Zapier Webhook 413 Payload Too Large — Fix Guide",
+    "metaDescription": "Fix Zapier Webhook 413 Payload Too Large errors. Stay under Zapier's 6 MB webhook limit, send file URLs instead of base64, and trim bloated JSON.",
+    "severity": "High",
+    "affectedVersions": [
+      "Webhooks by Zapier (Catch Hook / POST)",
+      "Custom API Integrations"
+    ],
+    "rawErrorSignature": "HTTP 413 Payload Too Large — Webhook request body exceeded Zapier's maximum allowed payload size (6 MB limit).",
+    "rootCause": "The sender posted a JSON/multipart body exceeding Zapier's 6 MB Catch Hook limit (or exceeded the downstream app's max request body size)—almost always caused by inline base64-encoded PDFs/images, full HTML email bodies, or thousands of line items in one webhook.",
+    "quickFixSummary": "Upload binary files to S3/Drive/CDN first and pass lightweight HTTPS URLs in the webhook JSON, strip unused fields/base64 blobs, and verify byte size before POSTing.",
+    "fixSteps": [
+      {
+        "stepNumber": 1,
+        "title": "Measure Outbound Webhook Payload Byte Size",
+        "details": "Save a sample outgoing webhook payload to a file and measure its exact byte size. Anything approaching 5–6 MB will trigger HTTP 413 at Zapier Catch Hook.",
+        "commandOrSnippet": "wc -c sample-webhook.json\ndu -sh sample-webhook.json",
+        "language": "bash"
+      },
+      {
+        "stepNumber": 2,
+        "title": "Replace Inline Base64 Files With Pre-Signed URLs",
+        "details": "Never embed raw PDFs, videos, or images as base64 strings inside JSON webhooks. Upload to object storage (S3, Cloudflare R2, GCS) and pass strictly the downloadable URL string.",
+        "commandOrSnippet": "{\n  \"event\": \"invoice_created\",\n  \"invoice_id\": \"INV-4821\",\n  \"pdf_url\": \"https://files.example.com/invoices/INV-4821.pdf?expires=86400\",\n  \"total\": 129.00\n}",
+        "language": "json"
+      },
+      {
+        "stepNumber": 3,
+        "title": "Trim Unneeded Fields & Split Oversized Arrays",
+        "details": "Strip large nested logs, raw HTML templates, or unused history arrays before firing the webhook. If syncing > 100 line items, send one event per batch of 25 items or pass an API ID so Zapier fetches details on demand.",
+        "commandOrSnippet": "function compactPayload(order) {\n  return {\n    id: order.id,\n    email: order.email,\n    total: order.total,\n    item_count: order.items.length,\n    items: order.items.slice(0, 50).map(i => ({ sku: i.sku, qty: i.qty, price: i.price }))\n  };\n}",
+        "language": "javascript"
+      },
+      {
+        "stepNumber": 4,
+        "title": "Raise Downstream Nginx/Express Limits If 413 Occurs on POST Step",
+        "details": "If Zapier's Catch Hook accepted the data but a Custom Request POST to YOUR server returned 413, raise `client_max_body_size` in Nginx or Express body limits.",
+        "commandOrSnippet": "# Nginx:\nclient_max_body_size 10M;\n# Express:\napp.use(express.json({ limit: '10mb' }));",
+        "language": "bash"
+      }
+    ],
+    "preventionTips": [
+      "Keep all webhook payloads lightweight (< 250 KB) by sending event metadata + resource IDs/URLs rather than full binary blobs.",
+      "Avoid triggering webhooks on full database table dumps—emit per-record incremental events.",
+      "Log outbound JSON byte length in your application telemetry to catch payload bloat early."
+    ],
+    "faqs": [
+      {
+        "question": "What is Zapier's maximum Catch Hook payload size?",
+        "answer": "Zapier Catch Hooks enforce a hard 6 MB payload ceiling; oversized requests are rejected immediately with HTTP 413 before creating a Zap run."
+      },
+      {
+        "question": "Can I pass a file URL into Zapier Google Drive or Slack steps?",
+        "answer": "Yes. Most Zapier apps natively download files directly when given a publicly accessible HTTPS file URL."
+      }
+    ],
+    "relatedSlugs": [
+      "zap-400-bad-request-invalid-json",
+      "trigger-partner-timed-out",
+      "zap-code-step-timeout-limit"
+    ],
+    "lastUpdated": "2026-12-19"
+  },
+  {
+    "slug": "zap-400-bad-request-invalid-json",
+    "platform": "zapier",
+    "errorCode": "HTTP 400",
+    "title": "Zapier Webhooks 400 Bad Request (Invalid JSON Syntax)",
+    "metaTitle": "Zapier 400 Bad Request Invalid JSON — Fix Guide",
+    "metaDescription": "Fix Zapier Webhooks 400 Bad Request invalid JSON syntax errors. Escape quotes/newlines in mapped variables and serialize payloads safely.",
+    "severity": "High",
+    "affectedVersions": [
+      "Webhooks by Zapier (Custom Request / POST)",
+      "Zapier Code Steps"
+    ],
+    "rawErrorSignature": "The app returned \"Bad Request\" (HTTP 400): SyntaxError: Unexpected token / Invalid JSON body at position 142.",
+    "rootCause": "Mapped Zapier variables inserted raw double quotes (\"), unescaped newlines (\\n), tabs, or trailing commas inside a hand-built JSON template string inside Webhooks by Zapier > Custom Request.",
+    "quickFixSummary": "Build and stringify the JSON payload using a tiny Code by Zapier step (`JSON.stringify(...)`) instead of hand-typed JSON strings with raw variables, then send that safe string as the webhook body.",
+    "fixSteps": [
+      {
+        "stepNumber": 1,
+        "title": "Find the Broken JSON Character in Zap History",
+        "details": "Open the failing Custom Request run in Zap History, copy the `Data In -> data` raw string, and validate it with jq or JSONLint to spot unescaped quotes, line breaks, or trailing commas.",
+        "commandOrSnippet": "cat payload.txt | jq .",
+        "language": "bash"
+      },
+      {
+        "stepNumber": 2,
+        "title": "Build Safe JSON Using Code by Zapier (JSON.stringify)",
+        "details": "Add a JavaScript 'Code by Zapier' step right before your Custom Request. Pass mapped fields into `inputData`, construct a plain object, and output `JSON.stringify(body)` so quotes, emojis, and newlines are escaped 100% accurately.",
+        "commandOrSnippet": "const payload = {\n  name: inputData.name || '',\n  email: inputData.email || '',\n  notes: inputData.notes || '',\n  amount: Number(inputData.amount) || 0,\n  tags: (inputData.tags || '').split(',').map(s => s.trim()).filter(Boolean)\n};\n\noutput = {\n  safeJsonBody: JSON.stringify(payload)\n};",
+        "language": "javascript"
+      },
+      {
+        "stepNumber": 3,
+        "title": "Map safeJsonBody Directly Into Custom Request Data",
+        "details": "Inside Webhooks by Zapier > Custom Request, set Method: POST, set Header `Content-Type: application/json`, and put strictly `{{safeJsonBody}}` in the Data field with NO surrounding quotes or extra braces.",
+        "commandOrSnippet": "{\n  \"method\": \"POST\",\n  \"headers\": { \"Content-Type\": \"application/json\" },\n  \"data\": \"{{output_from_code_step__safeJsonBody}}\"\n}",
+        "language": "json"
+      },
+      {
+        "stepNumber": 4,
+        "title": "Verify Numeric vs String Field Types Against API Schema",
+        "details": "Check whether the target API rejects `\"amount\": \"49\"` (string) when expecting `\"amount\": 49` (number) or `true` (boolean). Cast explicitly with `Number()` or `=== 'true'` inside your Code step.",
+        "commandOrSnippet": "curl -i -X POST \"https://api.example.com/hook\" -H \"Content-Type: application/json\" -d '{\"name\":\"O\\'Brien\",\"amount\":49}'",
+        "language": "bash"
+      }
+    ],
+    "preventionTips": [
+      "Never interpolate free-text fields (notes, messages, addresses) directly into raw hand-typed JSON inside Custom Request.",
+      "Always include the explicit `Content-Type: application/json` header on every JSON webhook request.",
+      "Use Python `json.dumps()` or JS `JSON.stringify()` whenever dynamic arrays or quotes are present."
+    ],
+    "faqs": [
+      {
+        "question": "Why does my webhook work with simple test data but fail with real customer notes?",
+        "answer": "Real customer messages contain line breaks (Enter key), quotes, or backslashes that instantly break unescaped raw JSON templates."
+      },
+      {
+        "question": "Does Webhooks by Zapier 'POST' (form/json mode) escape automatically?",
+        "answer": "Simple POST with Payload Type = JSON escapes flat key/value pairs automatically, whereas Custom Request raw JSON strings do NOT escape mapped variables."
+      }
+    ],
+    "relatedSlugs": [
+      "missing-required-field-error",
+      "webhook-payload-too-large-413",
+      "zap-halted-401-unauthorized"
+    ],
+    "lastUpdated": "2026-12-19"
+  },
+  {
+    "slug": "zap-403-forbidden-permission-denied",
+    "platform": "zapier",
+    "errorCode": "HTTP 403",
+    "title": "Zapier 403 Forbidden: Insufficient API Permissions Fix",
+    "metaTitle": "Zapier 403 Forbidden Permissions Error — Fix Guide",
+    "metaDescription": "Fix Zapier 403 Forbidden permission denied errors. Fix missing OAuth scopes, role restrictions, private sheets/channels, and Cloudflare WAF blocks.",
+    "severity": "High",
+    "affectedVersions": [
+      "Zapier All App Connections",
+      "Google Workspace / HubSpot / Salesforce / Webhooks"
+    ],
+    "rawErrorSignature": "The app returned \"Forbidden\" (HTTP 403). You do not have permission to access this resource or perform this action.",
+    "rootCause": "Authentication succeeded, but the connected user/service account lacks RBAC role permission, missing OAuth scope, edit access on the target sheet/project/channel, or Cloudflare/WAF blocked Zapier's AWS outbound IP addresses.",
+    "quickFixSummary": "Verify the connected user's edit/admin permissions on the exact target resource, grant missing API scopes and reconnect, and whitelist Zapier traffic inside Cloudflare/WAF.",
+    "fixSteps": [
+      {
+        "stepNumber": 1,
+        "title": "Distinguish Permission Denial (App) vs WAF Block (Firewall)",
+        "details": "Inspect the 403 response body in Zap History. A JSON message like `insufficient_permissions` comes from the app; an HTML Cloudflare challenge page (`Attention Required!`) means your WAF blocked Zapier's bots.",
+        "commandOrSnippet": "# If HTML mentions Cloudflare / ModSecurity / Wordfence:\n# Add WAF Allow/Skip rule matching User-Agent: Zapier\ncurl -sI -A \"Zapier\" \"https://api.example.com/webhook\" | head -n 10",
+        "language": "bash"
+      },
+      {
+        "stepNumber": 2,
+        "title": "Confirm Role & Resource Sharing for the Connected Account",
+        "details": "Verify the exact email/account connected inside Zapier > Apps has Editor/Admin access to the target Google Sheet, Slack private channel (invite the Zapier bot), Airtable base, or CRM pipeline.",
+        "commandOrSnippet": "Check:\n- Google Drive/Sheets: Share as Editor\n- Slack private channel: /invite @Zapier\n- HubSpot/Salesforce: Verify Write permission on target object",
+        "language": "bash"
+      },
+      {
+        "stepNumber": 3,
+        "title": "Verify OAuth Scopes & Plan Entitlements",
+        "details": "Some endpoints (e.g., advanced reporting, custom objects, write_inventory) require explicit OAuth scopes or higher SaaS plan tiers. Add the missing scope inside the partner app and reconnect inside Zapier.",
+        "commandOrSnippet": "{\n  \"error\": \"INSUFFICIENT_SCOPES\",\n  \"required\": [\"crm.objects.contacts.write\", \"crm.objects.deals.write\"]\n}",
+        "language": "json"
+      },
+      {
+        "stepNumber": 4,
+        "title": "Whitelist Zapier User-Agent / Outbound Ranges If Self-Hosted",
+        "details": "For private servers or WordPress/WooCommerce endpoints protected by Cloudflare Bot Fight Mode, create a WAF Skip rule for your dedicated Zapier webhook path and require a secret API token header for security.",
+        "commandOrSnippet": "# Cloudflare WAF Skip expression:\n(http.request.uri.path eq \"/api/zapier/hook\") and (http.user_agent contains \"Zapier\")",
+        "language": "bash"
+      }
+    ],
+    "preventionTips": [
+      "Connect Zapier using a dedicated role-scoped integration service account with explicit Editor access on shared drives/bases.",
+      "Protect Zapier-facing webhooks with a secret token header rather than relying solely on IP allowlists.",
+      "Re-verify Zapier access whenever CRM permission sets or Cloudflare WAF levels are tightened."
+    ],
+    "faqs": [
+      {
+        "question": "Why does Zapier say 403 Forbidden even though I'm an Admin on my team?",
+        "answer": "Zapier executes using the specific user account originally linked inside Zapier > Apps—not whoever is currently editing the Zap."
+      },
+      {
+        "question": "What is the difference between HTTP 401 and HTTP 403 in Zapier?",
+        "answer": "401 means invalid/expired credentials (authentication failed). 403 means valid credentials, but lacking permission or blocked by a WAF (authorization failed)."
+      }
+    ],
+    "relatedSlugs": [
+      "zap-halted-401-unauthorized",
+      "auth-expired-token-revoked",
+      "zap-400-bad-request-invalid-json"
+    ],
+    "lastUpdated": "2026-12-19"
   },
   {
     "slug": "trigger-partner-timed-out",
     "platform": "zapier",
-    "errorCode": "Partner Timeout",
-    "title": "Zapier Trigger Partner Timed Out (30s Limit)",
-    "metaTitle": "Zapier Partner Timeout Error Fix (2026) — Troubleshooting",
-    "metaDescription": "Fix Zapier Trigger partner timed out error. Resolve 30-second execution limits, optimize external API response times, and prevent dropped Zaps.",
-    "severity": "Medium",
+    "errorCode": "500 / 502 Timeout",
+    "title": "Zapier Task Failed: 500 / 502 Upstream Server Timeout Fix",
+    "metaTitle": "Zapier 500 / 502 Upstream Timeout Fix — 30s Limit",
+    "metaDescription": "Fix Zapier 500, 502, and 30-second upstream partner timeout errors. Optimize slow endpoints, switch to Catch Hooks, and enable Autoreplay.",
+    "severity": "High",
     "affectedVersions": [
-      "Zapier All Tiers"
+      "Zapier All Tiers",
+      "Webhooks by Zapier & Polling Triggers"
     ],
-    "rawErrorSignature": "Trigger partner timed out while waiting for a response. The app didn't respond within 30 seconds.",
-    "rootCause": "The connected app's API server failed to respond to Zapier's webhook or polling query within the hardcoded 30,000ms timeout limit.",
-    "quickFixSummary": "Reduce payload sizes by querying only recent IDs, ensure the origin server database query is indexed, or use Catch Hook endpoints.",
+    "rawErrorSignature": "Trigger partner timed out / The app returned \"Bad Gateway\" (HTTP 502 / 500). The server didn't respond within 30 seconds.",
+    "rootCause": "The destination or trigger app server crashed (HTTP 500), returned a proxy failure (HTTP 502/504), or took longer than Zapier's hardcoded 30-second request timeout window.",
+    "quickFixSummary": "Check the partner app's status page, switch slow polling triggers to instant Catch Hooks, make your own API return HTTP 202 fast before background processing, and enable Autoreplay.",
     "fixSteps": [
       {
         "stepNumber": 1,
-        "title": "Add Database Indexes to Origin API Query",
-        "details": "If querying a custom REST endpoint or WooCommerce store, add indexes to timestamp and order_id columns so queries complete within 1–2 seconds."
+        "title": "Measure Target Endpoint Response Time & Status",
+        "details": "Test your API endpoint's latency directly. Anything consistently over 5–10 seconds risks hitting Zapier's 30-second ceiling during peak traffic.",
+        "commandOrSnippet": "curl -w \"status=%{http_code} ttfb=%{time_starttransfer}s total=%{time_total}s\\n\" \\\n  -o /dev/null -sS \"https://api.example.com/v1/zapier-poll\"",
+        "language": "bash"
       },
       {
         "stepNumber": 2,
-        "title": "Switch from Polling to Instant Webhook (Catch Hook)",
-        "details": "Create a 'Webhooks by Zapier' step with event 'Catch Hook', and configure your application to POST payloads directly to Zapier as events occur."
+        "title": "Return Fast HTTP 200/202 & Process Asynchronously",
+        "details": "If you own the receiving webhook endpoint, immediately acknowledge Zapier's POST within 500ms and push slow PDF generation, DB imports, or emails to a background queue.",
+        "commandOrSnippet": "app.post('/api/zapier/ingest', async (req, res) => {\n  const jobId = await enqueueBackgroundJob(req.body);\n  return res.status(202).json({ accepted: true, jobId });\n});",
+        "language": "javascript"
+      },
+      {
+        "stepNumber": 3,
+        "title": "Switch From Slow Polling to Instant Catch Hook",
+        "details": "Replace heavy 1-minute polling triggers with 'Webhooks by Zapier -> Catch Hook' so your system pushes strictly changed records in small payloads.",
+        "commandOrSnippet": "curl -X POST \"https://hooks.zapier.com/hooks/catch/123456/abcdef/\" \\\n  -H \"Content-Type: application/json\" \\\n  -d '{\"event\":\"order_paid\",\"order_id\":\"90210\"}'",
+        "language": "bash"
+      },
+      {
+        "stepNumber": 4,
+        "title": "Enable Autoreplay for Transient 5xx Outages",
+        "details": "Transient 500/502/503 spikes resolve once upstream servers recover. Enable Zapier Autoreplay so temporary outages automatically retry without manual cleanup.",
+        "commandOrSnippet": "Zapier Settings > Data Management > Autoreplay = ON",
+        "language": "bash"
       }
     ],
     "preventionTips": [
-      "Never run unpaginated SQL queries in custom Zapier integrations.",
-      "Monitor origin server CPU load during scheduled Zap poll intervals."
+      "Index timestamp and ID columns on databases serving Zapier polling endpoints.",
+      "Limit polling endpoint queries to the latest 25–100 rows rather than returning full historical tables.",
+      "Monitor partner API status pages before modifying Zaps during broad 502 incidents."
     ],
     "faqs": [
       {
-        "question": "Can I increase Zapier's 30-second timeout limit?",
-        "answer": "No. The 30-second execution ceiling is enforced across all Zapier tiers to protect worker concurrency."
+        "question": "Can I raise Zapier's 30-second HTTP timeout limit?",
+        "answer": "No. Zapier enforces a 30-second ceiling across all plans; long-running jobs must acknowledge immediately and run asynchronously."
+      },
+      {
+        "question": "Will replaying a 502 timeout create duplicate records?",
+        "answer": "Possibly—if the destination server finished writing before the proxy returned 502. Use Find-or-Create or idempotency keys on critical writes."
       }
     ],
     "relatedSlugs": [
       "rate-limit-exceeded-429",
-      "auth-expired-token-revoked"
+      "zap-code-step-timeout-limit",
+      "webhook-payload-too-large-413"
     ],
-    "lastUpdated": "2026-12-18"
+    "lastUpdated": "2026-12-19"
+  },
+  {
+    "slug": "zap-code-step-timeout-limit",
+    "platform": "zapier",
+    "errorCode": "Code Timeout",
+    "title": "Zapier Code Step Timed Out (Execution Limit Exceeded)",
+    "metaTitle": "Zapier Code Step Timed Out Fix — JS/Python Limits",
+    "metaDescription": "Fix Zapier Code by Zapier timeout errors (10s/30s limit & memory cap). Optimize loops, remove external sequential fetches, and offload heavy work.",
+    "severity": "High",
+    "affectedVersions": [
+      "Code by Zapier (JavaScript / Node.js)",
+      "Code by Zapier (Python)"
+    ],
+    "rawErrorSignature": "Task timed out after 10.01 seconds (or 30.00 seconds) / We hit an error running your Code step: Execution limit exceeded.",
+    "rootCause": "Zapier's sandboxed Code step enforces strict runtime (1s on Free, 10s–30s on Paid) and memory (128–256 MB) limits. Slow external `fetch()` calls, sequential loops over large arrays, or unclosed Promises trigger immediate timeouts.",
+    "quickFixSummary": "Eliminate sequential HTTP calls inside loops (use `Promise.all` or native Zapier steps), trim oversized `inputData`, ensure every Promise resolves, and offload heavy jobs to external serverless APIs.",
+    "fixSteps": [
+      {
+        "stepNumber": 1,
+        "title": "Parallelize Independent fetch() Calls With Strict Abort Timeout",
+        "details": "Never `await fetch()` sequentially inside a `for` loop. Fire independent requests concurrently with `Promise.all()` and cap each request timeout below 4 seconds.",
+        "commandOrSnippet": "const ids = (inputData.ids || '').split(',').filter(Boolean).slice(0, 10);\n\nasync function fetchItem(id) {\n  const controller = new AbortController();\n  const timer = setTimeout(() => controller.abort(), 3500);\n  try {\n    const res = await fetch(`https://api.example.com/items/${id}`, { signal: controller.signal });\n    return await res.json();\n  } finally {\n    clearTimeout(timer);\n  }\n}\n\nconst results = await Promise.all(ids.map(fetchItem));\noutput = { count: results.length, results };",
+        "language": "javascript"
+      },
+      {
+        "stepNumber": 2,
+        "title": "Replace O(n²) Nested Loops With Map/Set Lookups in Python",
+        "details": "Processing thousands of rows with nested loops burns CPU seconds fast. Index lookup keys in a Python dict/set for O(n) execution in milliseconds.",
+        "commandOrSnippet": "import json\nrows = json.loads(input_data.get('rows_json', '[]'))\nseen_ids = set(input_data.get('existing_ids', '').split(','))\nunique_rows = [r for r in rows if str(r.get('id')) not in seen_ids]\noutput = {'count': len(unique_rows), 'rows': unique_rows[:100]}",
+        "language": "python"
+      },
+      {
+        "stepNumber": 3,
+        "title": "Check Plan Tier Execution Ceiling & Memory Limits",
+        "details": "Free plans cap Code by Zapier at 1 second / 128 MB RAM; Paid plans allow up to 10–30 seconds / 256 MB RAM. Trim unused giant fields from `inputData` so JSON parsing does not stall startup.",
+        "commandOrSnippet": "console.log('input keys:', Object.keys(inputData), 'approx bytes:', JSON.stringify(inputData).length);",
+        "language": "javascript"
+      },
+      {
+        "stepNumber": 4,
+        "title": "Offload Heavy Computation to External Serverless Functions",
+        "details": "For PDF parsing, CSV transforms over 10 MB, or scraping workflows exceeding 10 seconds, POST the trigger to AWS Lambda, Cloudflare Workers, or Google Cloud Run and return results to a Zapier Catch Hook.",
+        "commandOrSnippet": "POST https://your-worker.example.com/transform -> returns 202 immediately -> calls Zapier Catch Hook on completion",
+        "language": "bash"
+      }
+    ],
+    "preventionTips": [
+      "Always set explicit `AbortSignal` / `timeout=` guards on every outbound HTTP request inside Code steps.",
+      "Do not pass megabytes of HTML or full arrays into Code `inputData` when you only need 2–3 fields.",
+      "Prefer native Zapier Formatter / Looping steps for simple text/date/line-item tasks."
+    ],
+    "faqs": [
+      {
+        "question": "Why does my JavaScript Code step hang until timeout even when my logic finishes?",
+        "answer": "An unresolved Promise, unclosed HTTP stream, or forgetting `await` before an async function inside Zapier's runner can stall termination."
+      },
+      {
+        "question": "Can I install npm or pip packages inside Code by Zapier?",
+        "answer": "No—only standard Node built-ins (plus fetch) and Python stdlib + requests are available. Use an external serverless function for heavy packages."
+      }
+    ],
+    "relatedSlugs": [
+      "trigger-partner-timed-out",
+      "webhook-payload-too-large-413",
+      "zap-400-bad-request-invalid-json"
+    ],
+    "lastUpdated": "2026-12-19"
+  },
+  {
+    "slug": "google-sheets-row-limit-or-formatting",
+    "platform": "zapier",
+    "errorCode": "Sheets Parse Error",
+    "title": "Zapier Google Sheets Error: Unable to Parse Row / Range",
+    "metaTitle": "Zapier Google Sheets Row / Range Error — Fix Guide",
+    "metaDescription": "Fix Zapier Google Sheets 'Unable to parse range' and row formatting errors. Avoid blank rows, formula breaks, cell limits, and renamed tabs.",
+    "severity": "Medium",
+    "affectedVersions": [
+      "Google Sheets by Zapier",
+      "Create/Update Spreadsheet Row Actions"
+    ],
+    "rawErrorSignature": "The app returned \"Unable to parse range: Sheet1!A1:Z1\" / This action could not be sent to Google Sheets. (Row/column mismatch or 10M cell limit reached).",
+    "rootCause": "The spreadsheet tab or header row was renamed/deleted, blank rows exist inside row 1 headers, the workbook hit Google Sheets' 10 million cell limit, or a mapped string starting with `+` or `=` broke formula parsing.",
+    "quickFixSummary": "Keep row 1 headers clean and frozen with no blank cells, avoid renaming worksheet tabs, escape leading `+`/`=` symbols as plain text, and archive older rows before hitting 10M cells.",
+    "fixSteps": [
+      {
+        "stepNumber": 1,
+        "title": "Verify Worksheet Tab Name & Row 1 Headers",
+        "details": "Confirm the worksheet tab matches Zapier's selected Worksheet dropdown (avoid trailing spaces or apostrophes in tab names). Ensure row 1 contains unique, non-empty column headers with zero merged cells.",
+        "commandOrSnippet": "Zap Editor > Action > Google Sheets > Click 'Refresh Fields' after restoring Row 1 headers",
+        "language": "bash"
+      },
+      {
+        "stepNumber": 2,
+        "title": "Escape Leading '+' Phone Numbers & '=' Formula Strings",
+        "details": "Strings starting with `+1555...` or `=SUM` trigger `#ERROR!` / formula parse failures. Prefix values safely with a single leading apostrophe inside Formatter or Code by Zapier so Sheets stores them as literal text.",
+        "commandOrSnippet": "const rawPhone = String(inputData.phone || '').trim();\nconst safePhone = /^[=+\\-@]/.test(rawPhone) ? `'${rawPhone}` : rawPhone;\noutput = { safePhone };",
+        "language": "javascript"
+      },
+      {
+        "stepNumber": 3,
+        "title": "Check the 10-Million-Cell Workbook Limit",
+        "details": "Multiply total rows × total columns across ALL tabs inside the Google Sheet. Delete empty unused columns (e.g., columns Z–ZZ) and archive historical rows to a yearly backup sheet.",
+        "commandOrSnippet": "Total Cells = SUM(rows * cols across every tab)  |  Hard Google Limit = 10,000,000 cells",
+        "language": "bash"
+      },
+      {
+        "stepNumber": 4,
+        "title": "Remove Filter Views / Blank Gap Rows That Confuse Lookups",
+        "details": "Turn off temporary Filters/Sorts that hide rows during Zap writes, and remove completely blank rows sitting between header row 1 and active data rows.",
+        "commandOrSnippet": "Check Sheet > Data > Remove Filter (leave formatting static for Zapier appends)",
+        "language": "bash"
+      }
+    ],
+    "preventionTips": [
+      "Protect row 1 headers in Google Sheets (Data > Protect sheets and ranges) so teammates cannot accidentally rename columns.",
+      "Do not sort or manually delete rows in live sheets while high-frequency Zaps are writing by Row ID.",
+      "Rotate high-volume Zapier logs into a fresh tab or PostgreSQL/Airtable database every quarter."
+    ],
+    "faqs": [
+      {
+        "question": "Why does Zapier say 'Unable to parse range' right after I renamed Sheet1 to Leads?",
+        "answer": "Zapier caches the worksheet reference. Open the Zap step, re-select the renamed 'Leads' tab, refresh fields, and republish."
+      },
+      {
+        "question": "Why do my Zapier phone numbers turn into #ERROR! inside Google Sheets?",
+        "answer": "Google Sheets interprets a leading `+` sign (e.g., +44 7700...) as a math formula. Prepend an apostrophe (`'`) or format the column as Plain Text."
+      }
+    ],
+    "relatedSlugs": [
+      "missing-required-field-error",
+      "zap-turned-off-high-error-rate",
+      "zap-looping-infinite-trigger"
+    ],
+    "lastUpdated": "2026-12-19"
+  },
+  {
+    "slug": "salesforce-zap-unable-to-lock-row",
+    "platform": "zapier",
+    "errorCode": "UNABLE_TO_LOCK_ROW",
+    "title": "Zapier + Salesforce Error: UNABLE_TO_LOCK_ROW Fix Guide",
+    "metaTitle": "Zapier Salesforce UNABLE_TO_LOCK_ROW — Fix Guide",
+    "metaDescription": "Fix Zapier Salesforce UNABLE_TO_LOCK_ROW concurrency errors. Pace parallel Zaps with Delay After Queue, prevent parent Account skew, and replay.",
+    "severity": "High",
+    "affectedVersions": [
+      "Salesforce by Zapier",
+      "Salesforce REST API / Apex Triggers"
+    ],
+    "rawErrorSignature": "UNABLE_TO_LOCK_ROW: unable to obtain exclusive access to this record or 1 records: 0018Z00002XXXXX",
+    "rootCause": "Two or more processes (parallel Zap runs, Salesforce Flow/Apex triggers, or marketing sync tools) tried to update the same Salesforce record—or multiple child Contacts/Opportunities sharing one parent Account—at the exact same instant.",
+    "quickFixSummary": "Serialize Salesforce updates using Delay by Zapier (Delay After Queue) keyed by parent Account/record ID, enable Autoreplay for temporary locks, and audit overlapping Salesforce Flows.",
+    "fixSteps": [
+      {
+        "stepNumber": 1,
+        "title": "Serialize Concurrent Zaps With Delay After Queue",
+        "details": "Add 'Delay by Zapier -> Delay After Queue' directly before your Salesforce Create/Update step. Queue by a short 5–10 second spacing (or 1 minute on high bursts) so parent Account locks clear cleanly before the next child write.",
+        "commandOrSnippet": "{\n  \"app\": \"Delay by Zapier\",\n  \"event\": \"Delay After Queue\",\n  \"queue_title\": \"salesforce-account-writes\",\n  \"delay_value\": 1,\n  \"delay_unit\": \"minutes\"\n}",
+        "language": "json"
+      },
+      {
+        "stepNumber": 2,
+        "title": "Enable Autoreplay for Transient Lock Contention",
+        "details": "UNABLE_TO_LOCK_ROW almost always succeeds seconds later once the competing transaction commits. Turn ON Autoreplay in Zapier Settings so locked runs retry automatically.",
+        "commandOrSnippet": "Zapier Settings > Data Management > Autoreplay = ON",
+        "language": "bash"
+      },
+      {
+        "stepNumber": 3,
+        "title": "Inspect Parent Account Data Skew & Flows in Salesforce",
+        "details": "In Salesforce Setup, identify the locked ID prefix (`001` = Account, `003` = Contact, `006` = Opportunity). Avoid attaching > 10,000 child records to a single dummy parent Account, and move synchronous roll-up Flows to asynchronous paths.",
+        "commandOrSnippet": "SELECT Id, Name, OwnerId FROM Account WHERE Id = '0018Z00002XXXXX'",
+        "language": "bash"
+      },
+      {
+        "stepNumber": 4,
+        "title": "Consolidate Duplicate Zaps Updating the Same Record",
+        "details": "Check if two separate Zaps trigger on the same CRM update and write back to the same Salesforce record simultaneously. Merge them into a single Zap using Paths by Zapier.",
+        "commandOrSnippet": "Trigger -> Single Zap -> Paths (A / B) instead of 2 parallel Zaps competing on 1 Account",
+        "language": "bash"
+      }
+    ],
+    "preventionTips": [
+      "Avoid single 'catch-all' parent Accounts with thousands of child Contacts or Opportunities.",
+      "Do not schedule bulk Salesforce Data Loader imports at the same time as peak Zapier webhook bursts.",
+      "Keep Zapier Autoreplay enabled for all production Salesforce integrations."
+    ],
+    "faqs": [
+      {
+        "question": "Why does UNABLE_TO_LOCK_ROW show an Account ID when my Zap only updates a Contact?",
+        "answer": "Salesforce automatically locks the parent Account whenever a child Contact, Case, or Opportunity is created or updated to preserve sharing/roll-up integrity."
+      },
+      {
+        "question": "Is UNABLE_TO_LOCK_ROW permanent data corruption?",
+        "answer": "No. It is strictly a transient row-lock timeout (~10 seconds); retrying the run succeeds normally once the competing write finishes."
+      }
+    ],
+    "relatedSlugs": [
+      "rate-limit-exceeded-429",
+      "hubspot-zap-duplicate-contact",
+      "zap-looping-infinite-trigger"
+    ],
+    "lastUpdated": "2026-12-19"
+  },
+  {
+    "slug": "hubspot-zap-duplicate-contact",
+    "platform": "zapier",
+    "errorCode": "409 Duplicate Contact",
+    "title": "Zapier + HubSpot Error: Contact Already Exists / Conflict",
+    "metaTitle": "Zapier HubSpot Duplicate Contact 409 — Fix Guide",
+    "metaDescription": "Fix Zapier HubSpot 'Contact already exists' 409 conflict errors. Use Create or Update Contact upsert actions, normalize emails, and merge IDs.",
+    "severity": "Medium",
+    "affectedVersions": [
+      "HubSpot by Zapier",
+      "HubSpot CRM API v3"
+    ],
+    "rawErrorSignature": "HTTP 409 Conflict — Contact already exists. Existing ID: 48291042. (Unique property 'email' conflict in HubSpot).",
+    "rootCause": "The Zap used 'Create Contact' instead of 'Create or Update Contact', raced two simultaneous submissions for the same email address, or passed uppercase/whitespace email formatting that slipped past an earlier Find step.",
+    "quickFixSummary": "Switch the HubSpot action to 'Create or Update Contact', normalize emails to trimmed lowercase before lookup, and add a short Delay After Queue if duplicate form submits arrive simultaneously.",
+    "fixSteps": [
+      {
+        "stepNumber": 1,
+        "title": "Replace 'Create Contact' With 'Create or Update Contact'",
+        "details": "Open the HubSpot action in Zap Editor and change the Action Event from 'Create Contact' to 'Create or Update Contact'. HubSpot natively upserts on the unique email property with zero 409 conflicts.",
+        "commandOrSnippet": "HubSpot Action Event: Create or Update Contact (Key: Contact Email)",
+        "language": "bash"
+      },
+      {
+        "stepNumber": 2,
+        "title": "Normalize Email Case & Whitespace Before Upsert",
+        "details": "Insert a Formatter (Text -> Lowercase + Trim Whitespace) or tiny Code step so `Jane@Acme.com ` always matches `jane@acme.com` cleanly.",
+        "commandOrSnippet": "const email = String(inputData.email || '').trim().toLowerCase();\noutput = { email };",
+        "language": "javascript"
+      },
+      {
+        "stepNumber": 3,
+        "title": "Prevent Simultaneous Duplicate Webhook Races",
+        "details": "When users double-click a landing-page submit button, two identical webhooks fire milliseconds apart. Add 'Delay After Queue' (1–2 seconds) keyed by email or deduplicate inside HubSpot via Custom Request batch/upsert.",
+        "commandOrSnippet": "{\n  \"properties\": {\n    \"email\": \"jane@acme.com\",\n    \"firstname\": \"Jane\",\n    \"lastname\": \"Doe\"\n  }\n}",
+        "language": "json"
+      },
+      {
+        "stepNumber": 4,
+        "title": "Check Secondary Email / Unique Custom Property Collisions",
+        "details": "If 409 persists despite using Create or Update Contact, verify whether another unique custom property (e.g., External User ID or Secondary Email) belongs to a different Contact record inside HubSpot and merge the duplicates.",
+        "commandOrSnippet": "HubSpot > CRM > Contacts > Search existing ID from 409 error -> Merge duplicates",
+        "language": "bash"
+      }
+    ],
+    "preventionTips": [
+      "Always prefer Upsert ('Create or Update') CRM actions over plain 'Create' actions in automated pipelines.",
+      "Normalize email addresses to lowercase/trimmed strings right after your trigger step.",
+      "Never overwrite populated CRM fields with blank strings—use HubSpot's option to skip empty updates."
+    ],
+    "faqs": [
+      {
+        "question": "Will 'Create or Update Contact' erase existing HubSpot notes or deal history?",
+        "answer": "No. It preserves all timeline notes, deals, emails, and untouched properties—updating only the non-empty fields you map."
+      },
+      {
+        "question": "Why does 409 show an Existing ID that doesn't match the email I searched?",
+        "answer": "That email is likely stored as an Additional (secondary) email address on an already-merged contact record in HubSpot."
+      }
+    ],
+    "relatedSlugs": [
+      "salesforce-zap-unable-to-lock-row",
+      "missing-required-field-error",
+      "zap-looping-infinite-trigger"
+    ],
+    "lastUpdated": "2026-12-19"
+  },
+  {
+    "slug": "zap-filter-stopped-no-match",
+    "platform": "zapier",
+    "errorCode": "Filter Stopped",
+    "title": "Zapier Filter Stopped: Data Did Not Match Conditions Fix",
+    "metaTitle": "Zapier Filter Stopped No Match — Fix Conditions",
+    "metaDescription": "Fix Zapier 'Stopped — data did not match filter conditions'. Resolve case sensitivity, text vs number types, boolean mismatches, and AND/OR bugs.",
+    "severity": "Low",
+    "affectedVersions": [
+      "Filter by Zapier",
+      "Paths by Zapier"
+    ],
+    "rawErrorSignature": "Filtered (Stopped): Your Zap would not have continued because the data did not match your filter conditions.",
+    "rootCause": "A filter rule compared the wrong field type (Text vs Number), tripped on case-sensitive `Exactly matches`, confused `AND` vs `OR` grouping, or received a slightly formatted string (e.g., `\"$100.00\"` instead of `100`).",
+    "quickFixSummary": "Open the stopped run in Zap History, compare the actual received string/type against every rule, replace strict `Exactly matches` with normalized lowercase checks or `Contains`, and fix AND/OR logic.",
+    "fixSteps": [
+      {
+        "stepNumber": 1,
+        "title": "Compare Exact Runtime Value Against Filter Rule",
+        "details": "Open the Filtered run in Zap History, expand the Filter step, and inspect the exact left-hand value received (watch for hidden spaces, currency symbols, capitalization, or `true` vs `True`).",
+        "commandOrSnippet": "{\n  \"rule\": \"amount (Number) Greater than 50\",\n  \"actual_value\": \"$120.00\",\n  \"why_failed\": \"Currency symbol '$' prevents numeric comparison -> strip non-digits first\"\n}",
+        "language": "json"
+      },
+      {
+        "stepNumber": 2,
+        "title": "Normalize Strings & Strip Currency Symbols Before Filtering",
+        "details": "Use Formatter (Numbers -> Format Currency or Text -> Lowercase/Trim) or a quick Code step to produce clean values before the Filter runs.",
+        "commandOrSnippet": "const cleanAmount = Number(String(inputData.amount || '0').replace(/[^0-9.-]/g, ''));\nconst cleanStatus = String(inputData.status || '').trim().toLowerCase();\noutput = { cleanAmount, cleanStatus };",
+        "language": "javascript"
+      },
+      {
+        "stepNumber": 3,
+        "title": "Audit AND vs OR Grouping Logic Carefully",
+        "details": "In Zapier Filters, putting multiple conditions in separate 'OR' blocks accepts any single matching condition, whereas 'AND' requires ALL conditions in that block to pass simultaneously.",
+        "commandOrSnippet": "Block 1: (status Contains 'paid') AND (total Greater than 0)\nOR Block 2: (plan Exactly matches 'enterprise')",
+        "language": "bash"
+      },
+      {
+        "stepNumber": 4,
+        "title": "Re-test With Real Historical Run Data",
+        "details": "Load the actual stopped record from Zap History (or pull fresh trigger samples) inside the Zap Editor to verify the green 'Your Zap would have continued' confirmation before publishing.",
+        "commandOrSnippet": "Zap Editor > Filter Step > Test step -> Confirm green checkmark",
+        "language": "bash"
+      }
+    ],
+    "preventionTips": [
+      "Prefer `(Text) Contains` or normalized lowercase comparison over fragile exact-case string matches.",
+      "Always check boolean strings carefully (`true`, `yes`, `1`) by logging a real sample trigger first.",
+      "Name each Filter and Path step clearly (e.g., 'Only Paid US Orders > $50') so teammates understand the rule instantly."
+    ],
+    "faqs": [
+      {
+        "question": "Is 'Filter Stopped' an error or a bug in Zapier?",
+        "answer": "Not always—a Filter stopping non-matching records is normal behavior. It only needs fixing when valid records you expected to pass are mistakenly blocked."
+      },
+      {
+        "question": "Do filtered runs count against my Zapier task limit?",
+        "answer": "No. Filter steps themselves (and any stopped runs) use 0 paid tasks."
+      }
+    ],
+    "relatedSlugs": [
+      "missing-required-field-error",
+      "zap-looping-infinite-trigger",
+      "google-sheets-row-limit-or-formatting"
+    ],
+    "lastUpdated": "2026-12-19"
+  },
+  {
+    "slug": "zap-looping-infinite-trigger",
+    "platform": "zapier",
+    "errorCode": "Infinite Loop",
+    "title": "Zapier Infinite Loop Trigger Error (Duplicate Task Spike)",
+    "metaTitle": "Zapier Infinite Loop Trigger Fix — Stop Task Spike",
+    "metaDescription": "Stop Zapier infinite loops and duplicate task spikes immediately. Break circular triggers with filter tags, updated-by guards, and Storage dedup.",
+    "severity": "Critical",
+    "affectedVersions": [
+      "Zapier All Plans",
+      "Two-Way CRM / Sheet / Notion / Airtable Syncs"
+    ],
+    "rawErrorSignature": "Loop warning: Rapid spike of identical Zap runs (Zap A triggers Zap B, or 'Updated Record' re-triggers itself continuously, draining monthly task quota).",
+    "rootCause": "A Zap updates the exact record/object that triggers it (or Zap A and Zap B sync two apps bidirectionally without an origin tag), causing an endless feedback loop that consumes thousands of tasks in minutes.",
+    "quickFixSummary": "Immediately turn OFF both Zaps, add a dedicated `Synced by Zapier` flag or `Last Updated By` Filter guard to ignore self-generated updates, and verify deduplication before turning back ON.",
+    "fixSteps": [
+      {
+        "stepNumber": 1,
+        "title": "Immediately Pause Affected Zaps to Stop Task Drain",
+        "details": "Toggle OFF the looping Zap (and any paired reverse-sync Zap) inside Zapier Dashboard immediately. Note the exact timestamps and record IDs duplicating inside Zap History.",
+        "commandOrSnippet": "Zapier Dashboard > Toggle Loop Zap(s) OFF immediately",
+        "language": "bash"
+      },
+      {
+        "stepNumber": 2,
+        "title": "Filter Out Updates Made by the Integration User",
+        "details": "Add a Filter step immediately after the trigger checking `Last Modified By` or `Source` so updates written by Zapier's dedicated integration account never re-trigger the same Zap.",
+        "commandOrSnippet": "Filter Rule: 'Last Modified By Email' -> (Text) Does not exactly match -> 'integrations@company.com'",
+        "language": "bash"
+      },
+      {
+        "stepNumber": 3,
+        "title": "Use a Boolean Sync Flag or Hash Check in Code",
+        "details": "For two-way syncs between two CRMs/databases, compare a content hash or boolean `Skip_Sync` marker stored in Zapier Storage / destination record so unchanged mirrored writes stop instantly.",
+        "commandOrSnippet": "const crypto = require('crypto');\nconst payloadHash = crypto\n  .createHash('sha256')\n  .update(`${inputData.name}|${inputData.status}|${inputData.amount}`)\n  .digest('hex')\n  .slice(0, 16);\n\noutput = {\n  payloadHash,\n  isSameAsLast: payloadHash === inputData.last_synced_hash\n};",
+        "language": "javascript"
+      },
+      {
+        "stepNumber": 4,
+        "title": "Test With 1 Single Controlled Record Before Re-enabling",
+        "details": "Re-enable ONE Zap at a time, edit a single test record, and watch Zap History for 2 full polling cycles (5–10 minutes) to confirm strictly 1 run executes before restoring full sync.",
+        "commandOrSnippet": "1 Edit -> Watch Zap History 10 min -> Confirm strictly 1 execution (0 bounces)",
+        "language": "bash"
+      }
+    ],
+    "preventionTips": [
+      "Always connect two-way Zaps with a dedicated bot/service email so 'Updated By != Bot Email' works reliably.",
+      "Prefer dedicated two-way sync tools (or database-level triggers) over chained 'Record Updated' Zaps.",
+      "Configure Zapier usage alerts (50% / 80% task quota) to catch unexpected spikes before hitting monthly caps."
+    ],
+    "faqs": [
+      {
+        "question": "Does Zapier refund tasks burned by an accidental infinite loop?",
+        "answer": "Often no automatically, though contacting Zapier Support immediately after stopping the loop can sometimes help on severe unintentional spikes."
+      },
+      {
+        "question": "Can a single Zap trigger itself?",
+        "answer": "Yes! Using 'New or Updated Record' as a trigger and updating that exact same record at the end of the Zap creates an immediate self-loop unless filtered."
+      }
+    ],
+    "relatedSlugs": [
+      "zap-turned-off-high-error-rate",
+      "rate-limit-exceeded-429",
+      "zap-filter-stopped-no-match"
+    ],
+    "lastUpdated": "2026-12-19"
   },
   {
     "slug": "auth-expired-token-revoked",
     "platform": "zapier",
-    "errorCode": "AuthExpired",
-    "title": "Zapier Authentication Expired / Refresh Token Revoked",
-    "metaTitle": "Zapier Auth Expired Fix (2026) — Reconnect Account",
-    "metaDescription": "Fix Zapier Authentication Expired: Reconnect your account. Resolve OAuth 2.0 token revocations and password reset disconnections.",
+    "errorCode": "invalid_grant",
+    "title": "Zapier Connection Error: invalid_grant (Reconnect Required)",
+    "metaTitle": "Zapier invalid_grant OAuth Error — Reconnect Fix",
+    "metaDescription": "Fix Zapier invalid_grant and expired OAuth refresh token errors. Resolve Google/QuickBooks/CRM disconnects, password resets, and replay runs.",
     "severity": "High",
     "affectedVersions": [
-      "Zapier App Connections"
+      "Zapier App Connections (OAuth 2.0)",
+      "Google Workspace / QuickBooks / Microsoft / Slack"
     ],
-    "rawErrorSignature": "Authentication expired: The access credentials for this app account have expired or were revoked by the partner service. Please reconnect your account.",
-    "rootCause": "The connected service's OAuth refresh token expired (common with Google, QuickBooks, and Facebook after 60–180 days) or password/permission changes revoked active sessions.",
-    "quickFixSummary": "Navigate to Zapier > Apps, click Reconnect next to the flagged connection, authenticate with administrative credentials, and replay halted runs.",
+    "rawErrorSignature": "Authentication expired (invalid_grant): Token has been expired or revoked. Please reconnect your account in Zapier.",
+    "rootCause": "The partner app's OAuth 2.0 refresh token expired or was revoked—commonly due to a user password reset, MFA security policy enforcement, Google Cloud app left in 'Testing' mode (7-day expiry), or revoked third-party app access.",
+    "quickFixSummary": "Reconnect the flagged account under Zapier > Apps > Connections using a dedicated service account, publish any Google OAuth app out of Testing mode, and bulk replay halted runs.",
     "fixSteps": [
       {
         "stepNumber": 1,
-        "title": "Reconnect Account in Zapier Apps Manager",
-        "details": "Go to https://zapier.com/app/connections, find the service showing 'Needs Reconnection', click the three dots, and select 'Reconnect'. Complete the provider login dialog."
+        "title": "Reconnect the App Inside Zapier Connections Manager",
+        "details": "Open https://zapier.com/app/connections, filter by 'Needs Reconnection', click the three-dot menu > Reconnect, and sign in with the administrative account holding full permissions.",
+        "commandOrSnippet": "Zapier > Apps > My Apps > [App Name] > Reconnect > Verify 'Test Connection' = Success",
+        "language": "bash"
       },
       {
         "stepNumber": 2,
-        "title": "Bulk Replay Halted Zap Runs",
-        "details": "After successful re-authentication, navigate to Zap History, filter by 'Stopped / Errored', and select 'Rerun all' to clear the backlog."
+        "title": "Check Google Cloud OAuth 7-Day Expiry ('Testing' Status)",
+        "details": "If connecting a custom Google OAuth app, leaving its consent screen in 'Testing' mode forces refresh tokens to expire strictly every 7 days. Switch Publishing Status to 'In Production' (or Internal for Workspace orgs).",
+        "commandOrSnippet": "Google Cloud Console > APIs & Services > OAuth consent screen > Publishing status: In production",
+        "language": "bash"
+      },
+      {
+        "stepNumber": 3,
+        "title": "Verify Account Security Policies & App Access",
+        "details": "Confirm your IT admin did not revoke Zapier under Google Security > Third-party access, Microsoft Entra ID Enterprise Apps, or Salesforce Connected Apps session policies.",
+        "commandOrSnippet": "{\n  \"error\": \"invalid_grant\",\n  \"error_description\": \"Token has been expired or revoked.\"\n}",
+        "language": "json"
+      },
+      {
+        "stepNumber": 4,
+        "title": "Bulk Replay Halted Runs After Re-authentication",
+        "details": "Once the connection displays green Active status, open Zap History, filter by Errored/Halted for the affected timeframe, and click Replay to flush every queued record without losing data.",
+        "commandOrSnippet": "Zap History > Filter: Halted / Errored -> Select All -> Replay",
+        "language": "bash"
       }
     ],
     "preventionTips": [
-      "Use dedicated service accounts (e.g. integrations@company.com) rather than personal employee accounts whose passwords frequently rotate.",
-      "Ensure MFA security policies do not enforce 7-day token revocations on machine-to-machine connected apps."
+      "Always authorize critical Zaps using a dedicated service account (integrations@company.com) rather than personal employee logins.",
+      "Do not enforce aggressive 7-day OAuth session revocation policies on dedicated automation accounts.",
+      "Test reconnections proactively after any company-wide password reset or SSO migration."
     ],
     "faqs": [
       {
-        "question": "Will re-authenticating modify my Zap configuration steps?",
-        "answer": "No. Your field mappings, filters, and step logic remain intact. Re-authentication only refreshes the underlying OAuth secret tokens."
+        "question": "Will reconnecting an app break my existing Zap field mappings?",
+        "answer": "No. Reconnecting updates only the OAuth secret tokens while keeping every trigger, filter, and field mapping intact."
+      },
+      {
+        "question": "Why does Google Workspace disconnect my Zapier connection every single week?",
+        "answer": "Either your Google Workspace Admin enforces 7-day session control on third-party apps, or a custom OAuth consent screen is still set to 'Testing' instead of 'In Production'."
       }
     ],
     "relatedSlugs": [
-      "rate-limit-exceeded-429",
-      "trigger-partner-timed-out"
+      "zap-halted-401-unauthorized",
+      "zap-403-forbidden-permission-denied",
+      "zap-turned-off-high-error-rate"
     ],
-    "lastUpdated": "2026-12-18"
+    "lastUpdated": "2026-12-19"
   }
 ]
