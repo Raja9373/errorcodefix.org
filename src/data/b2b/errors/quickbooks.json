@@ -63,165 +63,1440 @@
     "lastUpdated": "2026-12-18"
   },
   {
-    "slug": "error-3371-11118",
+    "slug": "error-6000-77",
     "platform": "quickbooks",
-    "errorCode": "Error 3371, Status Code 11118",
-    "title": "QuickBooks Error 3371, 11118 License Initialization Fault",
-    "metaTitle": "QuickBooks Error 3371, 11118 Fix (2026) — License Guide",
-    "metaDescription": "Fix QuickBooks Error 3371, Status Code 11118. Recreate the EntitlementDataStore.ecml file and repair Microsoft MSXML dependencies in minutes.",
-    "severity": "High",
+    "errorCode": "Error -6000, -77",
+    "title": "QuickBooks Error -6000, -77 Company File Folder Permission",
+    "metaTitle": "QuickBooks Error -6000, -77 Fix — Folder Permissions",
+    "metaDescription": "Fix QuickBooks Error -6000, -77 by repairing NTFS folder permissions, renaming .ND/.TLG files, and resetting Database Server Manager access.",
+    "severity": "Critical",
     "affectedVersions": [
-      "QuickBooks Desktop Pro / Premier 2020–2026",
-      "QuickBooks Enterprise 20.0–26.0"
+      "QuickBooks Desktop Pro 2021–2026",
+      "QuickBooks Premier 2021–2026",
+      "QuickBooks Enterprise Solutions 21.0–26.0",
+      "Windows 10/11 & Windows Server 2019–2025"
     ],
-    "rawErrorSignature": "Could not initialize license properties. [Error 3371, Status Code -11118] QuickBooks could not load the license data. This may be caused by missing or damaged files.",
-    "rootCause": "The encrypted EntitlementDataStore.ecml registration file is corrupted, or essential Windows components (Microsoft MSXML or .NET Framework) required for license decryption have failed.",
-    "quickFixSummary": "Delete the damaged EntitlementDataStore.ecml file from C:\\ProgramData\\Intuit\\Entitlement Client\\v8, relaunch QuickBooks, and re-enter your valid product registration key.",
+    "rawErrorSignature": "An error occurred when QuickBooks tried to access the company file. Please try again. (-6000, -77) You do not have sufficient permissions to access the specified folder.",
+    "rootCause": "The company file is stored on an external drive or network share with restricted NTFS/SMB permissions, or the QBDataServiceUserXX account cannot write temporary lock files inside the company file directory.",
+    "quickFixSummary": "Grant Full Control to QBDataServiceUserXX on the shared company folder, rename .ND/.TLG files, and run QuickBooks File Doctor with a fresh Database Server Manager scan.",
     "fixSteps": [
       {
         "stepNumber": 1,
-        "title": "Close All Active QuickBooks Processes",
-        "details": "Press Ctrl + Shift + Esc to open Task Manager. Select Details, sort by Name, and terminate QBW32.exe, QBDBMgrN.exe, and qbupdate.exe.",
-        "commandOrSnippet": "taskkill /F /IM QBW32.exe /T\ntaskkill /F /IM QBDBMgrN.exe /T",
-        "language": "cmd"
+        "title": "Grant Full Control NTFS Permissions to QBDataServiceUserXX",
+        "details": "On the host server, open an elevated PowerShell prompt and grant Full Control (OI)(CI)F permissions to the QuickBooks database service account and Administrators on the folder housing the .QBW file. Replace the path and XX suffix with your QuickBooks version (e.g., QBDataServiceUser34 for 2024).",
+        "commandOrSnippet": "$folder = \"C:\\QBCompanyFiles\"\nicacls $folder /grant \"QBDataServiceUser34:(OI)(CI)F\" /T\nicacls $folder /grant \"Administrators:(OI)(CI)F\" /T",
+        "language": "powershell"
       },
       {
         "stepNumber": 2,
-        "title": "Delete EntitlementDataStore.ecml",
-        "details": "Press Win + R, type C:\\ProgramData\\Intuit\\Entitlement Client\\v8 (or v6/v7 depending on installed edition), and press Enter. Locate and delete the file named EntitlementDataStore.ecml.",
-        "commandOrSnippet": "Remove-Item -Path \"C:\\ProgramData\\Intuit\\Entitlement Client\\v*\\EntitlementDataStore.ecml\" -Force",
+        "title": "Confirm Windows Share Permissions Include Authenticated Users",
+        "details": "Open the company folder Properties > Sharing > Advanced Sharing > Permissions. Add Authenticated Users (or your accounting security group) with Full Control enabled, because Windows enforces the most restrictive intersection between Share and NTFS permissions.",
+        "commandOrSnippet": "Grant-SmbShareAccess -Name \"QBCompanyFiles\" -AccountName \"Authenticated Users\" -AccessRight Full -Force",
         "language": "powershell"
       },
       {
         "stepNumber": 3,
-        "title": "Relaunch QuickBooks and Re-register",
-        "details": "Open QuickBooks as Administrator. The registration wizard will initialize a clean entitlement store. Enter your Product Number and License Number to complete validation."
+        "title": "Rename Stale .ND and .TLG Configuration Files",
+        "details": "Ensure all users close QuickBooks. Open Command Prompt inside the company folder on the host server and rename the matching .ND and .TLG files so QuickBooks builds clean network descriptor files on next launch.",
+        "commandOrSnippet": "cd /d \"C:\\QBCompanyFiles\"\nren \"*.qbw.nd\" \"*.qbw.nd.old\"\nren \"*.qbw.tlg\" \"*.qbw.tlg.old\"",
+        "language": "cmd"
+      },
+      {
+        "stepNumber": 4,
+        "title": "Re-scan the Company Folder in QuickBooks Database Server Manager",
+        "details": "Open QuickBooks Tool Hub > Network Issues > QuickBooks Database Server Manager on the server. Browse to the company folder, click Start Scan to reset permissions and regenerate .ND files, then restart the QuickBooksDBXX service.",
+        "commandOrSnippet": "Get-Service -Name \"QuickBooksDB*\" | Restart-Service -Force -PassThru",
+        "language": "powershell"
+      },
+      {
+        "stepNumber": 5,
+        "title": "Avoid External USB Drives and Verify UNC Path Access",
+        "details": "If the .QBW file sits on an external USB drive or mapped drive letter with dropped credentials, move it to a local server NTFS volume and open it via its UNC path (\\\\SERVERNAME\\QBCompanyFiles\\Company.qbw) rather than a mapped drive letter.",
+        "commandOrSnippet": "Test-Path \"\\\\QB-SERVER-01\\QBCompanyFiles\\Company.qbw\"",
+        "language": "powershell"
       }
     ],
     "preventionTips": [
-      "Always install Windows Updates before performing a major QuickBooks Desktop release migration.",
-      "Ensure third-party endpoint security software does not quarantine the Intuit Entitlement Client folder.",
-      "Keep an offline copy of your License Key and Product Code stored securely in your password manager."
+      "Store QuickBooks company files exclusively on internal NTFS volumes on the host server, never on external drives or NAS boxes without native QBDBMgrN support.",
+      "Always open network-hosted company files using UNC paths (\\\\Server\\Share\\File.qbw) to avoid mapped drive letter permission mismatches.",
+      "Audit folder permissions after major Windows feature updates, which can reset inherited security descriptors on shared directories."
     ],
     "faqs": [
       {
-        "question": "Will deleting EntitlementDataStore.ecml delete my company file or accounts?",
-        "answer": "No. The ECML file contains only software registration and seat licensing data. Your financial transactions and company files remain completely untouched."
+        "question": "Why does Error -6000, -77 appear right after moving my company file to a new server?",
+        "answer": "Copying a .QBW file to a new machine strips the old server's QBDataServiceUserXX NTFS ACLs. Granting Full Control to the new version's QBDataServiceUserXX account and rescanning with Database Server Manager fixes it."
       },
       {
-        "question": "What should I do if Error 3371 reappears immediately after rebooting?",
-        "answer": "Re-register Microsoft MSXML components by running 'regsvr32.exe msxml6.dll' in an elevated Command Prompt or use the QuickBooks Install Diagnostic Tool from the Tool Hub."
+        "question": "Does renaming .ND and .TLG files affect my financial transactions?",
+        "answer": "No. Your ledger data resides inside the .QBW file. Renaming .ND and .TLG forces QuickBooks to recreate clean network descriptor and fresh transaction log files."
+      },
+      {
+        "question": "Can I fix Error -6000, -77 by running QuickBooks as Administrator?",
+        "answer": "Running as Administrator can bypass temporary local user UAC restrictions for testing, but multi-user mode requires proper NTFS and SMB Share permissions for QBDataServiceUserXX."
       }
     ],
     "relatedSlugs": [
       "error-6000-83",
-      "error-h202"
+      "error-6177-0",
+      "error-6123-0"
     ],
-    "lastUpdated": "2026-12-18"
+    "lastUpdated": "2026-12-19"
   },
   {
     "slug": "error-h202",
     "platform": "quickbooks",
     "errorCode": "Error H202",
-    "title": "QuickBooks Error H202 Multi-User Network Connection Blocked",
-    "metaTitle": "QuickBooks Error H202 Fix (2026) — Multi-User Guide",
-    "metaDescription": "Fix QuickBooks Error H202 in multi-user mode. Resolve server IP handshake failures, open inbound firewall ports, and repair DNS hosting.",
+    "title": "QuickBooks Error H202 Multi-User Hosting Connection Blocked",
+    "metaTitle": "QuickBooks Error H202 Fix — Multi-User Connection",
+    "metaDescription": "Fix QuickBooks Error H202 in multi-user mode. Open firewall ports 8019 and 55378-55382, restart QuickBooksDBXX, and fix hosts file DNS.",
     "severity": "Critical",
     "affectedVersions": [
-      "QuickBooks Desktop Pro / Premier / Enterprise 2021–2026"
+      "QuickBooks Desktop Pro 2021–2026",
+      "QuickBooks Premier 2021–2026",
+      "QuickBooks Enterprise Solutions 21.0–26.0",
+      "Windows 10/11 & Windows Server 2019–2025"
     ],
     "rawErrorSignature": "This company file is on another computer, and QuickBooks needs some help connecting. Here's how to fix this: (Error code H202).",
-    "rootCause": "Workstations cannot establish TCP/IP communication with the QuickBooks Database Server Manager on the host server due to firewall port blocks, DNS resolution failure, or conflicting hosting configurations.",
-    "quickFixSummary": "Verify that multi-user hosting is enabled ONLY on the server, add server IP and hostname to the workstation hosts file, and open inbound firewall ports 8019 and 55378-55382.",
+    "rootCause": "Workstations cannot establish TCP/IP communication with the QuickBooks Database Server Manager (QBDBMgrN.exe) on the host server due to blocked firewall ports, stale DNS/hosts resolution, stopped QuickBooksDBXX services, or multiple machines attempting to host multi-user mode.",
+    "quickFixSummary": "Disable multi-user hosting on all workstations, restart QuickBooksDBXX and QBCFMonitorService on the host server, open required TCP firewall ports, and verify hostname resolution in the Windows hosts file.",
     "fixSteps": [
       {
         "stepNumber": 1,
-        "title": "Verify Hosting Mode on Workstations",
-        "details": "Open QuickBooks on each workstation (not the host server). Go to File > Utilities. If you see 'Stop Hosting Multi-User Access', click it to turn off hosting. If you see 'Host Multi-User Access', leave it alone. Hosting must be enabled ONLY on the designated host server.",
+        "title": "Disable Multi-User Hosting on Every Workstation",
+        "details": "Open QuickBooks on each client workstation (not the host server) and navigate to File > Utilities. If 'Stop Hosting Multi-User Access' is displayed, click it and confirm. Only the dedicated host server holding the .QBW file should have hosting enabled.",
         "commandOrSnippet": "File > Utilities > Stop Hosting Multi-User Access",
         "language": "text"
       },
       {
         "stepNumber": 2,
-        "title": "Test Network Ping and Add Server to Windows Hosts File",
-        "details": "On the client workstation, open Command Prompt and ping your host server by name. If the IP address does not match or drops packets, edit C:\\Windows\\System32\\drivers\\etc\\hosts as Administrator and append your host server IP and name.",
-        "commandOrSnippet": "192.168.1.100    QB-SERVER-01",
-        "language": "text"
+        "title": "Restart QuickBooksDBXX and QBCFMonitorService on the Host",
+        "details": "On the host server, verify both QuickBooksDBXX and QBCFMonitorService are set to Automatic startup and currently running. If stopped, start or restart them using an elevated PowerShell prompt.",
+        "commandOrSnippet": "Set-Service -Name \"QBCFMonitorService\" -StartupType Automatic\nGet-Service -Name \"QuickBooksDB*\",\"QBCFMonitorService\" | Restart-Service -Force -Verbose",
+        "language": "powershell"
       },
       {
         "stepNumber": 3,
-        "title": "Configure Inbound Windows Firewall Rules on Host Server",
-        "details": "On the host server, open Windows Defender Firewall with Advanced Security. Create a new Inbound Rule allowing TCP traffic on ports 8019, 56728, and 55378-55382 for Domain and Private profiles.",
-        "commandOrSnippet": "netsh advfirewall firewall add rule name=\"QuickBooks DB Ports\" dir=in action=allow protocol=TCP localport=8019,56728,55378-55382",
+        "title": "Allow QuickBooks TCP Ports Through Windows Defender Firewall",
+        "details": "Create an inbound TCP rule on the host server covering port 8019 (QBCFMonitorService), dynamic database port 56728, and the version-specific QuickBooks port range 55378-55382 for Private and Domain profiles. Repeat on workstations if strict local outbound rules exist.",
+        "commandOrSnippet": "netsh advfirewall firewall add rule name=\"QuickBooks DB Inbound\" dir=in action=allow protocol=TCP localport=8019,56728,55378-55382 profile=domain,private",
+        "language": "cmd"
+      },
+      {
+        "stepNumber": 4,
+        "title": "Verify Server Reachability and Update Windows Hosts File",
+        "details": "From the affected workstation, ping the host server by NetBIOS name (without packets dropped) and verify the resolved IP matches the server's real IPv4 address. If DNS fails or returns a stale lease, append a static mapping to C:\\Windows\\System32\\drivers\\etc\\hosts.",
+        "commandOrSnippet": "ping -n 4 QB-SERVER-01\nipconfig /flushdns\nAdd-Content -Path \"C:\\Windows\\System32\\drivers\\etc\\hosts\" -Value \"`n192.168.1.100`tQB-SERVER-01\"",
+        "language": "powershell"
+      },
+      {
+        "stepNumber": 5,
+        "title": "Test Port 8019 Connectivity and Re-scan .ND File",
+        "details": "Confirm the workstation can complete a TCP handshake on port 8019 with the host server. If Test-NetConnection fails, inspect third-party endpoint firewalls. Once open, rescan the folder in Database Server Manager so the .ND file advertises the correct server IP.",
+        "commandOrSnippet": "Test-NetConnection -ComputerName \"QB-SERVER-01\" -Port 8019",
+        "language": "powershell"
+      }
+    ],
+    "preventionTips": [
+      "Assign a static IPv4 address (or DHCP reservation) to the QuickBooks host server to prevent IP changes from breaking client .ND pointers.",
+      "Connect accounting workstations over wired Gigabit Ethernet rather than Wi-Fi to avoid packet drops that trigger H202 timeouts.",
+      "Keep all workstations on the exact same QuickBooks Desktop release number and maintenance patch level."
+    ],
+    "faqs": [
+      {
+        "question": "What is the difference between QuickBooks Error H202 and Error H505?",
+        "answer": "Error H202 means the client workstation cannot reach the host server database service over the network, while Error H505 specifically indicates a multi-user hosting configuration conflict where another workstation or damaged service is competing to host the file."
+      },
+      {
+        "question": "Why does H202 happen on one workstation while other users connect normally?",
+        "answer": "A single affected workstation almost always points to a local Public network profile, blocked client firewall, stale DNS cache, or multi-user hosting accidentally switched on for that computer."
+      },
+      {
+        "question": "Do I need to open UDP ports as well as TCP ports for Error H202?",
+        "answer": "QuickBooks Database Server Manager communicates over TCP (8019, 56728, and 55378-55382), though allowing ICMP ping makes troubleshooting faster. Adding the TCP inbound rule usually resolves blocked handshakes."
+      }
+    ],
+    "relatedSlugs": [
+      "error-h505",
+      "error-6000-83",
+      "error-6123-0"
+    ],
+    "lastUpdated": "2026-12-19"
+  },
+  {
+    "slug": "error-15241",
+    "platform": "quickbooks",
+    "errorCode": "Error 15241",
+    "title": "QuickBooks Error 15241 Payroll Update FCS Service Disabled",
+    "metaTitle": "QuickBooks Error 15241 Fix — Payroll FCS Service",
+    "metaDescription": "Fix QuickBooks Error 15241 during payroll updates. Enable the Intuit QuickBooks FCS service, verify payroll subscription, and clear stuck updates.",
+    "severity": "High",
+    "affectedVersions": [
+      "QuickBooks Desktop Pro 2021–2026",
+      "QuickBooks Premier 2021–2026",
+      "QuickBooks Enterprise Payroll 21.0–26.0",
+      "Windows 10/11"
+    ],
+    "rawErrorSignature": "Error 15241: The payroll update did not complete successfully. The Intuit QuickBooks FCS service is disabled.",
+    "rootCause": "The Intuit QuickBooks FCS (File Copy Service) background Windows service is disabled or stopped, preventing QuickBooks from downloading and extracting encrypted payroll tax table packages into the installation directory.",
+    "quickFixSummary": "Change the Intuit QuickBooks FCS service Startup type to Manual and start it in Windows Services, then relaunch QuickBooks as Administrator and re-run the payroll update.",
+    "fixSteps": [
+      {
+        "stepNumber": 1,
+        "title": "Close QuickBooks Desktop Processes",
+        "details": "Exit QuickBooks completely and terminate any lingering background update processes so the FCS service can bind cleanly without file locks.",
+        "commandOrSnippet": "taskkill /F /IM QBW32.exe /T\ntaskkill /F /IM qbupdate.exe /T",
+        "language": "cmd"
+      },
+      {
+        "stepNumber": 2,
+        "title": "Enable and Start the Intuit QuickBooks FCS Service",
+        "details": "Open an elevated PowerShell prompt to locate the Intuit QuickBooks FCS service (service name IntuitUpdateService or QBCF/FCS depending on release), set its Startup type to Manual, and start the service immediately.",
+        "commandOrSnippet": "$fcs = Get-Service | Where-Object { $_.DisplayName -like \"*QuickBooks FCS*\" }\nSet-Service -Name $fcs.Name -StartupType Manual\nStart-Service -Name $fcs.Name -Verbose",
+        "language": "powershell"
+      },
+      {
+        "stepNumber": 3,
+        "title": "Verify Service Status in services.msc",
+        "details": "Press Win + R, type services.msc, and confirm Intuit QuickBooks FCS shows Status: Running and Startup Type: Manual. If it fails to start, open its Properties > Log On tab and select Local System account.",
+        "commandOrSnippet": "sc query \"Intuit QuickBooks FCS\"",
+        "language": "cmd"
+      },
+      {
+        "stepNumber": 4,
+        "title": "Reset QuickBooks Updates and Re-download Payroll Tax Table",
+        "details": "Right-click QuickBooks Desktop and choose Run as administrator. Navigate to Employees > Get Payroll Updates > Check 'Download Entire Update' > click Download Latest Update. Wait for the confirmation dialog showing your updated tax table version.",
+        "commandOrSnippet": "Employees > Get Payroll Updates > Download Entire Update",
+        "language": "text"
+      }
+    ],
+    "preventionTips": [
+      "Exclude QuickBooks FCS and qbupdate.exe from Windows startup optimizers or aggressive PC cleaner utilities that disable background services.",
+      "Always run major QuickBooks Desktop payroll tax table updates from a Windows Administrator session.",
+      "Confirm your payroll subscription displays 'Active' under Employees > My Payroll Service > Account/Billing Information before updating."
+    ],
+    "faqs": [
+      {
+        "question": "Should Intuit QuickBooks FCS be set to Automatic or Manual?",
+        "answer": "Intuit recommends setting Intuit QuickBooks FCS to Manual so QuickBooks can invoke it on demand during payroll and maintenance updates without keeping unnecessary resources active."
+      },
+      {
+        "question": "What if Intuit QuickBooks FCS is missing from services.msc?",
+        "answer": "A missing FCS service means the QuickBooks installation is partially damaged. Run the QuickBooks Install Diagnostic Tool from QuickBooks Tool Hub or perform a Clean Install using the clean install utility."
+      }
+    ],
+    "relatedSlugs": [
+      "error-15215",
+      "error-ps077",
+      "error-ps038"
+    ],
+    "lastUpdated": "2026-12-19"
+  },
+  {
+    "slug": "error-15215",
+    "platform": "quickbooks",
+    "errorCode": "Error 15215",
+    "title": "QuickBooks Error 15215 Unable to Verify Digital Signature",
+    "metaTitle": "QuickBooks Error 15215 Fix — Digital Signature Error",
+    "metaDescription": "Fix QuickBooks Error 15215 unable to verify digital signature. Reinstall QBW32.exe certificate, enable TLS 1.2, and resolve update conflicts.",
+    "severity": "High",
+    "affectedVersions": [
+      "QuickBooks Desktop Pro 2020–2026",
+      "QuickBooks Premier 2020–2026",
+      "QuickBooks Enterprise 20.0–26.0",
+      "Windows 10/11"
+    ],
+    "rawErrorSignature": "Error 15215: Unable to verify digital signature. A file you are trying to download cannot be verified.",
+    "rootCause": "QuickBooks cannot validate the Authenticode digital signature on downloaded update files due to a conflicting background application, outdated Windows TLS 1.2 settings, expired root certificates, or launching QuickBooks without Administrator elevation.",
+    "quickFixSummary": "Enable TLS 1.2 in Windows Internet Options, install Intuit's valid digital signature certificate on QBW32.exe, perform a Selective Startup restart if apps conflict, and run QuickBooks as Administrator.",
+    "fixSteps": [
+      {
+        "stepNumber": 1,
+        "title": "Close Conflicting Apps and Launch QuickBooks as Administrator",
+        "details": "Close browsers, backup agents, and antivirus update pop-ups that interfere with HTTPS socket inspection. Right-click the QuickBooks Desktop icon and select Run as administrator before retrying Help > Update QuickBooks Desktop.",
+        "commandOrSnippet": "Start-Process \"C:\\Program Files\\Intuit\\QuickBooks 2024\\QBW32.exe\" -Verb RunAs",
+        "language": "powershell"
+      },
+      {
+        "stepNumber": 2,
+        "title": "Enable TLS 1.2 and Update Internet Options Settings",
+        "details": "Press Win + R, run inetcpl.cpl, and open the Advanced tab. Check 'Use TLS 1.2' and uncheck TLS 1.0/1.1 if legacy policies conflict. You can also enforce TLS 1.2 in the Windows registry for WinINET clients.",
+        "commandOrSnippet": "reg add \"HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Internet Settings\" /v SecureProtocols /t REG_DWORD /d 0x00000800 /f",
+        "language": "cmd"
+      },
+      {
+        "stepNumber": 3,
+        "title": "Install the Intuit Digital Signature Certificate on QBW32.exe",
+        "details": "Navigate to C:\\Program Files\\Intuit\\QuickBooks <year>\\ (or Program Files (x86)), right-click QBW32.exe > Properties > Digital Signatures. Select Intuit in the signature list, click Details > View Certificate > Install Certificate, choose Local Machine > Next, and complete the wizard.",
+        "commandOrSnippet": "Get-AuthenticodeSignature \"C:\\Program Files\\Intuit\\QuickBooks*\\QBW32.exe\" | Format-List Status, SignerCertificate",
+        "language": "powershell"
+      },
+      {
+        "stepNumber": 4,
+        "title": "Reset QuickBooks Update Cache and Use Selective Startup",
+        "details": "In QuickBooks, go to Help > Update QuickBooks Desktop > Update Now, check 'Reset Update', and click Get Updates. If Error 15215 persists, temporarily switch Windows to Selective Startup via msconfig (keeping Load system services checked and hiding Microsoft services) to isolate conflicting software.",
+        "commandOrSnippet": "msconfig",
         "language": "cmd"
       }
     ],
     "preventionTips": [
-      "Reserve DHCP IP addresses or assign static IPs to the host server and all primary accounting workstations.",
-      "Ensure workgroup and domain profiles on the workstation match the server's network configuration.",
-      "Run the QuickBooks Database Server Manager scan whenever company files are relocated."
+      "Keep Windows Root Certificate updates enabled through Windows Update so Intuit's code-signing CA chain stays trusted.",
+      "Avoid running HTTPS SSL-decryption proxies on accounting machines without bypassing *.intuit.com and *.quickbooks.com.",
+      "Download payroll and maintenance updates under an Administrator profile rather than a restricted standard user."
     ],
     "faqs": [
       {
-        "question": "Why does H202 happen on one computer while others connect fine?",
-        "answer": "This indicates a local firewall or DNS resolution issue specifically on that workstation. Flushing DNS and checking network adapter profile (Public vs. Private) resolves it."
+        "question": "Does Error 15215 mean the QuickBooks update file is infected with malware?",
+        "answer": "Not usually. It typically means Windows could not validate the Intuit signature certificate because of TLS/certificate store drift or another background process blocking signature verification."
       },
       {
-        "question": "Can Wi-Fi connections cause Error H202?",
-        "answer": "Yes. Intuit strongly recommends dedicated Gigabit Ethernet cables for multi-user QuickBooks, as minor wireless packet latency can trigger H202 dropouts."
+        "question": "Can I switch back to Normal Startup after updating in Selective Startup?",
+        "answer": "Yes. Once the QuickBooks maintenance and payroll updates succeed, immediately reopen msconfig, select Normal Startup, and restart your computer."
       }
     ],
     "relatedSlugs": [
-      "error-6000-83",
-      "error-6123-0"
+      "error-15241",
+      "error-ps077",
+      "error-1904"
     ],
-    "lastUpdated": "2026-12-18"
+    "lastUpdated": "2026-12-19"
   },
   {
     "slug": "error-6123-0",
     "platform": "quickbooks",
     "errorCode": "Error 6123, 0",
     "title": "QuickBooks Error 6123, 0 Lost Connection to Company File",
-    "metaTitle": "QuickBooks Error 6123, 0 Fix (2026) — Connection Lost",
-    "metaDescription": "Fix QuickBooks Error 6123, 0 when opening or restoring company files. Resolve McAfee/antivirus locks and domain user authentication drops.",
+    "metaTitle": "QuickBooks Error 6123, 0 Fix — Database Connection",
+    "metaDescription": "Fix QuickBooks Error 6123, 0 when opening or restoring company files. Repair database server locks, antivirus blocks, and damaged Windows profiles.",
     "severity": "High",
     "affectedVersions": [
-      "QuickBooks Desktop 2020–2026"
+      "QuickBooks Desktop Pro 2020–2026",
+      "QuickBooks Premier 2020–2026",
+      "QuickBooks Enterprise 20.0–26.0",
+      "Windows 10/11 & Windows Server 2019–2025"
     ],
-    "rawErrorSignature": "We're sorry, but QuickBooks can't open your company file. We'll try to fix the problem... (Error codes: 6123, 0).",
-    "rootCause": "Third-party antivirus or firewall software abruptly severed the connection between the QuickBooks client process and the Database Server Manager, or your Windows user account lacks permission to authenticate across the domain.",
-    "quickFixSummary": "Temporarily disable active antivirus network inspection, run QuickBooks File Doctor, or create a fresh Windows local administrator account.",
+    "rawErrorSignature": "We're sorry, but QuickBooks can't open your company file. We'll try to fix the problem. If the problem persists, please contact support. (Error codes: 6123, 0).",
+    "rootCause": "The QuickBooks client process lost its active session with the QuickBooks Database Server Manager (QBDBMgrN.exe) due to third-party antivirus/firewall packet inspection, corrupted .ND/.TLG descriptor files, restoring a backup over a network path, or a damaged Windows user profile.",
+    "quickFixSummary": "Exclude QuickBooks executables in your antivirus, rename .ND and .TLG files, restart QuickBooksDBXX, run QuickBooks File Doctor, and restore backups from a local C:\\ drive path.",
     "fixSteps": [
       {
         "stepNumber": 1,
-        "title": "Whitelist QuickBooks Executables in Antivirus",
-        "details": "Open your security software (McAfee, Norton, Bitdefender, or Windows Defender). Add exclusions for QBW32.exe, QBDBMgrN.exe, and your company file folder path (e.g. C:\\Users\\Public\\Documents\\Intuit\\QuickBooks\\Company Files)."
+        "title": "Whitelist QuickBooks Processes and Folder in Windows Defender/Antivirus",
+        "details": "Add exclusions in your endpoint security software (McAfee, Norton, Bitdefender, or Windows Defender) for QBW32.exe, QBDBMgrN.exe, and your company file directory so real-time scanners cannot sever active database handles.",
+        "commandOrSnippet": "Add-MpPreference -ExclusionPath \"C:\\QBCompanyFiles\"\nAdd-MpPreference -ExclusionProcess \"QBW32.exe\",\"QBDBMgrN.exe\",\"QBCFMonitorService.exe\"",
+        "language": "powershell"
       },
       {
         "stepNumber": 2,
-        "title": "Repair Network with QuickBooks File Doctor",
-        "details": "Open the official QuickBooks Tool Hub, click Company File Issues, and select Run QuickBooks File Doctor. Choose your company file from the drop-down menu, check 'Check your file and network', and let the scan complete."
+        "title": "Rename .ND and .TLG Descriptor Files on the Host",
+        "details": "Close QuickBooks on every workstation. On the host server, rename the matching .ND and .TLG files adjacent to your .QBW file to .old so QuickBooks builds clean connection descriptors on reload.",
+        "commandOrSnippet": "ren \"CompanyFile.qbw.nd\" \"CompanyFile.qbw.nd.old\"\nren \"CompanyFile.qbw.tlg\" \"CompanyFile.qbw.tlg.old\"",
+        "language": "cmd"
       },
       {
         "stepNumber": 3,
-        "title": "Restore Backup to a Clean Directory",
-        "details": "If opening a backup file (.QBB) fails with 6123, copy the backup file directly to your local C:\\ drive rather than a flash drive or network path before running the restore wizard."
+        "title": "Restart QuickBooks Database Server Manager Service",
+        "details": "Restart the QuickBooksDBXX service on the host server to clear orphaned TCP locks left behind by dropped client sessions.",
+        "commandOrSnippet": "Get-Service -Name \"QuickBooksDB*\" | Restart-Service -Force -Verbose",
+        "language": "powershell"
+      },
+      {
+        "stepNumber": 4,
+        "title": "Copy Backup (.QBB) Locally Before Restoring",
+        "details": "If Error 6123, 0 occurs while restoring a backup file, copy the .QBB directly from a USB drive or network share to C:\\QBTemp\\ first, then open QuickBooks > File > Open or Restore Company > Restore a backup copy from the local path.",
+        "commandOrSnippet": "New-Item -ItemType Directory -Path \"C:\\QBTemp\" -Force\nCopy-Item \"D:\\Backups\\CompanyBackup.qbb\" -Destination \"C:\\QBTemp\\\"",
+        "language": "powershell"
+      },
+      {
+        "stepNumber": 5,
+        "title": "Test With a Fresh Local Windows Administrator Account",
+        "details": "If QuickBooks File Doctor reports no network errors and the error still appears, create a temporary local Windows Administrator profile and launch QuickBooks inside it to rule out corrupted user registry keys.",
+        "commandOrSnippet": "net user QBAdminTest StrongPass123! /add\nnet localgroup Administrators QBAdminTest /add",
+        "language": "cmd"
       }
     ],
     "preventionTips": [
-      "Never restore company files directly from USB flash drives or mapped cloud drives.",
-      "Keep QuickBooks Tool Hub installed on all bookkeeping administrator machines for instant diagnosis."
+      "Never restore .QBB backup files directly over Wi-Fi, VPN, or external USB flash drives.",
+      "Keep QuickBooks Tool Hub installed on the host server for rapid Database Server Manager rescans and File Doctor checks.",
+      "Configure antivirus exclusions for .QBW, .QBB, .ND, and .TLG file extensions on all accounting systems."
     ],
     "faqs": [
       {
-        "question": "Can a damaged Windows user profile cause Error 6123, 0?",
-        "answer": "Yes. If the current Windows user profile has corrupted registry keys, creating a new local Windows Administrator user and opening QuickBooks under that profile resolves the error."
+        "question": "Can antivirus software like McAfee or Norton trigger QuickBooks Error 6123, 0?",
+        "answer": "Yes. Real-time packet scanning and ransomware shields frequently lock or interrupt QBDBMgrN.exe connections mid-session, triggering Error 6123, 0."
+      },
+      {
+        "question": "Why does restoring an older .QBB file fail with 6123, 0?",
+        "answer": "Restoring a backup directly from a network folder or USB stick commonly times out. Copy the .QBB onto the local C:\\ drive first and restore locally before moving the resulting .QBW back to the server."
       }
     ],
     "relatedSlugs": [
       "error-6000-83",
+      "error-6000-77",
       "error-h202"
     ],
-    "lastUpdated": "2026-12-18"
+    "lastUpdated": "2026-12-19"
+  },
+  {
+    "slug": "error-6177-0",
+    "platform": "quickbooks",
+    "errorCode": "Error 6177, 0",
+    "title": "QuickBooks Error 6177, 0 Cannot Use Company File Path",
+    "metaTitle": "QuickBooks Error 6177, 0 Fix — File Path Error",
+    "metaDescription": "Fix QuickBooks Error 6177, 0 when QuickBooks cannot use the path to the company file. Move .QBW locally, reset .ND files, and rescan on server.",
+    "severity": "High",
+    "affectedVersions": [
+      "QuickBooks Desktop Pro 2020–2026",
+      "QuickBooks Premier 2020–2026",
+      "QuickBooks Enterprise Solutions 20.0–26.0",
+      "Windows 10/11 & Windows Server 2019–2025"
+    ],
+    "rawErrorSignature": "QuickBooks is attempting to open this company file. (Error code: 6177, 0) QuickBooks cannot use the path to the company file.",
+    "rootCause": "QuickBooks cannot resolve the stored file path inside the .ND descriptor or mapped network drive, typically because the company file is buried in an overly deep directory, stored on an unindexed share, or accessed via a broken drive letter mapping.",
+    "quickFixSummary": "Copy the .QBW file temporarily to a short local path (C:\\QBFiles), delete and recreate the .ND file using QuickBooks Database Server Manager, and reopen via the verified server UNC path.",
+    "fixSteps": [
+      {
+        "stepNumber": 1,
+        "title": "Copy the Company File to a Short Local Path",
+        "details": "To eliminate path-length limits (over 255 characters) and mapped-drive disconnects, copy the .QBW file directly to C:\\QBFiles on the host server.",
+        "commandOrSnippet": "New-Item -ItemType Directory -Path \"C:\\QBFiles\" -Force\nCopy-Item \"Z:\\Accounting\\Archives\\2026\\Main\\Company.qbw\" -Destination \"C:\\QBFiles\\Company.qbw\"",
+        "language": "powershell"
+      },
+      {
+        "stepNumber": 2,
+        "title": "Delete the Corrupted .ND Network Descriptor File",
+        "details": "Remove the existing .ND file inside the original network folder so stale server path references are cleared. Do not delete the .QBW or .QBB backup files.",
+        "commandOrSnippet": "del \"C:\\QBFiles\\Company.qbw.nd\"",
+        "language": "cmd"
+      },
+      {
+        "stepNumber": 3,
+        "title": "Generate a Clean Portable Company File (.QBM) If Path Locks Persist",
+        "details": "Open the local copy in C:\\QBFiles inside QuickBooks Desktop. Go to File > Create Copy > Portable company file (.QBM), save it locally, then close and restore the portable file into your clean shared server folder to rebuild internal index pointers.",
+        "commandOrSnippet": "File > Create Copy > Portable company file",
+        "language": "text"
+      },
+      {
+        "stepNumber": 4,
+        "title": "Re-scan the Server Share and Open via UNC Path",
+        "details": "Run QuickBooks Database Server Manager on the host server targeting your clean shared folder (e.g., C:\\QBFiles). On client workstations, open QuickBooks and browse via the UNC network path instead of a mapped drive letter.",
+        "commandOrSnippet": "net use \\\\QB-SERVER-01\\QBFiles\nTest-Path \"\\\\QB-SERVER-01\\QBFiles\\Company.qbw\"",
+        "language": "powershell"
+      }
+    ],
+    "preventionTips": [
+      "Keep shared company file folder paths short and free of special characters (e.g., \\\\SERVER\\QBData\\Company.qbw).",
+      "Always open QuickBooks company files via UNC paths instead of volatile mapped drive letters like Z:\\ or Q:\\.",
+      "Do not rename the parent folder containing an active .QBW file without immediately re-scanning it in Database Server Manager."
+    ],
+    "faqs": [
+      {
+        "question": "What does creating a Portable Company File (.QBM) fix?",
+        "answer": "Creating and restoring a .QBM compacts the database and re-indexes internal file path metadata that can trigger Error 6177, 0 even after permissions look normal."
+      },
+      {
+        "question": "Can I delete the .ND file safely?",
+        "answer": "Yes. The .ND file is purely a plain-text configuration pointer containing server IP, port, and file path. QuickBooks Database Server Manager regenerates it automatically."
+      }
+    ],
+    "relatedSlugs": [
+      "error-6000-77",
+      "error-6000-83",
+      "error-6123-0"
+    ],
+    "lastUpdated": "2026-12-19"
+  },
+  {
+    "slug": "error-3371-11118",
+    "platform": "quickbooks",
+    "errorCode": "Error 3371, Status Code 11118",
+    "title": "QuickBooks Error 3371 Status Code 11118 Entitlement Corrupt",
+    "metaTitle": "QuickBooks Error 3371, 11118 Fix — Entitlement File",
+    "metaDescription": "Fix QuickBooks Error 3371 Status Code 11118. Delete corrupted EntitlementDataStore.ecml, repair MSXML6, and run QuickBooks Install Diagnostic Tool.",
+    "severity": "High",
+    "affectedVersions": [
+      "QuickBooks Desktop Pro 2020–2026",
+      "QuickBooks Premier 2020–2026",
+      "QuickBooks Enterprise Solutions 20.0–26.0",
+      "Windows 10/11"
+    ],
+    "rawErrorSignature": "Could not initialize license properties. [Error 3371, Status Code -11118] QuickBooks could not load the license data. This may be caused by missing or damaged files.",
+    "rootCause": "The encrypted EntitlementDataStore.ecml license file is damaged or empty, antivirus quarantined the Intuit Entitlement Client directory, or required Windows runtime components (MSXML 6.0 / .NET Framework) are corrupted after a system update.",
+    "quickFixSummary": "Terminate all QuickBooks processes, delete EntitlementDataStore.ecml under C:\\ProgramData\\Intuit\\Entitlement Client\\v8, re-register msxml6.dll, and relaunch QuickBooks to re-enter your license.",
+    "fixSteps": [
+      {
+        "stepNumber": 1,
+        "title": "Terminate All Active QuickBooks Background Processes",
+        "details": "Open an elevated Command Prompt and forcibly end QuickBooks Desktop, Database Server Manager, and auto-updater processes so the ECML entitlement lock is fully released.",
+        "commandOrSnippet": "taskkill /F /IM QBW32.exe /T\ntaskkill /F /IM QBDBMgrN.exe /T\ntaskkill /F /IM qbupdate.exe /T",
+        "language": "cmd"
+      },
+      {
+        "stepNumber": 2,
+        "title": "Remove the Corrupted EntitlementDataStore.ecml File",
+        "details": "Navigate to C:\\ProgramData\\Intuit\\Entitlement Client\\v8 (or v6/v7 for legacy editions) and delete EntitlementDataStore.ecml so QuickBooks builds a fresh encrypted entitlement file upon restart.",
+        "commandOrSnippet": "Remove-Item -Path \"C:\\ProgramData\\Intuit\\Entitlement Client\\v*\\EntitlementDataStore.ecml\" -Force -Verbose",
+        "language": "powershell"
+      },
+      {
+        "stepNumber": 3,
+        "title": "Re-register Microsoft MSXML 6.0 Component",
+        "details": "QuickBooks uses MSXML to parse license XML nodes inside the ECML store. Re-register msxml6.dll from an elevated Command Prompt.",
+        "commandOrSnippet": "regsvr32 /u /s msxml6.dll\nregsvr32 msxml6.dll",
+        "language": "cmd"
+      },
+      {
+        "stepNumber": 4,
+        "title": "Run the 3371 Fix Utility in QuickBooks Tool Hub",
+        "details": "Open QuickBooks Tool Hub, select Installation Issues > 3371 Error Fix, and wait for it to reset both the entitlement store and system dependencies automatically.",
+        "commandOrSnippet": "QuickBooks Tool Hub > Installation Issues > 3371 Error Fix",
+        "language": "text"
+      },
+      {
+        "stepNumber": 5,
+        "title": "Relaunch QuickBooks and Re-enter License Credentials",
+        "details": "Start QuickBooks Desktop as Administrator, allow the registration wizard to recreate EntitlementDataStore.ecml, and enter your License Number and Product Number to validate activation.",
+        "commandOrSnippet": "Start-Process \"C:\\Program Files\\Intuit\\QuickBooks 2024\\QBW32.exe\" -Verb RunAs",
+        "language": "powershell"
+      }
+    ],
+    "preventionTips": [
+      "Add C:\\ProgramData\\Intuit\\Entitlement Client\\ to your antivirus exclusion list so security scans do not truncate the .ECML file.",
+      "Always shut down QuickBooks cleanly before installing major Windows cumulative updates or cloning a workstation SSD.",
+      "Keep your Intuit License Number and Product Number backed up in a secure password vault."
+    ],
+    "faqs": [
+      {
+        "question": "Will deleting EntitlementDataStore.ecml erase my company file or invoices?",
+        "answer": "No. The .ECML file stores only software registration and seat activation data. Your accounting records inside .QBW files remain completely untouched."
+      },
+      {
+        "question": "Why does Error 3371, 11118 happen right after migrating to a new PC?",
+        "answer": "Migration tools frequently copy an ECML file tied to the old PC's hardware ID or clone it mid-write. Deleting it forces fresh activation tied to the new machine."
+      }
+    ],
+    "relatedSlugs": [
+      "error-c-343",
+      "error-1904",
+      "error-6000-83"
+    ],
+    "lastUpdated": "2026-12-19"
+  },
+  {
+    "slug": "error-1904",
+    "platform": "quickbooks",
+    "errorCode": "Error 1904",
+    "title": "QuickBooks Error 1904 Module Failed to Register on Install",
+    "metaTitle": "QuickBooks Error 1904 Fix — Module Register Failed",
+    "metaDescription": "Fix QuickBooks Error 1904 module failed to register during installation. Repair C++ runtimes, MSXML, and re-register damaged DLL/OCX files.",
+    "severity": "High",
+    "affectedVersions": [
+      "QuickBooks Desktop Pro 2021–2026",
+      "QuickBooks Premier 2021–2026",
+      "QuickBooks Enterprise 21.0–26.0",
+      "Windows 10/11"
+    ],
+    "rawErrorSignature": "Error 1904. Module [file path]\\QBXXX.dll (or .ocx) failed to register. HRESULT -2147024770. Contact your support personnel.",
+    "rootCause": "The Windows Installer cannot register critical COM/DLL or OCX libraries (such as QBXMLRP2.dll, msxml.dll, or icwrapper.dll) due to damaged Microsoft Visual C++ Redistributables, missing .NET components, blocked permissions on Program Files, or active antivirus interference.",
+    "quickFixSummary": "Temporarily disable antivirus blocking, run the QuickBooks Install Diagnostic Tool, repair Microsoft Visual C++ and .NET runtimes, and manually register the failing DLL using regsvr32.",
+    "fixSteps": [
+      {
+        "stepNumber": 1,
+        "title": "Run QuickBooks Install Diagnostic Tool",
+        "details": "Open QuickBooks Tool Hub > Installation Issues > QuickBooks Install Diagnostic Tool. Let the tool automatically inspect and repair .NET Framework, MSXML, and Visual C++ Redistributable packages (typically takes 10–15 minutes), then reboot.",
+        "commandOrSnippet": "QuickBooks Tool Hub > Installation Issues > QuickBooks Install Diagnostic Tool",
+        "language": "text"
+      },
+      {
+        "stepNumber": 2,
+        "title": "Manually Register the Failing DLL or OCX File",
+        "details": "Note the exact filename cited in the Error 1904 popup (for example QBXMLRP2.dll or icwrapper.dll). Open an elevated Command Prompt and register the file explicitly with regsvr32.",
+        "commandOrSnippet": "regsvr32 \"C:\\Program Files\\Common Files\\Intuit\\QuickBooks\\QBXMLRP2.dll\"\nregsvr32 \"C:\\Program Files (x86)\\Common Files\\Intuit\\QuickBooks\\QBXMLRP2.dll\"",
+        "language": "cmd"
+      },
+      {
+        "stepNumber": 3,
+        "title": "Repair Corrupted Windows System Files with DISM and SFC",
+        "details": "Missing OS dependencies cause HRESULT -2147024770 during DLL registration. Execute DISM health restore followed by System File Checker from an elevated terminal.",
+        "commandOrSnippet": "DISM /Online /Cleanup-Image /RestoreHealth\nsfc /scannow",
+        "language": "cmd"
+      },
+      {
+        "stepNumber": 4,
+        "title": "Verify Built-in Windows Administrator Rights and Retry Setup",
+        "details": "Ensure your installer runs with full elevation and that third-party security agents are temporarily paused. Confirm you have Full Control over C:\\Program Files\\Intuit and C:\\Program Files\\Common Files\\Intuit before re-running the installer.",
+        "commandOrSnippet": "icacls \"C:\\Program Files\\Common Files\\Intuit\" /grant \"Administrators:(OI)(CI)F\" /T",
+        "language": "cmd"
+      }
+    ],
+    "preventionTips": [
+      "Always right-click the QuickBooks installer executable and select Run as administrator on a freshly rebooted PC.",
+      "Keep all Microsoft Visual C++ Redistributables (2015–2022 x86 and x64) updated alongside Windows cumulative patches.",
+      "Pause real-time endpoint protection strictly during QuickBooks major version upgrades and re-enable immediately afterward."
+    ],
+    "faqs": [
+      {
+        "question": "Can I click Ignore when Error 1904 appears during installation?",
+        "answer": "You can click Ignore to let installation finish, but if the failing module is qbxmlrp2.dll or a core accounting component, QuickBooks may crash later when opening reports or printing PDFs."
+      },
+      {
+        "question": "Why does Error 1904 specifically mention icwrapper.dll?",
+        "answer": "icwrapper.dll handles QuickBooks' integration with Microsoft Office/Excel exports and emails. Missing Visual C++ 2015–2022 runtimes are the most common cause."
+      }
+    ],
+    "relatedSlugs": [
+      "error-1328",
+      "error-c-343",
+      "error-80029c4a"
+    ],
+    "lastUpdated": "2026-12-19"
+  },
+  {
+    "slug": "error-1328",
+    "platform": "quickbooks",
+    "errorCode": "Error 1328",
+    "title": "QuickBooks Error 1328 Error Updating File in Config.msi",
+    "metaTitle": "QuickBooks Error 1328 Fix — Config.msi Update Error",
+    "metaDescription": "Fix QuickBooks Error 1328 error updating file in C:\\Config.msi. Rename Config.msi, repair installation via Tool Hub, and clean patch caches.",
+    "severity": "Medium",
+    "affectedVersions": [
+      "QuickBooks Desktop Pro 2020–2026",
+      "QuickBooks Premier 2020–2026",
+      "QuickBooks Enterprise 20.0–26.0",
+      "Windows 10/11"
+    ],
+    "rawErrorSignature": "Error 1328. Error updating file C:\\Config.msi\\PTXXXX.tmp. Verify that the file exists and that you can access it.",
+    "rootCause": "The Windows Installer cache folder (C:\\Config.msi) contains a corrupted or locked temporary patch file (.tmp), or an interrupted QuickBooks update left mismatched file checksums in the installation directory.",
+    "quickFixSummary": "Unhide and rename C:\\Config.msi to Config.old, run the QuickBooks Install Diagnostic Tool or Repair Install, and manually apply the latest standalone maintenance patch if needed.",
+    "fixSteps": [
+      {
+        "stepNumber": 1,
+        "title": "Unhide and Rename C:\\Config.msi",
+        "details": "C:\\Config.msi is a hidden protected operating system folder. Open an elevated Command Prompt to remove hidden/system attributes and rename it to Config.old so Windows Installer stops reading stale patch files.",
+        "commandOrSnippet": "attrib -h -s C:\\Config.msi\nren C:\\Config.msi Config.old",
+        "language": "cmd"
+      },
+      {
+        "stepNumber": 2,
+        "title": "Run QuickBooks Program Repair in Windows Settings",
+        "details": "Open Control Panel > Programs and Features (appwiz.cpl), locate QuickBooks Desktop, click Uninstall/Change > Next > Repair. This replaces missing or altered binaries without touching your company files.",
+        "commandOrSnippet": "appwiz.cpl",
+        "language": "cmd"
+      },
+      {
+        "stepNumber": 3,
+        "title": "Clear Stale Installer Cache in QuickBooks Downloads",
+        "details": "Delete previously downloaded partial patch installers inside the QuickBooks downloads folder so the updater pulls clean checksum-verified binaries.",
+        "commandOrSnippet": "Remove-Item -Path \"C:\\ProgramData\\Intuit\\QuickBooks*\\Components\\DownloadQB*\" -Recurse -Force -ErrorAction SilentlyContinue",
+        "language": "powershell"
+      },
+      {
+        "stepNumber": 4,
+        "title": "Run QuickBooks Install Diagnostic Tool and Reboot",
+        "details": "Launch QuickBooks Tool Hub > Installation Issues > QuickBooks Install Diagnostic Tool, allow it to repair Windows Installer dependencies, reboot your machine, and re-run the QuickBooks update as Administrator.",
+        "commandOrSnippet": "Restart-Computer -Confirm",
+        "language": "powershell"
+      }
+    ],
+    "preventionTips": [
+      "Never force-close or power off the PC while Windows Installer or QuickBooks maintenance patches are actively extracting.",
+      "Maintain at least 10 GB of free disk space on C:\\ so temporary patch files in C:\\Config.msi do not truncate mid-write.",
+      "Back up your company file before installing annual QuickBooks Desktop release upgrades."
+    ],
+    "faqs": [
+      {
+        "question": "Is it safe to rename C:\\Config.msi to Config.old?",
+        "answer": "Yes. C:\\Config.msi only stores rollback temporary files for active Windows Installer sessions. Once rebooted with no pending installs, renaming it lets installers rebuild cleanly."
+      },
+      {
+        "question": "Does Repairing QuickBooks delete my accounting ledger?",
+        "answer": "No. The Windows Repair wizard only overwrites damaged QuickBooks application binaries inside Program Files and leaves all .QBW company files untouched."
+      }
+    ],
+    "relatedSlugs": [
+      "error-1904",
+      "error-15215",
+      "error-3371-11118"
+    ],
+    "lastUpdated": "2026-12-19"
+  },
+  {
+    "slug": "error-c-343",
+    "platform": "quickbooks",
+    "errorCode": "Error C=343",
+    "title": "QuickBooks Error C=343 MSXML4 DLL Registration Missing",
+    "metaTitle": "QuickBooks Error C=343 Fix — MSXML4 DLL Missing",
+    "metaDescription": "Fix QuickBooks Error C=343 when opening company files or licensing. Re-register msxml4.dll and msxml6.dll and repair MSXML runtime packages.",
+    "severity": "High",
+    "affectedVersions": [
+      "QuickBooks Desktop Pro 2019–2026",
+      "QuickBooks Premier 2019–2026",
+      "QuickBooks Enterprise 19.0–26.0",
+      "Windows 10/11"
+    ],
+    "rawErrorSignature": "An error has occurred in QuickBooks. Please restart QuickBooks and try again. If you continue to experience this error, please note the C= value (Error C=343).",
+    "rootCause": "The Microsoft Core XML Services library (msxml4.dll or msxml6.dll) is unregistered, corrupted, or missing from System32/SysWOW64, preventing QuickBooks from reading XML configuration, report templates, and company registration stores.",
+    "quickFixSummary": "Re-register msxml4.dll and msxml6.dll from an elevated Command Prompt, install/repair the Microsoft MSXML package if missing, and reboot before reopening QuickBooks.",
+    "fixSteps": [
+      {
+        "stepNumber": 1,
+        "title": "Check Whether msxml4.dll and msxml6.dll Exist",
+        "details": "Open PowerShell as Administrator to inspect both 64-bit (System32) and 32-bit (SysWOW64) system directories for the required MSXML libraries.",
+        "commandOrSnippet": "Get-ChildItem \"C:\\Windows\\SysWOW64\\msxml*.dll\",\"C:\\Windows\\System32\\msxml*.dll\" | Select-Object FullName, VersionInfo",
+        "language": "powershell"
+      },
+      {
+        "stepNumber": 2,
+        "title": "Re-register MSXML DLLs in Elevated Command Prompt",
+        "details": "On 64-bit Windows systems, register the 32-bit DLLs inside SysWOW64 (which QuickBooks 32-bit editions invoke) as well as System32 libraries.",
+        "commandOrSnippet": "regsvr32 C:\\Windows\\SysWOW64\\msxml4.dll\nregsvr32 C:\\Windows\\SysWOW64\\msxml6.dll\nregsvr32 C:\\Windows\\System32\\msxml6.dll",
+        "language": "cmd"
+      },
+      {
+        "stepNumber": 3,
+        "title": "Repair MSXML Via QuickBooks Install Diagnostic Tool",
+        "details": "If regsvr32 reports the module was not found, run the QuickBooks Install Diagnostic Tool inside QuickBooks Tool Hub (Installation Issues tab) to reinstall missing Microsoft Core XML runtimes cleanly.",
+        "commandOrSnippet": "QuickBooks Tool Hub > Installation Issues > QuickBooks Install Diagnostic Tool",
+        "language": "text"
+      },
+      {
+        "stepNumber": 4,
+        "title": "Reboot Windows and Verify Company File Opening",
+        "details": "Restart Windows so COM class registrations refresh across explorer and background QuickBooks services, then open QuickBooks Desktop normally.",
+        "commandOrSnippet": "shutdown /r /t 10",
+        "language": "cmd"
+      }
+    ],
+    "preventionTips": [
+      "Do not manually delete legacy MSXML DLL files from SysWOW64 when cleaning up old software installations.",
+      "Keep Windows Update enabled so security updates for MSXML 6.0 apply cleanly without breaking registration entries.",
+      "Always run QuickBooks Tool Hub after major Windows in-place upgrades if legacy C= error codes appear."
+    ],
+    "faqs": [
+      {
+        "question": "Why does regsvr32 fail saying msxml4.dll is missing on Windows 11?",
+        "answer": "Modern Windows 11 builds ship with MSXML 6.0 by default rather than MSXML 4.0. Running the QuickBooks Install Diagnostic Tool (or Microsoft's MSXML 4.0 SP3 installer for older QuickBooks editions) restores the required runtime."
+      },
+      {
+        "question": "Can Error C=343 happen alongside Error C=342?",
+        "answer": "Yes. Both C=342 and C=343 trace back to damaged or unregistered MSXML libraries and are resolved using the exact same DLL re-registration procedure."
+      }
+    ],
+    "relatedSlugs": [
+      "error-3371-11118",
+      "error-1904",
+      "error-80029c4a"
+    ],
+    "lastUpdated": "2026-12-19"
+  },
+  {
+    "slug": "error-80029c4a",
+    "platform": "quickbooks",
+    "errorCode": "Error 80029c4a",
+    "title": "QuickBooks Error 80029c4a Error Loading Type Library / DLL",
+    "metaTitle": "QuickBooks Error 80029c4a Fix — DLL Type Library",
+    "metaDescription": "Fix QuickBooks Error 80029c4a error loading type library/DLL. Run Quick Fix my Program, repair corrupted DLLs, and restore antivirus quarantines.",
+    "severity": "High",
+    "affectedVersions": [
+      "QuickBooks Desktop Pro 2021–2026",
+      "QuickBooks Premier 2021–2026",
+      "QuickBooks Enterprise 21.0–26.0",
+      "Windows 10/11"
+    ],
+    "rawErrorSignature": "Problem: There was an unexpected error reported while trying to run QuickBooks with company file. Error 80029c4a: Error loading type library/DLL.",
+    "rootCause": "One or more QuickBooks Dynamic Link Library (DLL) files are missing, corrupted, quarantined by antivirus software, or mismatched in the Windows registry after a partial update.",
+    "quickFixSummary": "Check antivirus quarantine for QuickBooks DLLs, run Quick Fix my Program from QuickBooks Tool Hub, execute reboot.bat inside the QuickBooks install folder, and run a Repair install.",
+    "fixSteps": [
+      {
+        "stepNumber": 1,
+        "title": "Inspect Antivirus Quarantine for Blocked Intuit Files",
+        "details": "Open Windows Security (Protection History) or your third-party antivirus quarantine. Restore any flagged files inside C:\\Program Files\\Intuit or C:\\Program Files\\Common Files\\Intuit, especially AutoDataRecovery.dll and QBXMLRP2.dll.",
+        "commandOrSnippet": "Get-MpThreatDetection | Select-Object ThreatName, Resources, InitialDetectionTime",
+        "language": "powershell"
+      },
+      {
+        "stepNumber": 2,
+        "title": "Run reboot.bat to Re-register QuickBooks DLL and OCX Files",
+        "details": "Close QuickBooks completely. Open an elevated Command Prompt, navigate to the QuickBooks installation directory, and run the built-in reboot.bat script to re-register all type libraries cleanly.",
+        "commandOrSnippet": "cd /d \"C:\\Program Files\\Intuit\\QuickBooks 2024\"\nreboot.bat",
+        "language": "cmd"
+      },
+      {
+        "stepNumber": 3,
+        "title": "Run Quick Fix my Program in QuickBooks Tool Hub",
+        "details": "Launch QuickBooks Tool Hub, select Program Problems > Quick Fix my Program. This terminates stalled QuickBooks background processes and performs a quick program integrity repair.",
+        "commandOrSnippet": "QuickBooks Tool Hub > Program Problems > Quick Fix my Program",
+        "language": "text"
+      },
+      {
+        "stepNumber": 4,
+        "title": "Perform a QuickBooks Repair Installation and Update",
+        "details": "If Error 80029c4a persists, run Control Panel > Programs and Features > QuickBooks > Uninstall/Change > Repair, reboot your PC, and immediately run Help > Update QuickBooks Desktop to sync all DLL versions.",
+        "commandOrSnippet": "appwiz.cpl",
+        "language": "cmd"
+      }
+    ],
+    "preventionTips": [
+      "Add C:\\Program Files\\Intuit and C:\\Program Files (x86)\\Common Files\\Intuit to your antivirus real-time exclusion policy.",
+      "Do not install third-party registry cleaners that purge QuickBooks COM TypeLib entries.",
+      "Re-run reboot.bat if Windows updates roll back or fail mid-installation."
+    ],
+    "faqs": [
+      {
+        "question": "Does running reboot.bat restart my computer?",
+        "answer": "No. Despite its name, reboot.bat does not reboot Windows; it simply re-registers QuickBooks DLL, OCX, and TypeLib components in the Windows registry."
+      },
+      {
+        "question": "Why does Error 80029c4a show up when launching QuickBooks after an antivirus update?",
+        "answer": "Antivirus definition updates occasionally generate false positives against unsigned helper DLLs or quarantine files mid-patch. Restoring them and adding an exclusion resolves the crash."
+      }
+    ],
+    "relatedSlugs": [
+      "error-1904",
+      "error-c-343",
+      "unrecoverable-error-00000"
+    ],
+    "lastUpdated": "2026-12-19"
+  },
+  {
+    "slug": "error-80070057",
+    "platform": "quickbooks",
+    "errorCode": "Error 80070057",
+    "title": "QuickBooks Error 80070057 The Parameter Is Incorrect",
+    "metaTitle": "QuickBooks Error 80070057 Fix — Parameter Incorrect",
+    "metaDescription": "Fix QuickBooks Error 80070057 the parameter is incorrect. Open .QBW inside QuickBooks, rename .ND files, and check file extension integrity.",
+    "severity": "High",
+    "affectedVersions": [
+      "QuickBooks Desktop Pro 2021–2026",
+      "QuickBooks Premier 2021–2026",
+      "QuickBooks Enterprise 21.0–26.0",
+      "Windows 10/11"
+    ],
+    "rawErrorSignature": "An unexpected error has occurred in QuickBooks: Error 80070057: The parameter is incorrect.",
+    "rootCause": "The user lacks OS permissions to read/modify the company file, tried double-clicking a .QBW file directly instead of opening it from inside QuickBooks, or a damaged .ND descriptor or invalid filename extension blocked database mounting.",
+    "quickFixSummary": "Launch QuickBooks first (as Administrator) and open the .QBW from File > Open or Restore Company, rename the .ND file, move the file locally if needed, and verify its extension.",
+    "fixSteps": [
+      {
+        "stepNumber": 1,
+        "title": "Open the Company File From Inside QuickBooks (Not Double-Click)",
+        "details": "Never double-click a .QBW file directly in File Explorer when seeing Error 80070057. Instead, right-click QuickBooks Desktop > Run as administrator, then go to File > Open or Restore Company > Open a company file > Next, and select your .QBW file.",
+        "commandOrSnippet": "File > Open or Restore Company > Open a company file",
+        "language": "text"
+      },
+      {
+        "stepNumber": 2,
+        "title": "Verify Correct .QBW Extension and Short Path",
+        "details": "Reveal file extensions in Windows File Explorer and confirm the company file ends strictly in .qbw (not .qbw.qbb or .qbw.qbm). Ensure no special characters exist in the filename.",
+        "commandOrSnippet": "Get-ChildItem \"C:\\QBCompanyFiles\" -Filter \"*qbw*\" | Select-Object Name, Length, LastWriteTime",
+        "language": "powershell"
+      },
+      {
+        "stepNumber": 3,
+        "title": "Delete or Rename the Matching .ND File",
+        "details": "Close QuickBooks across all computers. On the host server, rename the .ND file alongside your .QBW file to .ND.old so corrupted path parameters are discarded.",
+        "commandOrSnippet": "ren \"CompanyFile.qbw.nd\" \"CompanyFile.qbw.nd.old\"",
+        "language": "cmd"
+      },
+      {
+        "stepNumber": 4,
+        "title": "Update QuickBooks Desktop and Run File Doctor",
+        "details": "Ensure QuickBooks is updated to the latest maintenance release via Help > Update QuickBooks Desktop. If 80070057 persists when opening a network file, run QuickBooks File Doctor from QuickBooks Tool Hub to fix NTFS ACLs and network bindings.",
+        "commandOrSnippet": "QuickBooks Tool Hub > Company File Issues > Run QuickBooks File Doctor",
+        "language": "text"
+      }
+    ],
+    "preventionTips": [
+      "Always launch QuickBooks Desktop first and pick company files from the No Company Open list or File menu.",
+      "Do not manually rename .QBB backup files to .QBW; always restore backups via QuickBooks' restore wizard.",
+      "Enable 'File name extensions' in Windows File Explorer so accounting staff never misidentify file types."
+    ],
+    "faqs": [
+      {
+        "question": "Why does double-clicking a .QBW file trigger Error 80070057?",
+        "answer": "Double-clicking relies on Windows file associations and current user elevation tokens, which can pass invalid parameters to QBW32.exe—especially after upgrading QuickBooks versions."
+      },
+      {
+        "question": "Can Bitdefender or Windows Controlled Folder Access cause Error 80070057?",
+        "answer": "Yes. Security tools blocking write access to Documents or shared folders return Win32 parameter/access errors. Whitelist QBW32.exe and your company folder."
+      }
+    ],
+    "relatedSlugs": [
+      "error-6000-77",
+      "error-6177-0",
+      "error-6123-0"
+    ],
+    "lastUpdated": "2026-12-19"
+  },
+  {
+    "slug": "error-ps038",
+    "platform": "quickbooks",
+    "errorCode": "Error PS038",
+    "title": "QuickBooks Error PS038 Paychecks Stuck Online to Send",
+    "metaTitle": "QuickBooks Error PS038 Fix — Stuck Paychecks Error",
+    "metaDescription": "Fix QuickBooks Error PS038 when paychecks are stuck as Online to Send. Verify data integrity, rebuild company file, and resend payroll safely.",
+    "severity": "Critical",
+    "affectedVersions": [
+      "QuickBooks Desktop Pro Payroll 2021–2026",
+      "QuickBooks Premier Payroll 2021–2026",
+      "QuickBooks Enterprise Payroll 21.0–26.0",
+      "Windows 10/11"
+    ],
+    "rawErrorSignature": "QuickBooks has encountered a problem sending your usage data. [Error PS038] You have paychecks stuck as Online to Send.",
+    "rootCause": "One or more historical paychecks were saved with an 'Online to Send' status flag inside the company file after a dropped transmission, blocking QuickBooks Desktop from downloading new payroll tax table updates.",
+    "quickFixSummary": "Back up your company file, locate stuck paychecks via Find > Detail Level > Summary Only > Online Status = Online to Send, run Verify & Rebuild Data, and toggle each stuck paycheck off and back on.",
+    "fixSteps": [
+      {
+        "stepNumber": 1,
+        "title": "Create a Full Local Company File Backup",
+        "details": "Before modifying payroll flags or rebuilding database indexes, go to File > Back Up Company > Create Local Backup and save a fresh .QBB copy to your local drive.",
+        "commandOrSnippet": "File > Back Up Company > Create Local Backup",
+        "language": "text"
+      },
+      {
+        "stepNumber": 2,
+        "title": "Send Usage Data and Update QuickBooks Payroll",
+        "details": "Navigate to Employees > My Payroll Service > Send Usage Data. If transmission succeeds, immediately run Employees > Get Payroll Updates > Download Entire Update to verify whether PS038 clears.",
+        "commandOrSnippet": "Employees > My Payroll Service > Send Usage Data",
+        "language": "text"
+      },
+      {
+        "stepNumber": 3,
+        "title": "Locate Paychecks Stuck as 'Online to Send'",
+        "details": "Press Ctrl + F to open Find > Advanced. Set Filter = Detail Level > Summary only. Add Filter = Online Status > Online to send, then click Find. Note the exact number, date, and employee name of every stuck paycheck listed.",
+        "commandOrSnippet": "Edit > Find > Advanced > Detail Level: Summary only | Online Status: Online to send",
+        "language": "text"
+      },
+      {
+        "stepNumber": 4,
+        "title": "Run Verify Data and Rebuild Data Utilities",
+        "details": "Switch to Single-User Mode. Go to File > Utilities > Verify Data. When QuickBooks flags data issues, run File > Utilities > Rebuild Data, save the requested backup, and let QuickBooks repair orphaned payroll status flags.",
+        "commandOrSnippet": "File > Utilities > Verify Data\nFile > Utilities > Rebuild Data",
+        "language": "text"
+      },
+      {
+        "stepNumber": 5,
+        "title": "Toggle Stuck Paychecks to Clear Pending Status",
+        "details": "Open the oldest stuck paycheck from your Find list, click Paycheck Detail, change the Earnings item to a different line (noting the original values carefully), answer No to 'Past Transaction', save, then immediately reopen and restore the original Earnings item and Save & Close. Repeat for each stuck paycheck and run Send Usage Data again.",
+        "commandOrSnippet": "Open Stuck Paycheck > Paycheck Detail > Update & Restore Earnings Item > Save & Close",
+        "language": "text"
+      }
+    ],
+    "preventionTips": [
+      "Wait for the 'Payroll Transmitted' confirmation screen before closing QuickBooks or putting your computer to sleep after running payroll.",
+      "Avoid switching between Single-User and Multi-User modes while Intuit payroll servers are transmitting usage data.",
+      "Run Verify Data once per quarter before filing 941/940 payroll tax forms."
+    ],
+    "faqs": [
+      {
+        "question": "Will toggling a paycheck in Step 5 duplicate my employee's direct deposit?",
+        "answer": "No, if you toggle only already-processed paychecks carefully and confirm net pay matches identically—or better yet, contact Intuit payroll support if a direct deposit transmission status is uncertain before changing amounts."
+      },
+      {
+        "question": "Can I ignore PS038 and still run payroll next week?",
+        "answer": "No. PS038 blocks new payroll tax table downloads, meaning federal and state tax withholdings may become outdated and inaccurate if left unresolved."
+      }
+    ],
+    "relatedSlugs": [
+      "error-ps077",
+      "error-15241",
+      "unrecoverable-error-00000"
+    ],
+    "lastUpdated": "2026-12-19"
+  },
+  {
+    "slug": "error-ps077",
+    "platform": "quickbooks",
+    "errorCode": "Error PS077",
+    "title": "QuickBooks Error PS077 Payroll Tax Table Update Failed",
+    "metaTitle": "QuickBooks Error PS077 Fix — Payroll Update Failed",
+    "metaDescription": "Fix QuickBooks Error PS077 payroll tax table update failure. Reset CPS folder, verify active billing, and repair QuickBooks Desktop cleanly.",
+    "severity": "High",
+    "affectedVersions": [
+      "QuickBooks Desktop Pro Payroll 2021–2026",
+      "QuickBooks Premier Payroll 2021–2026",
+      "QuickBooks Enterprise Payroll 21.0–26.0",
+      "Windows 10/11"
+    ],
+    "rawErrorSignature": "Error PS077: QuickBooks is having trouble installing the payroll update. Please verify your payroll subscription and try again.",
+    "rootCause": "The QuickBooks payroll CPS component folder is damaged, payroll billing/EIN validation is out of sync, an expired tax table sits in cache, or another instance of QuickBooks is installed without proper licensing registration.",
+    "quickFixSummary": "Verify your payroll subscription status, rename the CPS folder inside Components\\Payroll, run QuickBooks Tool Hub Fix my Program, and download the entire payroll tax table update as Administrator.",
+    "fixSteps": [
+      {
+        "stepNumber": 1,
+        "title": "Confirm Active Payroll Subscription & Tax Table Status",
+        "details": "Go to Employees > My Payroll Service > Account/Billing Information and sign in with your Intuit account. Confirm Service Status displays Active with no declined billing alerts.",
+        "commandOrSnippet": "Employees > My Payroll Service > Account/Billing Information",
+        "language": "text"
+      },
+      {
+        "stepNumber": 2,
+        "title": "Terminate QuickBooks and Rename the CPS Payroll Folder",
+        "details": "Close QuickBooks Desktop completely. Open PowerShell and rename the CPS folder inside your QuickBooks Payroll Components directory to CPSOLD so QuickBooks downloads fresh, uncorrupted tax tables.",
+        "commandOrSnippet": "taskkill /F /IM QBW32.exe /T\nRename-Item \"C:\\Program Files\\Intuit\\QuickBooks 2024\\Components\\Payroll\\CPS\" -NewName \"CPSOLD\" -Force",
+        "language": "powershell"
+      },
+      {
+        "stepNumber": 3,
+        "title": "Disable User Account Control (UAC) Temporarily If Write-Blocked",
+        "details": "If corporate policies or UAC block Intuit's installer from writing updated tax files, launch QuickBooks strictly by right-clicking the icon and selecting Run as administrator.",
+        "commandOrSnippet": "Start-Process \"C:\\Program Files\\Intuit\\QuickBooks 2024\\QBW32.exe\" -Verb RunAs",
+        "language": "powershell"
+      },
+      {
+        "stepNumber": 4,
+        "title": "Download Entire Payroll Update and Verify Data",
+        "details": "In QuickBooks, navigate to Employees > Get Payroll Updates. Check 'Download Entire Update', click Update, and wait for the completion confirmation. Afterwards, run File > Utilities > Verify Data in Single-User mode to confirm clean state.",
+        "commandOrSnippet": "Employees > Get Payroll Updates > Download Entire Update",
+        "language": "text"
+      }
+    ],
+    "preventionTips": [
+      "Keep only one active QuickBooks Desktop installation per major year to prevent shared CPS folder conflicts.",
+      "Maintain up-to-date payment method details inside your Intuit CAMPs portal so payroll subscriptions never lapse unexpectedly.",
+      "Always download the latest QuickBooks maintenance release before updating the payroll tax table."
+    ],
+    "faqs": [
+      {
+        "question": "Is renaming the CPS folder safe for employee records and W-2 history?",
+        "answer": "Yes. The CPS folder only contains downloadable payroll tax table calculators and form templates. All employee profiles, paychecks, and W-2 history live safely inside your .QBW file."
+      },
+      {
+        "question": "What if Error PS077 still appears after renaming CPS?",
+        "answer": "Check for stuck paychecks (Error PS038) and run a Repair install via Control Panel > Programs and Features > QuickBooks > Uninstall/Change > Repair."
+      }
+    ],
+    "relatedSlugs": [
+      "error-ps038",
+      "error-15241",
+      "error-15215"
+    ],
+    "lastUpdated": "2026-12-19"
+  },
+  {
+    "slug": "error-ol-222",
+    "platform": "quickbooks",
+    "errorCode": "Error OL-222",
+    "title": "QuickBooks Error OL-222 Invalid Character in .QBO File",
+    "metaTitle": "QuickBooks Error OL-222 Fix — .QBO Import Error",
+    "metaDescription": "Fix QuickBooks Error OL-222 when importing .QBO Web Connect bank files. Strip invalid characters (&, special symbols) and refresh FIDIR.txt.",
+    "severity": "Medium",
+    "affectedVersions": [
+      "QuickBooks Desktop Pro 2020–2026",
+      "QuickBooks Premier 2020–2026",
+      "QuickBooks Enterprise 20.0–26.0",
+      "Windows 10/11 & QuickBooks Mac"
+    ],
+    "rawErrorSignature": "QuickBooks is unable to verify the Financial Institution Information for this download. Error OL-222: The file contains invalid formatting or characters.",
+    "rootCause": "The downloaded .QBO Web Connect file contains unescaped XML/OFX special characters (most commonly bare ampersands '&' inside payee names like 'AT&T'), non-UTF-8 symbols, or an outdated FIDIR.txt bank branding directory.",
+    "quickFixSummary": "Back up the .QBO file, scan and replace unescaped special characters (like '&' -> '&amp;') using PowerShell or Notepad++, refresh FIDIR.txt from Intuit, and re-import the .QBO file.",
+    "fixSteps": [
+      {
+        "stepNumber": 1,
+        "title": "Make a Backup Copy of the Downloaded .QBO File",
+        "details": "Before editing the bank statement file, duplicate it so you preserve the original download from your financial institution.",
+        "commandOrSnippet": "Copy-Item \"$HOME\\Downloads\\statement.qbo\" \"$HOME\\Downloads\\statement_backup.qbo\"",
+        "language": "powershell"
+      },
+      {
+        "stepNumber": 2,
+        "title": "Find and Escape Invalid Ampersands (&) and Non-ASCII Characters",
+        "details": "Banks frequently embed bare '&' symbols inside <NAME> or <MEMO> tags (e.g., <NAME>A&B SUPPLY), breaking QuickBooks' OFX parser. Run this PowerShell command to inspect and sanitize unescaped ampersands into '&amp;' (leaving existing '&amp;' intact).",
+        "commandOrSnippet": "$path = \"$HOME\\Downloads\\statement.qbo\"\n$content = Get-Content $path -Raw\n$clean = $content -replace '&(?!(amp|lt|gt|quot|apos);)', '&amp;'\nSet-Content -Path \"$HOME\\Downloads\\statement_fixed.qbo\" -Value $clean -Encoding ASCII",
+        "language": "powershell"
+      },
+      {
+        "stepNumber": 3,
+        "title": "Verify <FID> and <INTU.BID> Tags Match Your Bank",
+        "details": "Open statement_fixed.qbo in Notepad and check the <INTU.BID> value near the top header. Confirm no blank lines precede 'OFXHEADER:100' and that all opening tags (<TRNAMT>, <NAME>) stay cleanly formatted.",
+        "commandOrSnippet": "Select-String -Path \"$HOME\\Downloads\\statement_fixed.qbo\" -Pattern \"INTU.BID|<FID>|OFXHEADER\"",
+        "language": "powershell"
+      },
+      {
+        "stepNumber": 4,
+        "title": "Update FIDIR.txt Bank List and Re-Import .QBO",
+        "details": "In QuickBooks, go to Banking > Bank Feeds > Bank Feeds Center > Refresh or download the latest FIDIR.txt from Intuit into C:\\ProgramData\\Intuit\\QuickBooks <year>\\Components\\OLB\\branding\\filist\\. Then choose File > Utilities > Import > Web Connect Files and select statement_fixed.qbo.",
+        "commandOrSnippet": "File > Utilities > Import > Web Connect Files",
+        "language": "text"
+      }
+    ],
+    "preventionTips": [
+      "Switch from manual .QBO Web Connect downloads to Direct Connect or Express Web Connect where supported by your bank.",
+      "Always save .QBO downloads inside a clean local folder before importing rather than launching directly from browser preview dialogs.",
+      "Keep QuickBooks Desktop updated so the FIDIR.txt Financial Institution Directory stays current."
+    ],
+    "faqs": [
+      {
+        "question": "Will escaping '&' to '&amp;' change my transaction totals or dates?",
+        "answer": "No. '&amp;' is the standard XML/OFX representation of an ampersand character. QuickBooks displays the payee name cleanly as '&' inside Bank Feeds while keeping amounts and dates identical."
+      },
+      {
+        "question": "What if my bank uses an outdated <INTU.BID> code?",
+        "answer": "If replacing invalid characters does not fix OL-222, ask your bank to verify their active Intuit QuickBooks Desktop BID number (typically a 4- or 5-digit identifier)."
+      }
+    ],
+    "relatedSlugs": [
+      "qbo-error-324",
+      "qbo-error-102",
+      "qbo-error-108"
+    ],
+    "lastUpdated": "2026-12-19"
+  },
+  {
+    "slug": "qbo-error-324",
+    "platform": "quickbooks",
+    "errorCode": "QBO Error 324",
+    "title": "QuickBooks Online Error 324 Bank Account Not Found",
+    "metaTitle": "QuickBooks Online Error 324 Fix — Reconnect Bank",
+    "metaDescription": "Fix QuickBooks Online Error 324 when your bank account cannot be found. Refresh feeds, match renamed bank accounts, or reconnect cleanly.",
+    "severity": "Medium",
+    "affectedVersions": [
+      "QuickBooks Online Simple Start",
+      "QuickBooks Online Essentials / Plus",
+      "QuickBooks Online Advanced",
+      "Web Browsers (Chrome, Edge, Safari)"
+    ],
+    "rawErrorSignature": "We can't find your account. Please make sure it's still open and check your bank's website. (Error code: 324).",
+    "rootCause": "QuickBooks Online cannot locate a previously connected bank or credit card account because the bank changed the account number or nickname, issued a replacement credit card, closed the account, or migrated the login to a new online banking portal.",
+    "quickFixSummary": "Sign in to your bank's website to confirm the account is active and note any changed card/account names, run a manual feed update in QBO, or disconnect and relink the updated bank account.",
+    "fixSteps": [
+      {
+        "stepNumber": 1,
+        "title": "Run a Manual Bank Feed Refresh in QuickBooks Online",
+        "details": "In QuickBooks Online, navigate to Bookmarks or Transactions > Bank transactions (Banking). Select the affected bank tile and click Update in the top-right corner at least 3–5 times to test whether the aggregator resyncs cleanly.",
+        "commandOrSnippet": "Transactions > Bank transactions > Update",
+        "language": "text"
+      },
+      {
+        "stepNumber": 2,
+        "title": "Verify Account Status and Nickname Directly on Bank Website",
+        "details": "Sign in to your bank's official website in a separate browser tab. Confirm the account is open, has no pending security alerts, and check if your bank recently issued a new card number, changed account digits, or updated account labels.",
+        "commandOrSnippet": "Check: Account Active? | Last 4 Digits Changed? | New Portal URL?",
+        "language": "text"
+      },
+      {
+        "stepNumber": 3,
+        "title": "Review Existing Pending Transactions Before Reconnecting",
+        "details": "Before disconnecting a broken feed, categorize or note the exact date of the newest already-imported transaction inside your Chart of Accounts register so you do not accidentally duplicate entries when relinking.",
+        "commandOrSnippet": "Transactions > Chart of accounts > View register",
+        "language": "text"
+      },
+      {
+        "stepNumber": 4,
+        "title": "Disconnect and Relink the Updated Bank Account",
+        "details": "Click the pencil (Edit) icon on the affected bank tile > Edit account info > check 'Disconnect this account on save' > Save and Close. Then click Link account, search for your bank, sign in, and map the active account back to the existing QuickBooks account.",
+        "commandOrSnippet": "Bank tile > Edit (Pencil) > Edit account info > Disconnect on save > Link account",
+        "language": "text"
+      }
+    ],
+    "preventionTips": [
+      "Whenever a bank replaces a lost or compromised credit card, proactively reconnect that card tile inside QuickBooks Online.",
+      "Avoid renaming bank accounts excessively on your bank portal if they are mapped through screen-scraping feeds rather than OAuth.",
+      "Reconcile accounts monthly so broken bank feed syncs are noticed before long gaps accumulate."
+    ],
+    "faqs": [
+      {
+        "question": "Will disconnecting a bank account delete my past reconciled transactions?",
+        "answer": "No. Disconnecting stops future automatic imports and clears uncategorized items in the 'For review' tab, but every transaction already added or matched in your register remains permanently preserved."
+      },
+      {
+        "question": "How do I fill missing dates if Error 324 stopped imports for weeks?",
+        "answer": "Download a CSV, QBO, or OFX statement from your bank covering only the missing date window and upload it via Transactions > Bank transactions > Link account dropdown > Upload from file."
+      }
+    ],
+    "relatedSlugs": [
+      "qbo-error-102",
+      "qbo-error-108",
+      "error-ol-222"
+    ],
+    "lastUpdated": "2026-12-19"
+  },
+  {
+    "slug": "qbo-error-102",
+    "platform": "quickbooks",
+    "errorCode": "QBO Error 102",
+    "title": "QuickBooks Online Error 102 Bank Website Technical Issue",
+    "metaTitle": "QuickBooks Online Error 102 Fix — Bank Sync Down",
+    "metaDescription": "Fix QuickBooks Online Error 102 caused by bank maintenance or website outages. Verify bank login, retry feeds, or upload CSV/QBO statements.",
+    "severity": "Medium",
+    "affectedVersions": [
+      "QuickBooks Online Simple Start",
+      "QuickBooks Online Essentials / Plus",
+      "QuickBooks Online Advanced",
+      "QuickBooks Self-Employed"
+    ],
+    "rawErrorSignature": "We're having trouble connecting to your bank right now. There may be a technical issue on your bank's website. (Error code: 102).",
+    "rootCause": "Your bank or credit card institution's website is experiencing scheduled maintenance, temporary server downtime, API throttling, or login page layout updates preventing QuickBooks Online from retrieving transactions.",
+    "quickFixSummary": "Test direct sign-in on your bank's website, run a manual update in QuickBooks Online after waiting 24 hours, or temporarily upload a CSV/QBO bank statement if reconciliation is urgent.",
+    "fixSteps": [
+      {
+        "stepNumber": 1,
+        "title": "Confirm Bank Website Availability Directly",
+        "details": "Open an incognito browser tab and sign in directly to your bank's online banking portal. Check for maintenance banners, forced password resets, or error messages blocking account summary screens.",
+        "commandOrSnippet": "Chrome Incognito: Ctrl+Shift+N -> Test direct bank portal login",
+        "language": "text"
+      },
+      {
+        "stepNumber": 2,
+        "title": "Trigger a Manual Update in QuickBooks Online",
+        "details": "If the bank website loads cleanly, return to QuickBooks Online > Transactions > Bank transactions and click Update. Retry up to 3 times over 15 minutes in case the outage was brief.",
+        "commandOrSnippet": "Transactions > Bank transactions > Update",
+        "language": "text"
+      },
+      {
+        "stepNumber": 3,
+        "title": "Wait 24 Hours for Bank/Aggregator Maintenance to Clear",
+        "details": "Intuit's banking aggregation partners routinely patch bank connector scripts within 24 hours whenever banks update HTML/API layouts. Avoid repeatedly disconnecting the bank feed during a temporary 102 outage, which can discard 'For review' rules.",
+        "commandOrSnippet": "Recommended wait window: 24 hours before disconnecting feed",
+        "language": "text"
+      },
+      {
+        "stepNumber": 4,
+        "title": "Manually Upload Transactions If Month-End Close Is Urgent",
+        "details": "If you cannot wait 24 hours, export a CSV, QFX, or QBO statement from your bank covering only dates after your last synced transaction, then upload via Bank transactions > Link account dropdown > Upload from file.",
+        "commandOrSnippet": "Bank transactions > Upload from file (.CSV / .QBO / .QFX)",
+        "language": "text"
+      }
+    ],
+    "preventionTips": [
+      "Enable direct OAuth bank connections whenever your institution prompts you to migrate away from password-based screen scraping.",
+      "Do not disconnect and reconnect bank accounts immediately upon seeing Error 102—wait 24 hours first.",
+      "Keep CSV/QBO manual statement export access ready during peak month-end or tax filing closes."
+    ],
+    "faqs": [
+      {
+        "question": "Is Error 102 caused by wrong credentials in QuickBooks Online?",
+        "answer": "No. Credential errors return Error 103 or 105. Error 102 specifically indicates a technical interruption or maintenance event on the bank's side."
+      },
+      {
+        "question": "Can I import a CSV statement during Error 102 without creating duplicates later?",
+        "answer": "Yes. Simply note the last imported transaction date, upload strictly newer transactions, and when the automatic feed resumes, exclude any overlapping entries in the 'For review' tab."
+      }
+    ],
+    "relatedSlugs": [
+      "qbo-error-108",
+      "qbo-error-324",
+      "error-ol-222"
+    ],
+    "lastUpdated": "2026-12-19"
+  },
+  {
+    "slug": "qbo-error-108",
+    "platform": "quickbooks",
+    "errorCode": "QBO Error 108",
+    "title": "QuickBooks Online Error 108 Bank Action Message Required",
+    "metaTitle": "QuickBooks Online Error 108 Fix — Bank Action Needed",
+    "metaDescription": "Fix QuickBooks Online Error 108 by clearing bank alerts, accepting updated terms, dismissing marketing pop-ups, and updating your QBO feed.",
+    "severity": "Medium",
+    "affectedVersions": [
+      "QuickBooks Online Simple Start",
+      "QuickBooks Online Essentials / Plus",
+      "QuickBooks Online Advanced",
+      "QuickBooks Self-Employed"
+    ],
+    "rawErrorSignature": "There's a message from your bank that needs your attention before we can update your transactions. Sign in to your bank's website. (Error code: 108).",
+    "rootCause": "Your bank or credit card website is displaying a blocking pop-up, updated terms & conditions agreement, security question prompt, paperless statement offer, or urgent account alert that prevents QuickBooks Online's automated feed from reaching the transaction ledger.",
+    "quickFixSummary": "Sign in to your bank's website directly, read and dismiss every alert, pop-up, or terms update until your account dashboard loads cleanly, then run a manual update in QuickBooks Online.",
+    "fixSteps": [
+      {
+        "stepNumber": 1,
+        "title": "Sign In Directly to Your Bank Website",
+        "details": "Open a desktop web browser (not a mobile banking app, which sometimes hides desktop prompts) and log in to your bank's website using the exact primary credentials linked to QuickBooks Online.",
+        "commandOrSnippet": "Use Desktop Browser (not mobile app) to view full banking prompts",
+        "language": "text"
+      },
+      {
+        "stepNumber": 2,
+        "title": "Clear All Terms Agreements, Alerts, and Messages",
+        "details": "Check your bank Message Center, security notices, and homepage banners. Accept updated Terms & Conditions, dismiss promotional offers, complete any requested contact-info confirmations, and verify MFA/security challenge prompts.",
+        "commandOrSnippet": "Dismiss: Terms updates | Unread messages | Security alerts | Promo modals",
+        "language": "text"
+      },
+      {
+        "stepNumber": 3,
+        "title": "Sign Out Cleanly and Run Update in QuickBooks Online",
+        "details": "Sign out of the bank website cleanly. Return to QuickBooks Online > Transactions > Bank transactions and click Update 2–3 times so the bank feed reconnects past the cleared prompt.",
+        "commandOrSnippet": "Transactions > Bank transactions > Update",
+        "language": "text"
+      },
+      {
+        "stepNumber": 4,
+        "title": "Update Sign-in Info If Multi-Factor or Password Changed",
+        "details": "If the bank required a password change while clearing messages, click Edit (pencil icon) on the bank tile in QuickBooks Online > Edit sign-in info, enter the new credentials, and save.",
+        "commandOrSnippet": "Bank tile > Edit (Pencil) > Edit sign-in info > Save",
+        "language": "text"
+      }
+    ],
+    "preventionTips": [
+      "Log in to business bank portals via a desktop browser at least once per month to acknowledge policy updates proactively.",
+      "Do not ignore unread security or fraud-verification messages inside your bank's Message Center.",
+      "Use official bank OAuth feeds (Open Banking) wherever offered, as they are unaffected by promotional pop-ups."
+    ],
+    "faqs": [
+      {
+        "question": "Why didn't I see any messages when I checked my bank mobile app?",
+        "answer": "Many banks display Terms & Conditions acceptances, PDF privacy notices, and paperless enrollment modals exclusively on their desktop web portal—not inside the mobile app."
+      },
+      {
+        "question": "How long after dismissing the bank message does Error 108 clear?",
+        "answer": "Usually immediately after clicking Update in QuickBooks Online. If the message persists, wait 15–30 minutes and click Update once more."
+      }
+    ],
+    "relatedSlugs": [
+      "qbo-error-102",
+      "qbo-error-324",
+      "error-ol-222"
+    ],
+    "lastUpdated": "2026-12-19"
+  },
+  {
+    "slug": "unrecoverable-error-00000",
+    "platform": "quickbooks",
+    "errorCode": "Unrecoverable Error",
+    "title": "QuickBooks Unrecoverable Error Crash on Open, Save, or Print",
+    "metaTitle": "QuickBooks Unrecoverable Error Fix — Stop Crashes",
+    "metaDescription": "Fix QuickBooks Unrecoverable Error crashes when opening, saving, or printing. Suppress desktop windows, repair user profiles, and rebuild data.",
+    "severity": "Critical",
+    "affectedVersions": [
+      "QuickBooks Desktop Pro 2020–2026",
+      "QuickBooks Premier 2020–2026",
+      "QuickBooks Enterprise Solutions 20.0–26.0",
+      "Windows 10/11"
+    ],
+    "rawErrorSignature": "QuickBooks has encountered a problem and needs to close. Unrecoverable Error: XXXXX XXXXX (e.g., 00000 00000, 14635 81154, or 02003 19066).",
+    "rootCause": "An unhandled memory or database access exception crashed QBW32.exe, commonly triggered by corrupted saved desktop windows on startup, a damaged QuickBooks admin/user profile, corrupted .QBW data links, or missing Windows updates.",
+    "quickFixSummary": "Hold Alt while opening QuickBooks to suppress crashing windows, test opening the sample file, run Quick Fix my Program, repair data integrity with Verify/Rebuild, and delete damaged print preference files.",
+    "fixSteps": [
+      {
+        "stepNumber": 1,
+        "title": "Suppress Saved Desktop Windows Using the Alt / Ctrl Startup Keys",
+        "details": "Close QuickBooks completely. Hold down the Ctrl key while double-clicking the QuickBooks icon until 'No Company Open' appears. Select your company file, click Open, and immediately hold down the Alt key while clicking OK (entering your password if prompted) until the dashboard loads cleanly.",
+        "commandOrSnippet": "Hold Ctrl -> Launch QuickBooks | Hold Alt -> Open Company File",
+        "language": "text"
+      },
+      {
+        "stepNumber": 2,
+        "title": "Run Quick Fix my Program and Kill Hung Processes",
+        "details": "Terminate any lingering QuickBooks processes via Command Prompt, then launch QuickBooks Tool Hub > Program Problems > Quick Fix my Program to refresh program binaries.",
+        "commandOrSnippet": "taskkill /F /IM QBW32.exe /T\ntaskkill /F /IM QBDBMgrN.exe /T\ntaskkill /F /IM qbupdate.exe /T",
+        "language": "cmd"
+      },
+      {
+        "stepNumber": 3,
+        "title": "Reset Damaged Print Preferences (QBPRINT.qbp) If Crashing on Print",
+        "details": "If the Unrecoverable Error occurs strictly when printing invoices, checks, or saving PDFs, rename QBPRINT.qbp so QuickBooks regenerates clean printer definitions.",
+        "commandOrSnippet": "Rename-Item \"C:\\ProgramData\\Intuit\\QuickBooks*\\QBPRINT.qbp\" -NewName \"QBPRINT.qbp.old\" -Force",
+        "language": "powershell"
+      },
+      {
+        "stepNumber": 4,
+        "title": "Create a New QuickBooks Admin User to Rule Out Profile Corruption",
+        "details": "If a single QuickBooks user crashes repeatedly, sign in as Admin, go to Company > Set Up Users and Passwords > Set Up Users, create a fresh test administrator profile, and test opening the file under that new user.",
+        "commandOrSnippet": "Company > Set Up Users and Passwords > Add User",
+        "language": "text"
+      },
+      {
+        "stepNumber": 5,
+        "title": "Verify and Rebuild the Company File (.QBW)",
+        "details": "Switch to Single-User Mode and run File > Utilities > Verify Data. If integrity errors appear, back up your file and execute File > Utilities > Rebuild Data to repair damaged list links and transaction headers.",
+        "commandOrSnippet": "File > Utilities > Verify Data -> File > Utilities > Rebuild Data",
+        "language": "text"
+      }
+    ],
+    "preventionTips": [
+      "Always close QuickBooks Desktop cleanly before logging off Windows or allowing automated OS reboots.",
+      "Limit open child windows inside QuickBooks by enabling 'Don't save the desktop' under Edit > Preferences > Desktop View.",
+      "Install the latest QuickBooks maintenance release regularly, as Intuit patches known Unrecoverable Error memory faults in each release."
+    ],
+    "faqs": [
+      {
+        "question": "What do the two 5-digit numbers after 'Unrecoverable Error' mean?",
+        "answer": "They identify the internal source module and line exception code in QBW32.exe. Because most point to memory/window/print or file corruption, the same systematic troubleshooting steps resolve almost every code pair."
+      },
+      {
+        "question": "What if QuickBooks crashes even when opening the Sample Company File?",
+        "answer": "If the sample file also triggers an Unrecoverable Error, the issue is your QuickBooks installation or Windows runtime rather than your .QBW file. Run QuickBooks Install Diagnostic Tool or perform a Repair/Clean Install."
+      }
+    ],
+    "relatedSlugs": [
+      "error-80029c4a",
+      "error-ps038",
+      "error-6000-83"
+    ],
+    "lastUpdated": "2026-12-19"
+  },
+  {
+    "slug": "error-h505",
+    "platform": "quickbooks",
+    "errorCode": "Error H505",
+    "title": "QuickBooks Error H505 Multi-User Hosting Conflict Fix",
+    "metaTitle": "QuickBooks Error H505 Fix — Hosting Conflict",
+    "metaDescription": "Fix QuickBooks Error H505 multi-user hosting configuration conflict. Turn off workstation hosting, restart QBDBMgrN, and open firewall ports.",
+    "severity": "Critical",
+    "affectedVersions": [
+      "QuickBooks Desktop Pro 2021–2026",
+      "QuickBooks Premier 2021–2026",
+      "QuickBooks Enterprise Solutions 21.0–26.0",
+      "Windows 10/11 & Windows Server 2019–2025"
+    ],
+    "rawErrorSignature": "This company file is on another computer, and QuickBooks needs some help connecting. (Error code: H505) Multi-user hosting configuration conflict.",
+    "rootCause": "One or more client workstations are erroneously configured to host multi-user access, causing conflicting QuickBooksDBXX services to fight over the .QBW file, or the workstation cannot reach the server's QuickBooks Database Server Manager due to firewall or DNS blocks.",
+    "quickFixSummary": "Disable hosting on every workstation, confirm QuickBooksDBXX and QBCFMonitorService run ONLY on the host server, open TCP ports 8019 and 55378-55382, and verify hosts file IP resolution.",
+    "fixSteps": [
+      {
+        "stepNumber": 1,
+        "title": "Turn Off Multi-User Hosting on Every Client Workstation",
+        "details": "Visit every workstation on your network (excluding the host server). Open QuickBooks > File > Utilities. If 'Stop Hosting Multi-User Access' is visible, click it to disable local hosting immediately. Leaving even one workstation in host mode triggers H505.",
+        "commandOrSnippet": "File > Utilities > Stop Hosting Multi-User Access",
+        "language": "text"
+      },
+      {
+        "stepNumber": 2,
+        "title": "Disable Local QuickBooksDBXX Services on Workstations",
+        "details": "On client workstations that only connect to the server, verify QuickBooksDBXX is stopped so it cannot hijack database hosting requests. Keep QuickBooksDBXX and QBCFMonitorService running ONLY on the server.",
+        "commandOrSnippet": "Get-Service -Name \"QuickBooksDB*\" | Stop-Service -Force\nGet-Service -Name \"QuickBooksDB*\" | Set-Service -StartupType Disabled",
+        "language": "powershell"
+      },
+      {
+        "stepNumber": 3,
+        "title": "Restart Services and Open Firewall Ports on the Host Server",
+        "details": "On the dedicated host server, restart QuickBooksDBXX and QBCFMonitorService, then add an inbound Windows Firewall rule allowing TCP ports 8019, 56728, and 55378-55382.",
+        "commandOrSnippet": "Get-Service -Name \"QuickBooksDB*\",\"QBCFMonitorService\" | Restart-Service -Force\nnetsh advfirewall firewall add rule name=\"QuickBooks H505 Ports\" dir=in action=allow protocol=TCP localport=8019,56728,55378-55382",
+        "language": "powershell"
+      },
+      {
+        "stepNumber": 4,
+        "title": "Verify Server Ping and Rename Stale .ND Files",
+        "details": "On the workstation showing H505, ping the host server by name to verify matching IPv4 resolution. Then rename the .ND file on the server to .ND.old and run a Database Server Manager rescan so every workstation connects to the authoritative host.",
+        "commandOrSnippet": "ping -n 4 QB-SERVER-01\nTest-NetConnection -ComputerName \"QB-SERVER-01\" -Port 8019",
+        "language": "powershell"
+      },
+      {
+        "stepNumber": 5,
+        "title": "Re-open Company File From Server UNC Path",
+        "details": "Open QuickBooks on the workstation, go to File > Open or Restore Company, browse to \\\\QB-SERVER-01\\QBCompanyFiles\\Company.qbw, and switch to Multi-User Mode under File > Switch to Multi-user Mode.",
+        "commandOrSnippet": "File > Switch to Multi-user Mode",
+        "language": "text"
+      }
+    ],
+    "preventionTips": [
+      "Install QuickBooks 'Database Server Manager Only' (without the full desktop app) on dedicated servers and avoid enabling hosting on any accounting PC.",
+      "Document the exact host server name and static IPv4 address for all bookkeepers and IT administrators.",
+      "Run QuickBooks Database Server Manager scan whenever a new QuickBooks annual version is rolled out across the office."
+    ],
+    "faqs": [
+      {
+        "question": "What makes Error H505 different from Error H202?",
+        "answer": "Error H505 specifically points to a hosting configuration conflict—often multiple workstations trying to host the same company file—or an incorrect server .ND reference, whereas H202 indicates blocked network/firewall reachability."
+      },
+      {
+        "question": "Will disabling QuickBooksDBXX on a client PC prevent it from using Multi-User Mode?",
+        "answer": "No. Client workstations connect to the host server's QuickBooksDBXX service over TCP port 8019 and do not need their own local database hosting service active."
+      }
+    ],
+    "relatedSlugs": [
+      "error-h202",
+      "error-6000-83",
+      "error-6123-0"
+    ],
+    "lastUpdated": "2026-12-19"
   }
 ]
