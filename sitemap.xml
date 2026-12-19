@@ -3729,10 +3729,22 @@
   <url><loc>https://www.errorcodefix.org/b2b/shopify/inventory-location-mismatch</loc><lastmod>2026-12-19</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>
   <url><loc>https://www.errorcodefix.org/b2b/shopify/scripttag-deprecated-error</loc><lastmod>2026-12-19</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>
   <url><loc>https://www.errorcodefix.org/b2b/shopify/shopify-502-bad-gateway</loc><lastmod>2026-12-19</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>
-  <url><loc>https://www.errorcodefix.org/b2b/woocommerce</loc><lastmod>2026-12-18</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>
-  <url><loc>https://www.errorcodefix.org/b2b/woocommerce/curl-error-28</loc><lastmod>2026-12-18</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>
-  <url><loc>https://www.errorcodefix.org/b2b/woocommerce/nonce-verification-failed-403</loc><lastmod>2026-12-18</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>
-  <url><loc>https://www.errorcodefix.org/b2b/woocommerce/rest-api-cannot-view-401</loc><lastmod>2026-12-18</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://www.errorcodefix.org/b2b/woocommerce</loc><lastmod>2026-12-19</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://www.errorcodefix.org/b2b/woocommerce/curl-error-28</loc><lastmod>2026-12-19</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://www.errorcodefix.org/b2b/woocommerce/nonce-verification-failed-403</loc><lastmod>2026-12-19</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://www.errorcodefix.org/b2b/woocommerce/rest-api-cannot-view-401</loc><lastmod>2026-12-19</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://www.errorcodefix.org/b2b/woocommerce/critical-error-on-checkout</loc><lastmod>2026-12-19</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://www.errorcodefix.org/b2b/woocommerce/stripe-webhook-failed-400-500</loc><lastmod>2026-12-19</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://www.errorcodefix.org/b2b/woocommerce/php-memory-limit-exhausted</loc><lastmod>2026-12-19</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://www.errorcodefix.org/b2b/woocommerce/ajax-checkout-500-error</loc><lastmod>2026-12-19</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://www.errorcodefix.org/b2b/woocommerce/wc-ajax-update-order-review-failed</loc><lastmod>2026-12-19</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://www.errorcodefix.org/b2b/woocommerce/database-update-required-stuck</loc><lastmod>2026-12-19</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://www.errorcodefix.org/b2b/woocommerce/paypal-ipn-validation-failed</loc><lastmod>2026-12-19</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://www.errorcodefix.org/b2b/woocommerce/session-expired-cart-emptying</loc><lastmod>2026-12-19</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://www.errorcodefix.org/b2b/woocommerce/image-regeneration-stuck</loc><lastmod>2026-12-19</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://www.errorcodefix.org/b2b/woocommerce/smtp-email-not-sending</loc><lastmod>2026-12-19</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://www.errorcodefix.org/b2b/woocommerce/403-forbidden-wp-admin-wc-api</loc><lastmod>2026-12-19</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://www.errorcodefix.org/b2b/woocommerce/hpos-sync-error</loc><lastmod>2026-12-19</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>
   <url><loc>https://www.errorcodefix.org/b2b/stripe</loc><lastmod>2026-12-18</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>
   <url><loc>https://www.errorcodefix.org/b2b/stripe/card-declined-do-not-honor</loc><lastmod>2026-12-18</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>
   <url><loc>https://www.errorcodefix.org/b2b/stripe/idempotency-key-in-use</loc><lastmod>2026-12-18</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>

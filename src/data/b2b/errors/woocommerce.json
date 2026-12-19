@@ -3,156 +3,1056 @@
     "slug": "curl-error-28",
     "platform": "woocommerce",
     "errorCode": "cURL Error 28",
-    "title": "WooCommerce cURL Error 28 Connection Timed Out",
-    "metaTitle": "WooCommerce cURL Error 28 Fix (2026) — Timeout Guide",
-    "metaDescription": "Fix WooCommerce cURL Error 28: Operation timed out after 30000 milliseconds. Resolve host firewall blocks, DNS loops, and gateway timeouts.",
+    "title": "WooCommerce cURL Error 28: Connection Timed Out Fix",
+    "metaTitle": "WooCommerce cURL Error 28 Fix — Connection Timeout",
+    "metaDescription": "Fix WooCommerce cURL Error 28: connection timed out after 30000 ms. Resolve loopback blocks, firewall limits, DNS stalls, and HTTP timeouts.",
     "severity": "High",
     "affectedVersions": [
-      "WooCommerce 8.0–9.8+",
-      "WordPress 6.2–6.7+",
+      "WooCommerce 8.x–9.x",
+      "WordPress 6.5+",
       "PHP 8.1–8.3"
     ],
     "rawErrorSignature": "cURL error 28: Operation timed out after 30001 milliseconds with 0 out of 0 bytes received (http_request_failed).",
-    "rootCause": "Your web server's outbound cURL request to an external payment processor (Stripe, PayPal) or the WordPress REST API was blocked by hosting firewall rules (Cloudflare, ModSecurity), DNS resolution latency, or low PHP max_execution_time.",
-    "quickFixSummary": "Whitelist outgoing loopback connections in your host firewall, increase default cURL timeout via functions.php, and disable conflicting security plugins inspecting admin-ajax requests.",
+    "rootCause": "Your server's outbound cURL call to a payment gateway (Stripe, PayPal), shipping carrier API, or WordPress REST loopback timed out because of firewall/ModSecurity blocks, slow DNS resolution, exhausted PHP-FPM workers, or low HTTP request timeouts.",
+    "quickFixSummary": "Increase the WordPress HTTP request timeout filter, test outbound TLS/port 443 reachability via SSH, clear loopback blocks in your WAF/Cloudflare, and verify PHP-FPM worker capacity.",
     "fixSteps": [
       {
         "stepNumber": 1,
-        "title": "Increase HTTP Request Timeout via WordPress Filter",
-        "details": "Add a filter snippet to your child theme's functions.php or a custom must-use (MU) plugin to increase default HTTP request timeout from 5/10 seconds to 60 seconds.",
-        "commandOrSnippet": "add_filter( 'http_request_timeout', function( $timeout ) {\n    return 60;\n});\nadd_filter( 'http_request_args', function( $args, $url ) {\n    $args['timeout'] = 60;\n    return $args;\n}, 10, 2 );",
+        "title": "Increase WordPress HTTP Request Timeout Filter",
+        "details": "Add a timeout filter inside a must-use plugin (wp-content/mu-plugins/http-timeout.php) or child theme functions.php so slow third-party payment or shipping endpoints have sufficient headroom.",
+        "commandOrSnippet": "<?php\nadd_filter( 'http_request_timeout', function() {\n    return 60;\n} );\nadd_filter( 'http_request_args', function( $args, $url ) {\n    $args['timeout'] = 60;\n    return $args;\n}, 10, 2 );",
         "language": "php"
       },
       {
         "stepNumber": 2,
-        "title": "Check Server DNS and Outbound Port 443 Connectivity",
-        "details": "SSH into your server and test outbound connectivity directly via cURL to ensure port 443 is not blocked by iptables or UFW.",
-        "commandOrSnippet": "curl -Iv https://api.stripe.com/v1/charges\ncurl -Iv https://woocommerce.com",
+        "title": "Test Outbound Port 443 & DNS Latency via SSH",
+        "details": "SSH into your hosting server and measure DNS lookup, TLS handshake, and TTFB latency against WooCommerce and Stripe endpoints. Slow connect times point to broken IPv6 routing or stale /etc/resolv.conf nameservers.",
+        "commandOrSnippet": "curl -w \"dns=%{time_namelookup}s connect=%{time_connect}s tls=%{time_appconnect}s total=%{time_total}s\\n\" \\\n  -o /dev/null -sS https://api.stripe.com/v1/charges\ncurl -4 -Iv https://woocommerce.com --max-time 10",
         "language": "bash"
       },
       {
         "stepNumber": 3,
-        "title": "Inspect Loopback Requests in WooCommerce Status",
-        "details": "Navigate to WooCommerce > Status in WP Admin. Look for 'WP Remote Get / WP Remote Post' and 'Loopback request'. If red, your host is blocking self-referential server calls required by scheduled actions."
+        "title": "Verify Loopback & Cron Requests With WP-CLI",
+        "details": "Run a WordPress loopback health check and inspect Action Scheduler queues. If self-referential requests hang, whitelist your server's own public IP in CSF/UFW/Cloudflare WAF.",
+        "commandOrSnippet": "wp eval 'var_dump( wp_remote_get( rest_url(), array( \"timeout\" => 15 ) ) );'\nwp cron event run --due-now",
+        "language": "bash"
+      },
+      {
+        "stepNumber": 4,
+        "title": "Raise PHP max_execution_time and Check Worker Exhaustion",
+        "details": "If PHP-FPM max_children is saturated, loopback requests wait in queue until cURL hits 30 seconds. Check PHP-FPM logs and verify execution limits inside php.ini or .user.ini.",
+        "commandOrSnippet": "max_execution_time = 120\nmax_input_vars = 3000\ndefault_socket_timeout = 60",
+        "language": "bash"
+      },
+      {
+        "stepNumber": 5,
+        "title": "Disable Conflicting Firewall Rules & Confirm Status",
+        "details": "Open WooCommerce > Status and confirm 'WP Remote Get', 'WP Remote Post', and Tools > Site Health > Loopback request all pass green without error.",
+        "commandOrSnippet": "wp plugin list --status=active --fields=name,version",
+        "language": "bash"
       }
     ],
     "preventionTips": [
-      "Ensure your hosting provider allows loopback connections to your server's own public IP address.",
-      "Keep OpenSSL and libcurl updated on your Linux VPS (Debian/Ubuntu/CentOS).",
-      "Avoid running aggressive caching plugins that intercept /wp-json/wc/ or admin-ajax.php."
+      "Whitelist your server's own outbound IP address in Cloudflare WAF and server firewalls so loopback calls never trigger Bot Fight Mode.",
+      "Replace WP-Cron page-hit triggers with a real Linux system crontab running every 5 minutes to prevent self-blocking traffic spikes.",
+      "Keep OpenSSL, ca-certificates, and libcurl packages updated on your Linux VPS."
     ],
     "faqs": [
       {
-        "question": "Can Cloudflare cause WooCommerce cURL Error 28?",
-        "answer": "Yes. If Cloudflare WAF or Bot Fight Mode blocks requests originating from your own server IP, WooCommerce webhooks and REST endpoints will time out with cURL 28."
+        "question": "Can Cloudflare Bot Fight Mode cause WooCommerce cURL Error 28?",
+        "answer": "Yes. If Cloudflare challenges or rate-limits HTTP requests sent from your own server IP to /wp-json/ or wp-cron.php, WooCommerce reports cURL Error 28."
       },
       {
-        "question": "Does cURL 28 cause customer payments to fail?",
-        "answer": "Yes. If your server cannot connect to Stripe or PayPal API endpoints before the 30-second timeout, the checkout page will display 'Payment processing failed'."
+        "question": "Why does forcing IPv4 (-4) fix slow cURL requests?",
+        "answer": "Many VPS hosts have misconfigured IPv6 routes that stall for 10–25 seconds before falling back to IPv4. Disabling broken IPv6 or fixing resolver rules removes the timeout."
+      },
+      {
+        "question": "Does cURL Error 28 block customer payments?",
+        "answer": "Yes. When checkout cannot reach Stripe or PayPal API endpoints inside the timeout window, the transaction fails with a payment processing error."
       }
     ],
     "relatedSlugs": [
-      "nonce-verification-failed-403",
-      "rest-api-cannot-view-401"
+      "ajax-checkout-500-error",
+      "paypal-ipn-validation-failed",
+      "stripe-webhook-failed-400-500"
     ],
-    "lastUpdated": "2026-12-18"
+    "lastUpdated": "2026-12-19"
   },
   {
     "slug": "nonce-verification-failed-403",
     "platform": "woocommerce",
     "errorCode": "403 Forbidden Nonce",
-    "title": "WooCommerce Checkout Nonce Verification Failed (403)",
-    "metaTitle": "WooCommerce 403 Nonce Error Fix (2026) — Checkout",
-    "metaDescription": "Fix WooCommerce Checkout 403 Nonce Verification Failed. Prevent stale session tokens caused by aggressive page caching and Redis cache locks.",
+    "title": "WooCommerce Invalid Nonce Verification Failed (403 Fix)",
+    "metaTitle": "WooCommerce Invalid Nonce 403 Fix — Checkout Error",
+    "metaDescription": "Fix WooCommerce Invalid Nonce Verification Failed (403) on checkout and cart. Exclude dynamic pages from cache, bypass cookies, and flush Redis.",
     "severity": "Critical",
     "affectedVersions": [
-      "WooCommerce 7.5–9.8+",
-      "WordPress 6.0–6.7"
+      "WooCommerce 8.x–9.x",
+      "WordPress 6.5+",
+      "Nginx / LiteSpeed / Cloudflare"
     ],
-    "rawErrorSignature": "{\"result\":\"failure\",\"messages\":\"<ul class=\\\"woocommerce-error\\\">\\n\\t\\t\\t<li>Session expired or security check failed. Please refresh the page and try again.</li>\\n\\t</ul>\\n\",\"refresh\":\"true\",\"reload\":\"true\"}",
-    "rootCause": "Full-page caching plugins (WP Rocket, LiteSpeed Cache, W3 Total Cache) or Cloudflare HTML edge cache cached the dynamic WooCommerce checkout security token (woocommerce-process-checkout-nonce). When a customer submits an expired nonce older than 12–24 hours, WordPress terminates checkout with 403.",
-    "quickFixSummary": "Exclude /cart/*, /checkout/*, and /my-account/* from all server-side and CDN caching, purge stale Redis/Memcached object caches, and verify wp_nonce lifespans.",
+    "rawErrorSignature": "{\"result\":\"failure\",\"messages\":\"<ul class=\\\"woocommerce-error\\\"><li>Session expired or security check failed. Please refresh the page and try again.</li></ul>\",\"reload\":true}",
+    "rootCause": "Full-page caching plugins (WP Rocket, LiteSpeed, W3 Total Cache) or Cloudflare edge HTML caching served a stale checkout page containing an expired woocommerce-process-checkout-nonce (valid 12–24 hours), causing wp_verify_nonce() to fail with HTTP 403.",
+    "quickFixSummary": "Exclude /cart, /checkout, /my-account, and ?wc-ajax= from all server and CDN page caches, bypass cache on WooCommerce session cookies, and flush Redis/object caches.",
     "fixSteps": [
       {
         "stepNumber": 1,
-        "title": "Exclude WooCommerce Dynamic Pages from Caching",
-        "details": "In your caching plugin settings (or Nginx/Apache configuration), add checkout and cart URL patterns to the bypass list.",
-        "commandOrSnippet": "# Nginx sample fastcgi cache bypass\nif ($request_uri ~* \"/cart|/checkout|/my-account|/wp-json/wc/\") {\n    set $skip_cache 1;\n}",
+        "title": "Bypass Server FastCGI / LiteSpeed Cache on Dynamic Routes",
+        "details": "Update your Nginx virtual host or Apache cache rules so cart, checkout, account, and WooCommerce AJAX endpoints are never stored in full-page HTML cache.",
+        "commandOrSnippet": "if ($request_uri ~* \"/cart|/checkout|/my-account|/wp-json/wc/\") {\n    set $skip_cache 1;\n}\nif ($arg_wc-ajax != \"\") {\n    set $skip_cache 1;\n}\nif ($http_cookie ~* \"woocommerce_items_in_cart|wp_woocommerce_session_|woocommerce_cart_hash\") {\n    set $skip_cache 1;\n}",
         "language": "nginx"
       },
       {
         "stepNumber": 2,
-        "title": "Enable Cloudflare Bypass Cache on Cookie",
-        "details": "Create a Cloudflare Page Rule or Cache Rule with expression: (http.cookie contains \"woocommerce_items_in_cart\") or (http.cookie contains \"wp_woocommerce_session_\") -> Action: Bypass Cache."
+        "title": "Add Cloudflare Cache Rule Bypass for Checkout & Session Cookies",
+        "details": "In Cloudflare Dashboard > Caching > Cache Rules, add a Bypass Cache rule matching URI paths (/checkout*, /cart*, /my-account*) OR cookies (woocommerce_items_in_cart, wp_woocommerce_session_).",
+        "commandOrSnippet": "(http.request.uri.path contains \"/checkout\") or\n(http.request.uri.path contains \"/cart\") or\n(http.cookie contains \"woocommerce_items_in_cart\") or\n(http.cookie contains \"wp_woocommerce_session_\")",
+        "language": "bash"
       },
       {
         "stepNumber": 3,
-        "title": "Purge Server Object Cache (Redis / Memcached)",
-        "details": "Clear stale object cache transients that may hold invalid customer session IDs.",
-        "commandOrSnippet": "wp cache flush\nwp transient delete --all",
+        "title": "Flush Object Cache, Transients & Page Cache via WP-CLI",
+        "details": "Purge stale cached nonces stored inside Redis/Memcached or WordPress transients immediately after changing cache exclusions.",
+        "commandOrSnippet": "wp cache flush\nwp transient delete --all\nwp litespeed-purge all 2>/dev/null || true",
+        "language": "bash"
+      },
+      {
+        "stepNumber": 4,
+        "title": "Check wp-config.php Salts & Nonce Lifespan Conflicts",
+        "details": "Ensure AUTH_KEY, SECURE_AUTH_KEY, NONCE_KEY, and NONCE_SALT are defined statically in wp-config.php (never dynamically generated per request) and consistent across multi-node load balancers.",
+        "commandOrSnippet": "grep -E \"AUTH_KEY|NONCE_KEY|NONCE_SALT|COOKIE_DOMAIN\" wp-config.php",
+        "language": "php"
+      },
+      {
+        "stepNumber": 5,
+        "title": "Verify Cache Headers on Live Checkout Response",
+        "details": "Run curl against /checkout/ and confirm Cache-Control returns no-cache, must-revalidate, and no HIT status from Cloudflare or Varnish.",
+        "commandOrSnippet": "curl -sI https://example.com/checkout/ | grep -iE \"HTTP/|cache-control|cf-cache-status|x-cache\"",
         "language": "bash"
       }
     ],
     "preventionTips": [
-      "Never enable HTML page caching on pages that output security nonces.",
-      "Check WooCommerce > Status > Logs > fatal-errors.log after plugin updates."
+      "Keep cache TTL under 10 hours on any page rendering dynamic WordPress nonces (or exclude those routes completely).",
+      "Always verify Cache-Control: private, no-store, no-cache headers after deploying a new CDN or caching plugin.",
+      "Do not rotate wp-config.php WordPress salts during peak business hours without expecting active sessions and nonces to reset."
     ],
     "faqs": [
       {
-        "question": "How long do WooCommerce nonces remain valid by default?",
-        "answer": "WordPress nonces are valid for 12 to 24 hours. If a customer leaves a cached tab open overnight, an unbypassed checkout page will fail validation."
+        "question": "How long is a WooCommerce checkout nonce valid?",
+        "answer": "WordPress nonces expire after 12 to 24 hours. Serving a cached HTML checkout page older than 24 hours guarantees immediate nonce failure on submit."
+      },
+      {
+        "question": "Can a cookie-domain mismatch trigger Invalid Nonce errors?",
+        "answer": "Yes. Mixing http/https or www/non-www between the page load and AJAX submit prevents the browser from sending session cookies, invalidating the nonce check."
+      },
+      {
+        "question": "Does disabling JavaScript minification help?",
+        "answer": "If minification or deferred JS breaks wc-checkout script execution order, stale cached nonce tokens never refresh on update_order_review."
       }
     ],
     "relatedSlugs": [
-      "curl-error-28",
-      "rest-api-cannot-view-401"
+      "session-expired-cart-emptying",
+      "wc-ajax-update-order-review-failed",
+      "403-forbidden-wp-admin-wc-api"
     ],
-    "lastUpdated": "2026-12-18"
+    "lastUpdated": "2026-12-19"
   },
   {
     "slug": "rest-api-cannot-view-401",
     "platform": "woocommerce",
     "errorCode": "woocommerce_rest_cannot_view",
-    "title": "WooCommerce REST API 401 Unauthorized Permission Error",
-    "metaTitle": "WooCommerce REST API 401 Fix (2026) — Unauthorized",
-    "metaDescription": "Fix WooCommerce REST API 401 Unauthorized woocommerce_rest_cannot_view. Repair missing Authorization headers in Apache/Nginx FastCGI.",
-    "severity": "Medium",
+    "title": "WooCommerce REST API 401 Unauthorized Error Fix",
+    "metaTitle": "WooCommerce REST API 401 Fix — Unauthorized Error",
+    "metaDescription": "Fix WooCommerce REST API 401 Unauthorized (woocommerce_rest_cannot_view). Pass HTTP_AUTHORIZATION in Apache/Nginx, fix HTTPS, and verify API keys.",
+    "severity": "High",
     "affectedVersions": [
-      "WooCommerce REST API v3 / WP REST API"
+      "WooCommerce REST API v3",
+      "WooCommerce 8.x–9.x",
+      "Apache / Nginx / PHP-FPM"
     ],
     "rawErrorSignature": "{\"code\":\"woocommerce_rest_cannot_view\",\"message\":\"Sorry, you cannot view this resource.\",\"data\":{\"status\":401}}",
-    "rootCause": "Apache or Nginx running in FastCGI/PHP-FPM mode strips the HTTP_AUTHORIZATION header before passing requests to WordPress, preventing consumer key/secret authentication.",
-    "quickFixSummary": "Add SetEnvIf Authorization or fastcgi_pass_request_headers directives to Apache .htaccess or Nginx configuration.",
+    "rootCause": "Apache or Nginx FastCGI/PHP-FPM stripped the Authorization header before PHP received it, credentials were sent over HTTP instead of HTTPS, the API key user lacks Administrator/Shop Manager rights, or a security plugin blocked /wp-json/wc/.",
+    "quickFixSummary": "Forward HTTP_AUTHORIZATION inside Apache .htaccess or Nginx fastcgi_param, enforce HTTPS with Basic Auth, verify key permissions (Read/Write), and test directly with curl.",
     "fixSteps": [
       {
         "stepNumber": 1,
-        "title": "Pass Authorization Header in Apache .htaccess",
-        "details": "Open your root .htaccess file and add the SetEnvIf directive before the WordPress rewrite rules.",
-        "commandOrSnippet": "<IfModule mod_setenvif.c>\n    SetEnvIf Authorization \"(.*)\" HTTP_AUTHORIZATION=$1\n</IfModule>",
-        "language": "apache"
+        "title": "Forward Authorization Header in Apache .htaccess",
+        "details": "Edit your root .htaccess file above the WordPress rewrite block so mod_rewrite and FastCGI preserve the incoming Authorization header.",
+        "commandOrSnippet": "<IfModule mod_setenvif.c>\n    SetEnvIf Authorization \"(.*)\" HTTP_AUTHORIZATION=$1\n</IfModule>\nRewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]",
+        "language": "bash"
       },
       {
         "stepNumber": 2,
-        "title": "Configure Nginx fastcgi_param",
-        "details": "In your Nginx server block, ensure fastcgi_pass_request_headers is on and HTTP_AUTHORIZATION is mapped.",
-        "commandOrSnippet": "fastcgi_param HTTP_AUTHORIZATION $http_authorization;\nfastcgi_pass_request_headers on;",
+        "title": "Pass HTTP_AUTHORIZATION in Nginx PHP-FPM Block",
+        "details": "Inside your Nginx server block handling .php requests, explicitly pass HTTP_AUTHORIZATION and enable fastcgi_pass_request_headers, then reload Nginx.",
+        "commandOrSnippet": "location ~ \\.php$ {\n    include snippets/fastcgi-php.conf;\n    fastcgi_param HTTP_AUTHORIZATION $http_authorization;\n    fastcgi_pass_request_headers on;\n    fastcgi_pass unix:/run/php/php8.2-fpm.sock;\n}",
         "language": "nginx"
+      },
+      {
+        "stepNumber": 3,
+        "title": "Test Basic Auth & Query Param Auth Over HTTPS",
+        "details": "Use curl to test both Authorization Basic header and query-string credentials. If query params succeed while headers fail, your web server or CDN is definitely stripping Authorization.",
+        "commandOrSnippet": "curl -u \"ck_YOUR_KEY:cs_YOUR_SECRET\" \"https://example.com/wp-json/wc/v3/orders?per_page=1\"\ncurl \"https://example.com/wp-json/wc/v3/orders?per_page=1&consumer_key=ck_YOUR_KEY&consumer_secret=cs_YOUR_SECRET\"",
+        "language": "bash"
+      },
+      {
+        "stepNumber": 4,
+        "title": "Verify WooCommerce API Key Owner Role & Permalinks",
+        "details": "In WooCommerce > Settings > Advanced > REST API, verify the key has Read/Write scope and belongs to an active Administrator or Shop Manager. Flush pretty permalinks if /wp-json/ routes return 401/404.",
+        "commandOrSnippet": "wp rewrite flush --hard\nwp user list --role=administrator --fields=ID,user_login,roles",
+        "language": "bash"
+      },
+      {
+        "stepNumber": 5,
+        "title": "Allow /wp-json/wc/ Through Security Plugins",
+        "details": "Check Wordfence, iThemes Security, or Disable REST API plugins and whitelist /wp-json/wc/v3/ so unauthenticated cookie checks do not intercept valid consumer keys.",
+        "commandOrSnippet": "wp option get woocommerce_api_enabled",
+        "language": "bash"
       }
     ],
     "preventionTips": [
-      "Always test WooCommerce REST API endpoints using HTTPS; basic auth over unencrypted HTTP is automatically blocked.",
-      "Verify that the WordPress user linked to the API key possesses Administrator or Shop Manager permissions."
+      "Always call WooCommerce REST API strictly over HTTPS; Basic Auth over plain HTTP is rejected automatically.",
+      "Assign dedicated API keys per integration (ERP, 3PL, mobile app) so revoking one never breaks other services.",
+      "Confirm Pretty Permalinks (Post name) remain enabled after WordPress migrations."
     ],
     "faqs": [
       {
-        "question": "Why does Postman work while my live integration returns 401?",
-        "answer": "Postman may pass credentials as query parameters (consumer_key & consumer_secret), whereas production code often uses the Authorization header, which the web server strips."
+        "question": "Why does Postman return 200 OK while my app gets 401 Unauthorized?",
+        "answer": "Postman often sends consumer_key and consumer_secret in the query string or uses HTTPS correctly, whereas production libraries send an Authorization Basic header that Apache/Nginx strips."
+      },
+      {
+        "question": "Do I need OAuth 1.0a on HTTPS sites?",
+        "answer": "No. Over HTTPS, WooCommerce natively accepts HTTP Basic Auth with your consumer key (username) and consumer secret (password)."
       }
     ],
     "relatedSlugs": [
-      "curl-error-28",
-      "nonce-verification-failed-403"
+      "403-forbidden-wp-admin-wc-api",
+      "hpos-sync-error",
+      "stripe-webhook-failed-400-500"
     ],
-    "lastUpdated": "2026-12-18"
+    "lastUpdated": "2026-12-19"
+  },
+  {
+    "slug": "critical-error-on-checkout",
+    "platform": "woocommerce",
+    "errorCode": "Fatal Error (Checkout)",
+    "title": "WooCommerce Critical Error on Checkout Page Fix",
+    "metaTitle": "WooCommerce Critical Error on Checkout — Fix Guide",
+    "metaDescription": "Fix 'There has been a critical error on this website' on WooCommerce checkout. Read fatal-errors logs, debug PHP 8.x crashes, and restore orders.",
+    "severity": "Critical",
+    "affectedVersions": [
+      "WooCommerce 8.x–9.x",
+      "WordPress 6.5+",
+      "PHP 8.1–8.3"
+    ],
+    "rawErrorSignature": "There has been a critical error on this website.  |  PHP Fatal error: Uncaught TypeError / Error: Call to undefined method ... in /wp-content/plugins/.../checkout.php",
+    "rootCause": "A fatal PHP exception occurred during checkout rendering or order submission—most commonly caused by a PHP 8.2/8.3 incompatibility in an outdated payment gateway, theme override in woocommerce/checkout/, or exhausted PHP memory.",
+    "quickFixSummary": "Enable WP_DEBUG_LOG or inspect WooCommerce fatal-errors logs to find the exact crashing plugin/file, disable the culprit via WP-CLI, check theme checkout overrides, and verify PHP compatibility.",
+    "fixSteps": [
+      {
+        "stepNumber": 1,
+        "title": "Inspect WooCommerce Fatal Error Logs via WP Admin or SSH",
+        "details": "Check WooCommerce > Status > Logs (fatal-errors log) or inspect the latest log files over SSH to pinpoint the exact plugin, class, and line number crashing checkout.",
+        "commandOrSnippet": "ls -lt wp-content/uploads/wc-logs/fatal-errors-*.log | head -n 3\ntail -n 60 $(ls -t wp-content/uploads/wc-logs/fatal-errors-*.log | head -n 1)",
+        "language": "bash"
+      },
+      {
+        "stepNumber": 2,
+        "title": "Enable Temporary WP_DEBUG_LOG in wp-config.php",
+        "details": "If WooCommerce's own logger did not capture the crash, enable file logging without exposing errors publicly to shoppers by updating wp-config.php.",
+        "commandOrSnippet": "define( 'WP_DEBUG', true );\ndefine( 'WP_DEBUG_LOG', true );\ndefine( 'WP_DEBUG_DISPLAY', false );\n@ini_set( 'display_errors', 0 );",
+        "language": "php"
+      },
+      {
+        "stepNumber": 3,
+        "title": "Deactivate the Failing Plugin or Revert Theme Overrides",
+        "details": "Once the stack trace names the crashing plugin (for example an outdated payment/shipping snippet), disable it safely via WP-CLI and test checkout immediately.",
+        "commandOrSnippet": "wp plugin deactivate culprit-plugin-slug\n# Test temporarily with default Storefront theme if theme override crashed:\nwp theme activate storefront",
+        "language": "bash"
+      },
+      {
+        "stepNumber": 4,
+        "title": "Audit Outdated Theme Template Overrides",
+        "details": "Run a status check to find outdated checkout templates inside wp-content/themes/your-theme/woocommerce/checkout/ that clash with WooCommerce 9.x hooks.",
+        "commandOrSnippet": "wp wc tool run clear_template_cache --user=1\nfind wp-content/themes -path \"*/woocommerce/checkout/*\"",
+        "language": "bash"
+      },
+      {
+        "stepNumber": 5,
+        "title": "Re-enable Debug Off & Verify Test Order",
+        "details": "Set WP_DEBUG and WP_DEBUG_LOG back to false, clear object/page caches, and submit a test order in Stripe/PayPal sandbox mode to verify checkout completes cleanly.",
+        "commandOrSnippet": "wp config set WP_DEBUG false --raw\nwp config set WP_DEBUG_LOG false --raw",
+        "language": "bash"
+      }
+    ],
+    "preventionTips": [
+      "Always test WooCommerce, payment gateway, and PHP minor version upgrades on a staging clone before touching live checkout.",
+      "Keep outdated child-theme template overrides minimal by relying on WooCommerce action/filter hooks instead of copied template files.",
+      "Enable uptime synthetic checkout monitoring that alerts immediately on HTTP 500 or critical-error strings."
+    ],
+    "faqs": [
+      {
+        "question": "Will deactivating a plugin via WP-CLI delete my customer orders?",
+        "answer": "No. Orders and customers stay stored safely in the WordPress database while you isolate the crashing plugin."
+      },
+      {
+        "question": "Why did checkout break right after upgrading to PHP 8.2?",
+        "answer": "Older payment or invoice PDF plugins often trigger strict TypeError fatals on null parameters or removed deprecated functions in PHP 8.2/8.3."
+      }
+    ],
+    "relatedSlugs": [
+      "ajax-checkout-500-error",
+      "php-memory-limit-exhausted",
+      "wc-ajax-update-order-review-failed"
+    ],
+    "lastUpdated": "2026-12-19"
+  },
+  {
+    "slug": "stripe-webhook-failed-400-500",
+    "platform": "woocommerce",
+    "errorCode": "Stripe Webhook 400/500",
+    "title": "WooCommerce Stripe Webhook Failed (400 / 500 Error)",
+    "metaTitle": "WooCommerce Stripe Webhook 400/500 Fix — Guide",
+    "metaDescription": "Fix WooCommerce Stripe webhook 400/500 failures. Verify signing secret whsec_, stop Cloudflare/WAF blocks, and prevent duplicate pending orders.",
+    "severity": "Critical",
+    "affectedVersions": [
+      "WooCommerce Stripe Gateway 8.x–9.x",
+      "WooCommerce 8.x–9.x",
+      "Stripe API Webhooks"
+    ],
+    "rawErrorSignature": "Webhook Error: No signatures found matching the expected signature for payload (HTTP 400)  |  HTTP 500 Internal Server Error on /?wc-api=wc_stripe",
+    "rootCause": "Mismatched Stripe webhook signing secret (whsec_...), WAF/Cloudflare/security plugins modifying or blocking POST requests to /?wc-api=wc_stripe, or a PHP fatal error occurring during order status transitions when payment_intent.succeeded arrives.",
+    "quickFixSummary": "Verify the live/test signing secret matches Stripe Dashboard, exempt /?wc-api=wc_stripe from caching and WAF challenges, check fatal-errors logs for 500s, and resend failed events in Stripe.",
+    "fixSteps": [
+      {
+        "stepNumber": 1,
+        "title": "Verify Exact Endpoint URL & Signing Secret (whsec_)",
+        "details": "In Stripe Dashboard > Developers > Webhooks, confirm the endpoint points strictly to https://yourdomain.com/?wc-api=wc_stripe (exact HTTPS + www/non-www canonical URL with no 301 redirect). Copy the Signing Secret and re-save it in WooCommerce > Settings > Payments > Stripe > Settings.",
+        "commandOrSnippet": "curl -sI -X POST \"https://example.com/?wc-api=wc_stripe\" | grep -iE \"HTTP/|location:\"",
+        "language": "bash"
+      },
+      {
+        "stepNumber": 2,
+        "title": "Bypass Redirects, Cache & WAF on /?wc-api=wc_stripe",
+        "details": "301 redirects turn Stripe POST webhooks into GET or drop the raw signature body. Exclude query arg wc-api=wc_stripe from Cloudflare WAF/Bot Fight Mode, redirect rules, and full-page caching.",
+        "commandOrSnippet": "# Nginx rule to skip cache and allow raw Stripe webhook body\nif ($arg_wc-api = \"wc_stripe\") {\n    set $skip_cache 1;\n}\n# Cloudflare WAF Custom Rule (Skip):\n# (http.request.uri.query contains \"wc-api=wc_stripe\")",
+        "language": "nginx"
+      },
+      {
+        "stepNumber": 3,
+        "title": "Diagnose HTTP 500 Crashes in WooCommerce Stripe Logs",
+        "details": "Enable Logging inside Stripe plugin settings and inspect both woocommerce-gateway-stripe and fatal-errors logs for PHP exceptions thrown by email, ERP, or PDF plugins hooked to woocommerce_payment_complete.",
+        "commandOrSnippet": "ls -lt wp-content/uploads/wc-logs/*stripe*.log | head -n 3\ntail -n 80 $(ls -t wp-content/uploads/wc-logs/*stripe*.log | head -n 1)",
+        "language": "bash"
+      },
+      {
+        "stepNumber": 4,
+        "title": "Confirm Required Stripe Events & Replay Failed Deliveries",
+        "details": "Verify Stripe is sending payment_intent.succeeded, payment_intent.payment_failed, charge.refunded, and charge.dispute.created. After fixing the secret/WAF, click Resend inside Stripe Dashboard > Webhooks to reconcile stuck Pending payment orders.",
+        "commandOrSnippet": "stripe listen --forward-to https://example.com/?wc-api=wc_stripe",
+        "language": "bash"
+      }
+    ],
+    "preventionTips": [
+      "Always point Stripe webhooks straight to the final canonical HTTPS URL so zero 301/302 redirects occur.",
+      "Keep separate Test Mode and Live Mode webhook signing secrets configured cleanly in WooCommerce.",
+      "Monitor Stripe email alerts for consecutive webhook failures before Stripe disables the endpoint automatically."
+    ],
+    "faqs": [
+      {
+        "question": "What happens to customer orders when Stripe webhooks return 400 or 500?",
+        "answer": "Customers' cards are charged in Stripe, but asynchronous payment methods (Klarna, SEPA, 3DS, Apple Pay callbacks) stay stuck in Pending Payment until the webhook delivers 200 OK."
+      },
+      {
+        "question": "Can a trailing slash difference cause HTTP 400?",
+        "answer": "A 301 redirect from non-www to www or missing trailing slash breaks HMAC signature verification or converts POST into GET."
+      }
+    ],
+    "relatedSlugs": [
+      "paypal-ipn-validation-failed",
+      "403-forbidden-wp-admin-wc-api",
+      "curl-error-28"
+    ],
+    "lastUpdated": "2026-12-19"
+  },
+  {
+    "slug": "php-memory-limit-exhausted",
+    "platform": "woocommerce",
+    "errorCode": "Allowed Memory Exhausted",
+    "title": "WooCommerce Allowed Memory Size Exhausted Error Fix",
+    "metaTitle": "WooCommerce PHP Memory Limit Exhausted — Fix Guide",
+    "metaDescription": "Fix WooCommerce 'Allowed memory size of bytes exhausted'. Raise WP_MEMORY_LIMIT in wp-config.php, tune php.ini, and identify leaky plugins.",
+    "severity": "Critical",
+    "affectedVersions": [
+      "WooCommerce 8.x–9.x",
+      "WordPress 6.5+",
+      "PHP 8.1–8.3"
+    ],
+    "rawErrorSignature": "Fatal error: Allowed memory size of 134217728 bytes exhausted (tried to allocate 20480 bytes) in /wp-content/plugins/woocommerce/includes/...",
+    "rootCause": "The server PHP memory_limit (often 128 MB or 256 MB on shared hosts) or WordPress WP_MEMORY_LIMIT is too low to run WooCommerce alongside heavy page builders, multilingual plugins, bulk imports, or unindexed order queries.",
+    "quickFixSummary": "Increase WP_MEMORY_LIMIT and WP_MAX_MEMORY_LIMIT to 512M in wp-config.php, match PHP memory_limit in php.ini/.user.ini, and profile memory-heavy plugins with WP-CLI.",
+    "fixSteps": [
+      {
+        "stepNumber": 1,
+        "title": "Increase WP_MEMORY_LIMIT in wp-config.php",
+        "details": "Add WP_MEMORY_LIMIT and WP_MAX_MEMORY_LIMIT strictly ABOVE the line 'That's all, stop editing! Happy publishing.' in wp-config.php.",
+        "commandOrSnippet": "define( 'WP_MEMORY_LIMIT', '512M' );\ndefine( 'WP_MAX_MEMORY_LIMIT', '512M' );",
+        "language": "php"
+      },
+      {
+        "stepNumber": 2,
+        "title": "Raise PHP Server memory_limit in php.ini or .user.ini",
+        "details": "WordPress cannot exceed the hard ceiling enforced by PHP-FPM. Update memory_limit in your host panel (cPanel MultiPHP INI Editor) or /etc/php/8.2/fpm/php.ini and reload PHP-FPM.",
+        "commandOrSnippet": "memory_limit = 512M\nmax_execution_time = 120\npost_max_size = 64M\nupload_max_filesize = 64M",
+        "language": "bash"
+      },
+      {
+        "stepNumber": 3,
+        "title": "Verify Active Runtime Memory Limits via WP-CLI",
+        "details": "Confirm both PHP CLI/FPM and WordPress constants reflect 512M after reloading the PHP service.",
+        "commandOrSnippet": "wp eval 'echo \"WP=\" . WP_MEMORY_LIMIT . \" PHP=\" . ini_get(\"memory_limit\") . \"\\n\";'\nsudo systemctl reload php8.2-fpm",
+        "language": "bash"
+      },
+      {
+        "stepNumber": 4,
+        "title": "Clean Bloated Autoloaded wp_options Rows",
+        "details": "Oversized wp_options autoload payloads (> 1 MB) get loaded into memory on every single frontend request. Measure and clean orphaned plugin options safely.",
+        "commandOrSnippet": "SELECT SUM(LENGTH(option_value))/1024/1024 AS autoload_mb FROM wp_options WHERE autoload IN ('yes', 'on');\nSELECT option_name, ROUND(LENGTH(option_value)/1024) AS kb FROM wp_options WHERE autoload IN ('yes', 'on') ORDER BY LENGTH(option_value) DESC LIMIT 15;",
+        "language": "sql"
+      }
+    ],
+    "preventionTips": [
+      "Enable Redis or Memcached persistent object caching so repeated WooCommerce catalog lookups stay off PHP heap memory.",
+      "Keep wp_options total autoloaded size under 800 KB and audit old uninstalled plugin records quarterly.",
+      "Size PHP-FPM pm.max_children proportionally to RAM (e.g., 4 GB server ≈ 10–14 workers at 256 MB avg)."
+    ],
+    "faqs": [
+      {
+        "question": "Why did setting WP_MEMORY_LIMIT to 512M not stop the 128M crash?",
+        "answer": "Because PHP's server-level php.ini memory_limit overrides WordPress whenever the host caps it at 128M. Both php.ini and wp-config.php must be raised."
+      },
+      {
+        "question": "Can a single memory-hungry product import exhaust 512M?",
+        "answer": "Yes—if batch size is set too high or too many image sizes generate synchronously. Lower CSV import batch sizes and use background Action Scheduler queues."
+      }
+    ],
+    "relatedSlugs": [
+      "critical-error-on-checkout",
+      "image-regeneration-stuck",
+      "database-update-required-stuck"
+    ],
+    "lastUpdated": "2026-12-19"
+  },
+  {
+    "slug": "ajax-checkout-500-error",
+    "platform": "woocommerce",
+    "errorCode": "500 AJAX Checkout",
+    "title": "WooCommerce 500 Internal Server Error on AJAX Checkout",
+    "metaTitle": "WooCommerce AJAX Checkout 500 Error — Fix Guide",
+    "metaDescription": "Fix WooCommerce 500 Internal Server Error on ?wc-ajax=checkout. Inspect server error logs, resolve email/plugin crashes, and restore orders.",
+    "severity": "Critical",
+    "affectedVersions": [
+      "WooCommerce 8.x–9.x",
+      "WordPress 6.5+",
+      "PHP 8.1–8.3"
+    ],
+    "rawErrorSignature": "POST https://example.com/?wc-ajax=checkout 500 (Internal Server Error)  |  SyntaxError: Unexpected end of JSON input / Error processing checkout. Please try again.",
+    "rootCause": "The asynchronous checkout submission endpoint (?wc-ajax=checkout) threw an uncaught PHP fatal error, hit memory/execution limits, or failed while sending synchronous order confirmation emails / generating invoice PDFs after saving the order.",
+    "quickFixSummary": "Open Browser DevTools Network response for ?wc-ajax=checkout, read the exact fatal trace in wc-logs/fatal-errors, disable crashing post-order hooks (SMTP/PDF/ERP), and test clean submission.",
+    "fixSteps": [
+      {
+        "stepNumber": 1,
+        "title": "Capture the Raw Response From ?wc-ajax=checkout",
+        "details": "Open Chrome DevTools > Network tab, filter by 'checkout', trigger Place Order, click the failing ?wc-ajax=checkout POST request (Status 500), and inspect the Response tab to confirm whether HTML fatal output broke JSON parsing.",
+        "commandOrSnippet": "tail -n 60 /var/log/nginx/error.log\ntail -n 60 $(ls -t wp-content/uploads/wc-logs/fatal-errors-*.log | head -n 1)",
+        "language": "bash"
+      },
+      {
+        "stepNumber": 2,
+        "title": "Check Order Confirmation Email & PDF Invoice Hooks",
+        "details": "WooCommerce sends 'New order' and 'Processing order' emails synchronously inside the checkout POST request. A broken SMTP plugin, malformed email template, or memory spike inside Dompdf crashes checkout with 500 even though the order is already created.",
+        "commandOrSnippet": "<?php\n// Temporarily defer transactional emails asynchronously to isolate checkout 500s\nadd_filter( 'woocommerce_defer_transactional_emails', '__return_true' );",
+        "language": "php"
+      },
+      {
+        "stepNumber": 3,
+        "title": "Verify No Duplicate Stray Output Corrupts JSON Response",
+        "details": "Ensure no plugin prints PHP warnings, notices, or leading whitespace before <?php tags when WP_DEBUG_DISPLAY is enabled.",
+        "commandOrSnippet": "wp config set WP_DEBUG_DISPLAY false --raw",
+        "language": "bash"
+      },
+      {
+        "stepNumber": 4,
+        "title": "Raise Memory & Verify Database Table Integrity",
+        "details": "Check InnoDB status and WooCommerce core tables for missing indexes or locked order rows inside MySQL/MariaDB.",
+        "commandOrSnippet": "wp db check\nwp wc tool run install_pages --user=1",
+        "language": "bash"
+      }
+    ],
+    "preventionTips": [
+      "Enable woocommerce_defer_transactional_emails via Action Scheduler so slow SMTP servers never block or crash live checkout.",
+      "Always check whether orders are already created in Admin before asking customers to retry a 500 checkout error (preventing double charges).",
+      "Disable WP_DEBUG_DISPLAY on production sites so PHP deprecation notices never break AJAX JSON responses."
+    ],
+    "faqs": [
+      {
+        "question": "Why does the order show up in WooCommerce Admin even when checkout showed Error 500?",
+        "answer": "Because the PHP crash happened AFTER wc_create_order() saved the order—usually during order confirmation email sending, PDF invoice creation, or webhook firing."
+      },
+      {
+        "question": "Can a low PHP max_execution_time cause AJAX checkout 500?",
+        "answer": "Yes. If shipping, tax, payment, and email calls together exceed 30 seconds, PHP terminates the request with 500/504."
+      }
+    ],
+    "relatedSlugs": [
+      "critical-error-on-checkout",
+      "wc-ajax-update-order-review-failed",
+      "smtp-email-not-sending"
+    ],
+    "lastUpdated": "2026-12-19"
+  },
+  {
+    "slug": "wc-ajax-update-order-review-failed",
+    "platform": "woocommerce",
+    "errorCode": "update_order_review",
+    "title": "WooCommerce wc-ajax=update_order_review Failed Fix",
+    "metaTitle": "WooCommerce update_order_review Failed — Fix Guide",
+    "metaDescription": "Fix WooCommerce wc-ajax=update_order_review failing or spinning forever on checkout. Fix JS conflicts, cache bypass, and shipping API hangs.",
+    "severity": "High",
+    "affectedVersions": [
+      "WooCommerce 8.x–9.x",
+      "WordPress 6.5+",
+      "Classic Checkout & Checkout Blocks"
+    ],
+    "rawErrorSignature": "POST https://example.com/?wc-ajax=update_order_review 403 / 500 / (pending)  — Infinite spinning overlay on WooCommerce checkout totals & payment box.",
+    "rootCause": "The dynamic fragment refresh request (?wc-ajax=update_order_review) is blocked by a cached security nonce, aborted by a JavaScript error, hijacked by a broken shipping/tax calculation API call, or filtered improperly by a custom theme.",
+    "quickFixSummary": "Inspect DevTools Network response for ?wc-ajax=update_order_review, bypass cache/security rules on wc-ajax, check for JS console errors or stalled shipping quotes, and verify theme checkout templates.",
+    "fixSteps": [
+      {
+        "stepNumber": 1,
+        "title": "Inspect Status Code & Timing in Browser DevTools",
+        "details": "Open Chrome DevTools > Network, edit the ZIP/postal code at checkout to trigger ?wc-ajax=update_order_review, and note whether it returns 403 (nonce/WAF), 500 (PHP crash), 301/302 (redirect), or hangs (slow shipping/tax plugin).",
+        "commandOrSnippet": "curl -s -X POST \"https://example.com/?wc-ajax=update_order_review\" -i | head -n 20",
+        "language": "bash"
+      },
+      {
+        "stepNumber": 2,
+        "title": "Exclude ?wc-ajax= From CDN Redirects & Page Cache",
+        "details": "Force-HTTPS or trailing-slash redirect rules can intercept /?wc-ajax=update_order_review and drop POST bodies. Ensure Nginx/Apache rewrite rules pass query arg wc-ajax cleanly.",
+        "commandOrSnippet": "if ($arg_wc-ajax = \"update_order_review\") {\n    set $skip_cache 1;\n    add_header Cache-Control \"no-store, no-cache, must-revalidate\" always;\n}",
+        "language": "nginx"
+      },
+      {
+        "stepNumber": 3,
+        "title": "Fix Broken JavaScript Console Errors Blocking Fragment Swap",
+        "details": "When an optimization plugin (Autoptimize, WP Rocket Delay JS) defers jquery or wc-checkout, update_checkout events stall with an endless CSS blockUI spinner. Exclude checkout scripts from delay/combine.",
+        "commandOrSnippet": "Exclude from JS minify/delay:\n/wp-includes/js/jquery/jquery.min.js\n/wp-content/plugins/woocommerce/assets/js/frontend/checkout.min.js\n/wp-content/plugins/woocommerce/assets/js/frontend/cart-fragments.min.js",
+        "language": "bash"
+      },
+      {
+        "stepNumber": 4,
+        "title": "Test Slow External Shipping & Tax Calculators",
+        "details": "Temporarily disable live carrier quote plugins (UPS, FedEx, Avalara, TaxJar) one by one. If checkout totals stop spinning immediately, inspect that provider's API credentials or enable local rate caching.",
+        "commandOrSnippet": "tail -n 40 $(ls -t wp-content/uploads/wc-logs/fatal-errors-*.log | head -n 1)",
+        "language": "bash"
+      }
+    ],
+    "preventionTips": [
+      "Exclude /checkout/ and all wc-ajax requests from JavaScript delay, concatenation, and HTML caching rules.",
+      "Set a short 5–8 second timeout on third-party shipping rate lookups with a flat-rate fallback so checkout never hangs.",
+      "Re-verify checkout spinners after updating caching plugins or Cloudflare WAF rules."
+    ],
+    "faqs": [
+      {
+        "question": "Why does the checkout spinner spin forever only after typing a ZIP code?",
+        "answer": "Changing ZIP/state triggers update_order_review, which calls shipping and tax plugins. A hung carrier API call or PHP exception inside a tax hook leaves the blockUI overlay stuck."
+      },
+      {
+        "question": "Can mixed content (HTTP vs HTTPS) break update_order_review?",
+        "answer": "Yes. If WordPress Site Address uses http:// while checkout loads over https://, browsers block the AJAX request immediately."
+      }
+    ],
+    "relatedSlugs": [
+      "nonce-verification-failed-403",
+      "ajax-checkout-500-error",
+      "session-expired-cart-emptying"
+    ],
+    "lastUpdated": "2026-12-19"
+  },
+  {
+    "slug": "database-update-required-stuck",
+    "platform": "woocommerce",
+    "errorCode": "DB Update Stuck",
+    "title": "WooCommerce Database Update Required Loop / Stuck Fix",
+    "metaTitle": "WooCommerce Database Update Stuck Loop — Fix Guide",
+    "metaDescription": "Fix WooCommerce Database Update Required loop stuck in WP Admin. Run wp wc update via WP-CLI, clear stuck Action Scheduler jobs, and fix cron.",
+    "severity": "High",
+    "affectedVersions": [
+      "WooCommerce 8.x–9.x",
+      "WordPress 6.5+",
+      "Action Scheduler 3.x"
+    ],
+    "rawErrorSignature": "WooCommerce database update in progress. WooCommerce is updating the database in the background. The database update process may take a little while, so please be patient.",
+    "rootCause": "Background database migration callbacks queued in Action Scheduler (wc_run_update_callback) stalled because WP-Cron is broken/blocked, server loopback fails, memory limits terminated a batch, or MySQL user lacks ALTER/CREATE privileges.",
+    "quickFixSummary": "Back up your database, run the WooCommerce DB updater synchronously via WP-CLI (`wp wc update`), inspect pending/failed Action Scheduler rows, and clear stale update notices.",
+    "fixSteps": [
+      {
+        "stepNumber": 1,
+        "title": "Take a Full Database Backup Before Running Migrations",
+        "details": "Export a complete MySQL dump before manually forcing schema upgrades so you can roll back cleanly if an older host fails mid-migration.",
+        "commandOrSnippet": "wp db export backup-before-wc-db-update.sql",
+        "language": "bash"
+      },
+      {
+        "stepNumber": 2,
+        "title": "Inspect Stuck Action Scheduler Update Tasks",
+        "details": "Check WooCommerce > Status > Scheduled Actions (or query SQL directly) for pending or failed wc_run_update_callback jobs.",
+        "commandOrSnippet": "SELECT hook, status, COUNT(*) AS total\nFROM wp_actionscheduler_actions\nWHERE hook LIKE '%wc_run_update%'\nGROUP BY hook, status;",
+        "language": "sql"
+      },
+      {
+        "stepNumber": 3,
+        "title": "Run the Database Update Synchronously via WP-CLI",
+        "details": "WP-CLI executes every pending migration step directly in PHP CLI without relying on HTTP loopback or WP-Cron timeouts.",
+        "commandOrSnippet": "wp wc update\nwp action-scheduler run --group=woocommerce-db-updates",
+        "language": "bash"
+      },
+      {
+        "stepNumber": 4,
+        "title": "Confirm Schema Version & Clear Admin Notice Loop",
+        "details": "Verify woocommerce_db_version now matches woocommerce_version. If WP Admin still shows the update banner despite zero pending jobs, clear the stale notice option and flush caches.",
+        "commandOrSnippet": "wp option get woocommerce_version\nwp option get woocommerce_db_version\nwp eval 'WC_Admin_Notices::remove_notice( \"update\" );'\nwp cache flush",
+        "language": "bash"
+      }
+    ],
+    "preventionTips": [
+      "Run a real system crontab calling `wp cron event run --due-now` every 5 minutes instead of relying on visitor traffic for WP-Cron.",
+      "Ensure the database user has ALTER, INDEX, CREATE, and DROP privileges on the WordPress database.",
+      "Use `wp wc update` as part of automated staging/production deployment scripts after updating WooCommerce."
+    ],
+    "faqs": [
+      {
+        "question": "Is it safe to keep taking customer orders while the WooCommerce DB update banner shows?",
+        "answer": "Usually minor migrations work fine, though major updates (like HPOS schema migrations) should be completed promptly via WP-CLI to prevent mismatched table queries."
+      },
+      {
+        "question": "What if `wp action-scheduler run` returns a duplicate lock error?",
+        "answer": "Check wp_actionscheduler_claims for orphaned locks older than 10 minutes or verify no duplicate PHP CLI process is already running migrations."
+      }
+    ],
+    "relatedSlugs": [
+      "hpos-sync-error",
+      "image-regeneration-stuck",
+      "php-memory-limit-exhausted"
+    ],
+    "lastUpdated": "2026-12-19"
+  },
+  {
+    "slug": "paypal-ipn-validation-failed",
+    "platform": "woocommerce",
+    "errorCode": "PayPal IPN Failed",
+    "title": "WooCommerce PayPal IPN Validation Failed Fix Guide",
+    "metaTitle": "WooCommerce PayPal IPN Validation Failed — Fix",
+    "metaDescription": "Fix WooCommerce PayPal IPN validation failed and stuck Pending Payment orders. Verify TLS 1.2, IPN URL, WAF/Cloudflare bypass, and email match.",
+    "severity": "High",
+    "affectedVersions": [
+      "WooCommerce PayPal Standard (Legacy)",
+      "WooCommerce PayPal Payments 2.x–3.x",
+      "WooCommerce 8.x–9.x"
+    ],
+    "rawErrorSignature": "IPN validation failed / Payment pending: Unpaid order cancelled — time limit reached (PayPal IPN POST returned 403 / timeout to /?wc-api=WC_Gateway_Paypal).",
+    "rootCause": "PayPal's Instant Payment Notification callback failed to verify because your firewall/Cloudflare blocked PayPal's POST request, the receiver email mismatched your PayPal account, outdated TLS/cURL blocked the handshake, or you still rely on deprecated PayPal Standard.",
+    "quickFixSummary": "Whitelist /?wc-api=WC_Gateway_Paypal in Cloudflare/WAF, confirm exact Receiver Email and HTTPS canonical URL, verify outbound TLS 1.2 to ipnpb.paypal.com, and migrate to PayPal Payments webhooks.",
+    "fixSteps": [
+      {
+        "stepNumber": 1,
+        "title": "Verify PayPal IPN URL & Receiver Email Settings",
+        "details": "Inside PayPal Account Settings > Notifications > Instant Payment Notifications, set the exact canonical HTTPS URL (no redirects). Confirm the Receiver Email inside WooCommerce matches your primary PayPal email character-for-character.",
+        "commandOrSnippet": "curl -sI -X POST \"https://example.com/?wc-api=WC_Gateway_Paypal\" | grep -iE \"HTTP/|location:\"",
+        "language": "bash"
+      },
+      {
+        "stepNumber": 2,
+        "title": "Bypass Cloudflare WAF & Caching on /?wc-api=WC_Gateway_Paypal",
+        "details": "Create a WAF Skip rule allowing POST requests containing wc-api=WC_Gateway_Paypal (or /wp-json/paypal/) through Bot Fight Mode, Under Attack Mode, and page caching.",
+        "commandOrSnippet": "if ($arg_wc-api ~* \"WC_Gateway_Paypal\") {\n    set $skip_cache 1;\n}",
+        "language": "nginx"
+      },
+      {
+        "stepNumber": 3,
+        "title": "Test Outbound TLS 1.2 Handshake to PayPal IPN Endpoint",
+        "details": "PayPal requires TLS 1.2+ to validate callbacks back against ipnpb.paypal.com. Confirm from SSH that your server completes verification cleanly.",
+        "commandOrSnippet": "curl -Iv --tlsv1.2 \"https://ipnpb.paypal.com/cgi-bin/webscr?cmd=_notify-validate\" --max-time 15",
+        "language": "bash"
+      },
+      {
+        "stepNumber": 4,
+        "title": "Inspect PayPal Gateway Logs & Resend Failed IPNs",
+        "details": "Check WooCommerce > Status > Logs for paypal / woocommerce-paypal-payments logs. After resolving WAF or email mismatches, resend failed callbacks from PayPal IPN History—or upgrade to the official WooCommerce PayPal Payments REST/webhook integration.",
+        "commandOrSnippet": "tail -n 60 $(ls -t wp-content/uploads/wc-logs/*paypal*.log | head -n 1)",
+        "language": "bash"
+      }
+    ],
+    "preventionTips": [
+      "Migrate legacy PayPal Standard stores to the official WooCommerce PayPal Payments plugin, which uses modern REST API webhooks.",
+      "Do not enable Maintenance Mode or password protection plugins on live stores without exempting /?wc-api= endpoints.",
+      "Keep Hold Stock timeout set generously (at least 60 minutes) if accepting eChecks or delayed payment methods."
+    ],
+    "faqs": [
+      {
+        "question": "Why does WooCommerce cancel paid PayPal orders after 60 minutes?",
+        "answer": "Because the IPN callback never updated the order from Pending Payment to Processing, WooCommerce's automated Hold Stock cleanup cancelled it."
+      },
+      {
+        "question": "Does a PayPal email alias cause IPN validation failures?",
+        "answer": "Yes. Receiver Email in WooCommerce must match your exact primary PayPal business account email, or you will see mismatched receiver validation warnings."
+      }
+    ],
+    "relatedSlugs": [
+      "stripe-webhook-failed-400-500",
+      "403-forbidden-wp-admin-wc-api",
+      "curl-error-28"
+    ],
+    "lastUpdated": "2026-12-19"
+  },
+  {
+    "slug": "session-expired-cart-emptying",
+    "platform": "woocommerce",
+    "errorCode": "Session Expired",
+    "title": "WooCommerce Session Expired / Cart Emptying Automatically",
+    "metaTitle": "WooCommerce Cart Emptying / Session Expired Fix",
+    "metaDescription": "Fix WooCommerce session expired and cart emptying automatically. Resolve cookie domain mismatches, edge cache leaks, Redis drops, and SSL loops.",
+    "severity": "Critical",
+    "affectedVersions": [
+      "WooCommerce 8.x–9.x",
+      "WordPress 6.5+",
+      "Redis / Varnish / Cloudflare"
+    ],
+    "rawErrorSignature": "Your cart is currently empty. / Session expired. Please refresh the page and try again. (Missing wp_woocommerce_session_* cookie or cart hash mismatch).",
+    "rootCause": "Customer cart session cookies (wp_woocommerce_session_*, woocommerce_items_in_cart) are being stripped by CDN/page caching, invalidated by HTTP/HTTPS or www/non-www switching, lost due to Redis eviction, or failing to persist in wp_woocommerce_sessions.",
+    "quickFixSummary": "Force canonical HTTPS URL consistency, bypass cache on all WooCommerce session cookies, inspect wp_woocommerce_sessions table health, and verify Redis/Memcached memory eviction policy.",
+    "fixSteps": [
+      {
+        "stepNumber": 1,
+        "title": "Verify Identical HTTPS Canonical Site & Home URLs",
+        "details": "Confirm siteurl and home match identically (same protocol and www/non-www host). Switching between http/https or bare/www drops cookies mid-checkout.",
+        "commandOrSnippet": "wp option get home\nwp option get siteurl\ngrep -n \"COOKIE_DOMAIN\" wp-config.php",
+        "language": "bash"
+      },
+      {
+        "stepNumber": 2,
+        "title": "Exclude Session Cookies From Full-Page Cache & CDN",
+        "details": "Verify your proxy, Varnish, LiteSpeed, or Cloudflare cache bypasses every request carrying WooCommerce cart cookies and never strips Set-Cookie headers.",
+        "commandOrSnippet": "curl -sI \"https://example.com/shop/\" | grep -iE \"set-cookie|cf-cache-status|cache-control\"",
+        "language": "bash"
+      },
+      {
+        "stepNumber": 3,
+        "title": "Inspect wp_woocommerce_sessions Table & Redis Eviction",
+        "details": "Check if the WooCommerce sessions table is corrupted or crashing on write, and if using Redis object caching, confirm Redis isn't hitting maxmemory and silently evicting active user sessions.",
+        "commandOrSnippet": "CHECK TABLE wp_woocommerce_sessions;\nSELECT COUNT(*) AS active_sessions FROM wp_woocommerce_sessions;",
+        "language": "sql"
+      },
+      {
+        "stepNumber": 4,
+        "title": "Clear Corrupt Session Data & Test Add-to-Cart in Incognito",
+        "details": "Check Redis memory stats (if installed), then clear expired WooCommerce customer sessions safely via WooCommerce Status Tools (not truncating active checkouts unnecessarily) and verify Set-Cookie persistence in Incognito.",
+        "commandOrSnippet": "redis-cli info memory | grep -E \"used_memory_human|maxmemory_human|evicted_keys\"\nwp wc tool run clear_expired_transients --user=1",
+        "language": "bash"
+      }
+    ],
+    "preventionTips": [
+      "Enforce a single canonical HTTPS domain with a 301 redirect at the edge before users browse products.",
+      "Do not share one Redis database index between staging and production stores without distinct WP_CACHE_KEY_SALT prefixes.",
+      "Test Add-to-Cart -> Navigate -> Checkout in an Incognito browser window after every CDN or caching plugin update."
+    ],
+    "faqs": [
+      {
+        "question": "Why does the cart empty only when logged-out guests shop?",
+        "answer": "Logged-in users bypass page cache because of wordpress_logged_in_* cookies, whereas guests hit cached pages unless your cache also bypasses woocommerce_items_in_cart and wp_woocommerce_session_*."
+      },
+      {
+        "question": "Can Chrome SameSite cookie policies break WooCommerce carts?",
+        "answer": "Yes—if an external payment portal redirects back via cross-site POST without SameSite=None; Secure on HTTPS, the session cookie may not be attached."
+      }
+    ],
+    "relatedSlugs": [
+      "nonce-verification-failed-403",
+      "wc-ajax-update-order-review-failed",
+      "ajax-checkout-500-error"
+    ],
+    "lastUpdated": "2026-12-19"
+  },
+  {
+    "slug": "image-regeneration-stuck",
+    "platform": "woocommerce",
+    "errorCode": "Thumbnail Regen Stuck",
+    "title": "WooCommerce Product Image Regeneration Stuck Fix",
+    "metaTitle": "WooCommerce Image Regeneration Stuck — Fix Guide",
+    "metaDescription": "Fix WooCommerce background thumbnail regeneration stuck at 0% or looping. Clear stuck Action Scheduler jobs, check GD/Imagick, and run WP-CLI.",
+    "severity": "Medium",
+    "affectedVersions": [
+      "WooCommerce 8.x–9.x",
+      "WordPress 6.5+",
+      "PHP GD / Imagick"
+    ],
+    "rawErrorSignature": "Thumbnail regeneration is running in the background. Depending on the amount of images in your store this may take a while.",
+    "rootCause": "The wc_regenerate_images background queue stalled because WP-Cron is inactive/blocked, a single corrupted/huge source PNG exhausted PHP memory or Imagick limits, or duplicate theme image dimensions repeatedly trigger regeneration.",
+    "quickFixSummary": "Verify PHP GD/Imagick health, cancel stuck wc_regenerate_images jobs in Action Scheduler, run thumbnail regeneration reliably via WP-CLI (`wp media regenerate`), and dismiss the stale admin notice.",
+    "fixSteps": [
+      {
+        "stepNumber": 1,
+        "title": "Check Stuck Image Regeneration Queue in SQL",
+        "details": "Inspect how many pending or failed wc_regenerate_images tasks remain trapped inside Action Scheduler.",
+        "commandOrSnippet": "SELECT status, COUNT(*) AS count\nFROM wp_actionscheduler_actions\nWHERE hook = 'wc_regenerate_images'\nGROUP BY status;",
+        "language": "sql"
+      },
+      {
+        "stepNumber": 2,
+        "title": "Verify PHP Imagick / GD Extensions Are Active",
+        "details": "If neither Imagick nor GD is enabled—or Imagick hits Policy.xml memory caps—thumbnail generation crashes silently.",
+        "commandOrSnippet": "php -m | grep -iE \"imagick|gd\"\nidentify -list resource 2>/dev/null | head -n 10",
+        "language": "bash"
+      },
+      {
+        "stepNumber": 3,
+        "title": "Regenerate Product Thumbnails Cleanly via WP-CLI",
+        "details": "Bypass slow HTTP background queues completely by executing thumbnail regeneration inside SSH using WP-CLI with --only-missing so valid thumbnails are skipped.",
+        "commandOrSnippet": "wp media regenerate --only-missing --yes",
+        "language": "bash"
+      },
+      {
+        "stepNumber": 4,
+        "title": "Cancel Stuck Queue & Remove Persistent Admin Notice",
+        "details": "Clear remaining stuck wc_regenerate_images jobs and dismiss the persistent background notice banner once WP-CLI finishes.",
+        "commandOrSnippet": "wp eval '\n  as_unschedule_all_actions(\"wc_regenerate_images\");\n  if (class_exists(\"WC_Regenerate_Images\")) WC_Admin_Notices::remove_notice(\"regenerating_thumbnails\");\n'\nwp cache flush",
+        "language": "bash"
+      }
+    ],
+    "preventionTips": [
+      "Resize uploaded product photos under 2000×2000 px and compress them before uploading to avoid exhausting Imagick heap RAM.",
+      "Use a dedicated system cron for WP-Cron so background Action Scheduler queues never stall on low-traffic sites.",
+      "Lock custom theme thumbnail sizes cleanly in Appearance > Customize > WooCommerce > Product Images."
+    ],
+    "faqs": [
+      {
+        "question": "Can I disable WooCommerce automatic background thumbnail regeneration?",
+        "answer": "Yes—add `add_filter( 'woocommerce_background_image_regeneration', '__return_false' );` inside a small MU-plugin if you prefer manual WP-CLI or CDN-based image resizing."
+      },
+      {
+        "question": "Why does WooCommerce keep re-triggering regeneration every day?",
+        "answer": "Usually because two plugins or a theme filter dynamically change woocommerce_thumbnail dimensions between frontend and admin requests."
+      }
+    ],
+    "relatedSlugs": [
+      "database-update-required-stuck",
+      "php-memory-limit-exhausted",
+      "hpos-sync-error"
+    ],
+    "lastUpdated": "2026-12-19"
+  },
+  {
+    "slug": "smtp-email-not-sending",
+    "platform": "woocommerce",
+    "errorCode": "SMTP / Mail Failure",
+    "title": "WooCommerce Order Emails Not Sending (SMTP Error Fix)",
+    "metaTitle": "WooCommerce Order Emails Not Sending — SMTP Fix",
+    "metaDescription": "Fix WooCommerce order emails not sending. Configure authenticated SMTP, verify SPF/DKIM/DMARC DNS records, and inspect wp_mail failure logs.",
+    "severity": "High",
+    "affectedVersions": [
+      "WooCommerce 8.x–9.x",
+      "WordPress 6.5+",
+      "WP Mail SMTP / FluentSMTP / Post SMTP"
+    ],
+    "rawErrorSignature": "Could not instantiate mail function. / SMTP connect() failed. (Order status updated to Processing, but New Order / Customer Invoice emails never arrive).",
+    "rootCause": "Shared hosts and cloud VPS providers block outbound port 25 or throttle PHP mail(), unauthenticated WordPress emails fail SPF/DKIM checks and get dropped as spam, or order emails are stuck inside Action Scheduler.",
+    "quickFixSummary": "Switch from PHP mail() to authenticated transactional SMTP (SES, Postmark, SendGrid, Brevo), publish matching SPF/DKIM/DMARC DNS records, test delivery via wp_mail(), and enable email logging.",
+    "fixSteps": [
+      {
+        "stepNumber": 1,
+        "title": "Verify WooCommerce Email Triggers Are Enabled",
+        "details": "Open WooCommerce > Settings > Emails and confirm New Order, Processing Order, Completed Order, and Customer Invoice are Enabled with valid recipient email addresses using your domain.",
+        "commandOrSnippet": "wp option get woocommerce_email_from_address\nwp eval 'var_dump( wp_mail( \"test@yourdomain.com\", \"WC Mail Test\", \"Checking outbound mail\" ) );'",
+        "language": "bash"
+      },
+      {
+        "stepNumber": 2,
+        "title": "Configure Authenticated SMTP (Port 587 TLS or API)",
+        "details": "Install FluentSMTP or WP Mail SMTP and route outbound emails through a dedicated transactional provider (Amazon SES, Postmark, Resend, or SendGrid) over HTTPS API or STARTTLS port 587 rather than local PHP mail().",
+        "commandOrSnippet": "nc -zv -w 5 smtp.sendgrid.net 587\nnc -zv -w 5 email-smtp.us-east-1.amazonaws.com 587",
+        "language": "bash"
+      },
+      {
+        "stepNumber": 3,
+        "title": "Verify SPF, DKIM, and DMARC DNS Authentication",
+        "details": "Check that your sending domain authorizes your SMTP provider in DNS. Missing SPF/DKIM records cause Gmail, Outlook, and Yahoo to reject or silently quarantine order receipts.",
+        "commandOrSnippet": "dig +short TXT example.com | grep -i spf\ndig +short TXT _dmarc.example.com",
+        "language": "bash"
+      },
+      {
+        "stepNumber": 4,
+        "title": "Inspect Deferred Email Queue in Action Scheduler",
+        "details": "If you enabled woocommerce_defer_transactional_emails, check whether queued send_queued_transactional_email jobs are piling up because WP-Cron stopped running.",
+        "commandOrSnippet": "SELECT hook, status, COUNT(*) FROM wp_actionscheduler_actions\nWHERE hook = 'woocommerce_send_queued_transactional_email'\nGROUP BY hook, status;",
+        "language": "sql"
+      }
+    ],
+    "preventionTips": [
+      "Always set the WooCommerce 'From address' to an email matching your verified sending domain (never @gmail.com).",
+      "Keep email logging enabled (30-day retention) so support staff can instantly confirm delivery and resend lost invoices.",
+      "Prefer HTTPS REST email APIs (SES/Postmark/Resend) over raw SMTP when hosting behind strict firewalls that block ports 25/465/587."
+    ],
+    "faqs": [
+      {
+        "question": "Why does the Admin New Order email fail while customer emails succeed?",
+        "answer": "Often your store sends from info@yourdomain.com to info@yourdomain.com using external mail—corporate spam filters or local DNS routing catch self-spoofed domain messages unless SMTP authentication + SPF/DKIM are configured."
+      },
+      {
+        "question": "Will fixing SMTP also speed up WooCommerce checkout?",
+        "answer": "Switching to an HTTPS mail API or enabling woocommerce_defer_transactional_emails eliminates the 1–5 second SMTP pause during Place Order."
+      }
+    ],
+    "relatedSlugs": [
+      "ajax-checkout-500-error",
+      "curl-error-28",
+      "database-update-required-stuck"
+    ],
+    "lastUpdated": "2026-12-19"
+  },
+  {
+    "slug": "403-forbidden-wp-admin-wc-api",
+    "platform": "woocommerce",
+    "errorCode": "403 Forbidden",
+    "title": "WooCommerce 403 Forbidden on wp-admin or /wc-api/ Fix",
+    "metaTitle": "WooCommerce 403 Forbidden wp-admin & wc-api Fix",
+    "metaDescription": "Fix WooCommerce 403 Forbidden errors on /wp-admin/ and /wc-api/. Repair file permissions, ModSecurity/WAF blocks, .htaccess rules, and IP bans.",
+    "severity": "Critical",
+    "affectedVersions": [
+      "WooCommerce 8.x–9.x",
+      "WordPress 6.5+",
+      "Apache / Nginx / ModSecurity / Cloudflare"
+    ],
+    "rawErrorSignature": "403 Forbidden — You don't have permission to access /wp-admin/ or /?wc-api=... on this server.",
+    "rootCause": "Web Application Firewall rules (ModSecurity, Cloudflare WAF, Wordfence) triggered a false positive against query payloads or admin POSTs, Linux file/directory permissions are misconfigured, or a corrupted .htaccess denies access.",
+    "quickFixSummary": "Check Nginx/Apache error logs for ModSecurity rule IDs, fix standard WordPress permissions (755 dirs / 644 files), inspect .htaccess deny blocks, and whitelist trusted admin/webhook paths.",
+    "fixSteps": [
+      {
+        "stepNumber": 1,
+        "title": "Check Web Server Logs for Exact 403 Rule or Permission Cause",
+        "details": "Inspect your Apache/Nginx error log immediately after reproducing the 403 to see whether ModSecurity, file ownership, or a security plugin triggered the denial.",
+        "commandOrSnippet": "grep \"403\\|ModSecurity\\|client denied\" /var/log/nginx/error.log /var/log/apache2/error.log 2>/dev/null | tail -n 30",
+        "language": "bash"
+      },
+      {
+        "stepNumber": 2,
+        "title": "Repair Standard WordPress Directory & File Permissions",
+        "details": "Incorrect ownership or restrictive chmod values on wp-admin/ or plugins/ produce instant 403 errors. Reset directories to 755 and files to 644 cleanly.",
+        "commandOrSnippet": "find /var/www/html -type d -exec chmod 755 {} \\;\nfind /var/www/html -type f -exec chmod 644 {} \\;\nchmod 600 /var/www/html/wp-config.php",
+        "language": "bash"
+      },
+      {
+        "stepNumber": 3,
+        "title": "Allow /?wc-api= and /wp-json/wc/ in WAF & Cloudflare",
+        "details": "Add a WAF Skip rule for legitimate payment gateway callbacks (Stripe, PayPal) hitting wc-api so bot protection never returns 403 to payment processors.",
+        "commandOrSnippet": "# Cloudflare WAF Skip expression:\n(http.request.uri.query contains \"wc-api=\") or (http.request.uri.path contains \"/wp-json/wc/\")",
+        "language": "bash"
+      },
+      {
+        "stepNumber": 4,
+        "title": "Test Clean .htaccess & Temporarily Disable Security Lockouts",
+        "details": "Back up .htaccess and test with default WordPress rewrite rules. If you are locked out of wp-admin by Wordfence or iThemes, temporarily rename that plugin folder over SFTP/SSH to regain access and whitelist your IP.",
+        "commandOrSnippet": "cp .htaccess .htaccess.bak\nwp plugin deactivate wordfence --skip-plugins",
+        "language": "bash"
+      }
+    ],
+    "preventionTips": [
+      "Disable overly aggressive ModSecurity rules specifically by rule ID instead of disabling the entire WAF.",
+      "Document static office/VPN IPs inside security plugin allowlists while keeping strict rate limits on /wp-login.php.",
+      "Run automated curl checks against /?wc-api= and /wp-json/wc/v3/ after changing CDN security levels."
+    ],
+    "faqs": [
+      {
+        "question": "Can a missing index.php file inside wp-admin/ trigger 403 Forbidden?",
+        "answer": "Yes. When directory listing is disabled and index.php is deleted or unreadable, Nginx and Apache immediately return 403 Forbidden."
+      },
+      {
+        "question": "Why does /wp-admin/ return 403 only when saving a WooCommerce product description?",
+        "answer": "HTML/script tags or SQL-like words inside product descriptions frequently trip ModSecurity OWASP CRS rules during POST saves."
+      }
+    ],
+    "relatedSlugs": [
+      "rest-api-cannot-view-401",
+      "nonce-verification-failed-403",
+      "stripe-webhook-failed-400-500"
+    ],
+    "lastUpdated": "2026-12-19"
+  },
+  {
+    "slug": "hpos-sync-error",
+    "platform": "woocommerce",
+    "errorCode": "HPOS Sync Error",
+    "title": "WooCommerce HPOS (High-Performance Order Storage) Sync Error",
+    "metaTitle": "WooCommerce HPOS Sync Error Fix — Order Storage",
+    "metaDescription": "Fix WooCommerce High-Performance Order Storage (HPOS) sync errors and missing orders. Verify wc_orders tables, sync via WP-CLI, and check plugins.",
+    "severity": "High",
+    "affectedVersions": [
+      "WooCommerce 8.2–9.x",
+      "WordPress 6.5+",
+      "MySQL 8.0 / MariaDB 10.6+"
+    ],
+    "rawErrorSignature": "Data synchronization is pending for X orders. / Incompatible plugins detected with High-Performance order storage (wp_wc_orders table missing or out of sync with wp_posts).",
+    "rootCause": "Background compatibility sync between legacy wp_posts/wp_postmeta and HPOS custom order tables (wp_wc_orders, wp_wc_order_addresses, wp_wc_order_meta) stalled, an incompatible plugin directly queries wp_posts, or custom order tables lack required indexes/creation privileges.",
+    "quickFixSummary": "Back up the database, audit plugin HPOS compatibility, verify custom wc_orders tables exist, run `wp wc hpos sync` via WP-CLI, and disable compatibility mode only after all plugins are verified compatible.",
+    "fixSteps": [
+      {
+        "stepNumber": 1,
+        "title": "Back Up Database & Check HPOS Status via WP-CLI",
+        "details": "Export a full database backup and inspect WooCommerce's HPOS status, pending order counts, and whether compatibility sync mode is currently enabled.",
+        "commandOrSnippet": "wp db export backup-before-hpos-fix.sql\nwp wc hpos status\nwp wc hpos count_unmigrated",
+        "language": "bash"
+      },
+      {
+        "stepNumber": 2,
+        "title": "Verify Custom HPOS Tables Exist in MySQL/MariaDB",
+        "details": "Confirm all core HPOS tables exist and are clean without crashed InnoDB/index flags. If missing, run WooCommerce table verification.",
+        "commandOrSnippet": "SHOW TABLES LIKE 'wp_wc_order%';\nSELECT COUNT(*) AS hpos_orders FROM wp_wc_orders;\nSELECT COUNT(*) AS legacy_orders FROM wp_posts WHERE post_type IN ('shop_order', 'shop_order_refund');",
+        "language": "sql"
+      },
+      {
+        "stepNumber": 3,
+        "title": "Run HPOS Synchronization Directly via WP-CLI",
+        "details": "Execute pending order synchronization synchronously in SSH so HTTP timeouts and WP-Cron bottlenecks cannot halt large catalogs.",
+        "commandOrSnippet": "wp wc hpos sync --batch-size=250\nwp wc hpos verify_data",
+        "language": "bash"
+      },
+      {
+        "stepNumber": 4,
+        "title": "Resolve Incompatible Plugins Writing Directly to wp_postmeta",
+        "details": "Open WooCommerce > Settings > Advanced > Features. Review any plugins flagged 'Incompatible with High-Performance order storage'. Upgrade those plugins—or keep Compatibility Mode ON until they migrate to WC_Order CRUD APIs.",
+        "commandOrSnippet": "wp eval 'var_export( wc_get_container()->get( Automattic\\WooCommerce\\Utilities\\FeaturesUtil::class )->get_compatible_features_for_plugin(\"plugin/plugin.php\") );'",
+        "language": "bash"
+      }
+    ],
+    "preventionTips": [
+      "Always run `wp wc hpos verify_data` after bulk migrations or restoring legacy backup dumps before turning off Compatibility Mode.",
+      "Never write custom SQL directly against wp_posts/wp_postmeta for orders—use wc_get_orders() and WC_Order CRUD methods.",
+      "Keep all ERP, shipping, and invoicing plugins updated to HPOS-compatible releases."
+    ],
+    "faqs": [
+      {
+        "question": "Will turning on Compatibility Mode fix orders disappearing in an older plugin?",
+        "answer": "Yes—Compatibility Mode keeps wp_wc_orders and legacy wp_posts/wp_postmeta mirrored so older plugins continue reading orders until updated."
+      },
+      {
+        "question": "Can I switch back to legacy WordPress posts storage if a plugin breaks?",
+        "answer": "Yes—only if Compatibility Mode stayed enabled so legacy tables remained synchronized. Always run a fresh `wp wc hpos sync` before switching storage engines."
+      }
+    ],
+    "relatedSlugs": [
+      "database-update-required-stuck",
+      "rest-api-cannot-view-401",
+      "image-regeneration-stuck"
+    ],
+    "lastUpdated": "2026-12-19"
   }
 ]
