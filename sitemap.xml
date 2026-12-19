@@ -3745,10 +3745,22 @@
   <url><loc>https://www.errorcodefix.org/b2b/woocommerce/smtp-email-not-sending</loc><lastmod>2026-12-19</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>
   <url><loc>https://www.errorcodefix.org/b2b/woocommerce/403-forbidden-wp-admin-wc-api</loc><lastmod>2026-12-19</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>
   <url><loc>https://www.errorcodefix.org/b2b/woocommerce/hpos-sync-error</loc><lastmod>2026-12-19</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>
-  <url><loc>https://www.errorcodefix.org/b2b/stripe</loc><lastmod>2026-12-18</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>
-  <url><loc>https://www.errorcodefix.org/b2b/stripe/card-declined-do-not-honor</loc><lastmod>2026-12-18</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>
-  <url><loc>https://www.errorcodefix.org/b2b/stripe/idempotency-key-in-use</loc><lastmod>2026-12-18</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>
-  <url><loc>https://www.errorcodefix.org/b2b/stripe/webhook-signature-verification-failed</loc><lastmod>2026-12-18</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://www.errorcodefix.org/b2b/stripe</loc><lastmod>2026-12-19</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://www.errorcodefix.org/b2b/stripe/webhook-signature-verification-failed</loc><lastmod>2026-12-19</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://www.errorcodefix.org/b2b/stripe/card-declined-do-not-honor</loc><lastmod>2026-12-19</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://www.errorcodefix.org/b2b/stripe/card-declined-insufficient-funds</loc><lastmod>2026-12-19</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://www.errorcodefix.org/b2b/stripe/authentication-required-3ds</loc><lastmod>2026-12-19</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://www.errorcodefix.org/b2b/stripe/api-error-402-request-failed</loc><lastmod>2026-12-19</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://www.errorcodefix.org/b2b/stripe/rate-limit-429-too-many-requests</loc><lastmod>2026-12-19</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://www.errorcodefix.org/b2b/stripe/invalid-api-key-401</loc><lastmod>2026-12-19</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://www.errorcodefix.org/b2b/stripe/idempotency-key-in-use</loc><lastmod>2026-12-19</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://www.errorcodefix.org/b2b/stripe/no-such-customer-resource-missing</loc><lastmod>2026-12-19</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://www.errorcodefix.org/b2b/stripe/payment-intent-unexpected-state</loc><lastmod>2026-12-19</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://www.errorcodefix.org/b2b/stripe/connect-payout-failed-bank-error</loc><lastmod>2026-12-19</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://www.errorcodefix.org/b2b/stripe/invalid-request-error-amount-too-small</loc><lastmod>2026-12-19</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://www.errorcodefix.org/b2b/stripe/checkout-session-expired</loc><lastmod>2026-12-19</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://www.errorcodefix.org/b2b/stripe/invalid-cors-request-stripe-js</loc><lastmod>2026-12-19</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://www.errorcodefix.org/b2b/stripe/setup-intent-authentication-failure</loc><lastmod>2026-12-19</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>
   <url><loc>https://www.errorcodefix.org/b2b/zapier</loc><lastmod>2026-12-18</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>
   <url><loc>https://www.errorcodefix.org/b2b/zapier/rate-limit-exceeded-429</loc><lastmod>2026-12-18</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>
   <url><loc>https://www.errorcodefix.org/b2b/zapier/trigger-partner-timed-out</loc><lastmod>2026-12-18</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>

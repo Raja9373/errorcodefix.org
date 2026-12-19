@@ -1,140 +1,1031 @@
 [
   {
-    "slug": "card-declined-do-not-honor",
+    "slug": "webhook-signature-verification-failed",
     "platform": "stripe",
-    "errorCode": "do_not_honor",
-    "title": "Stripe Card Declined 'do_not_honor' (Decline Code 05)",
-    "metaTitle": "Stripe do_not_honor Decline Fix (2026) — Card Error",
-    "metaDescription": "Fix Stripe card_declined do_not_honor error. Understand issuer security locks, 3D Secure SCA triggers, and recovery strategies.",
-    "severity": "High",
+    "errorCode": "StripeSignatureVerificationError",
+    "title": "Stripe Webhook Signature Verification Failed (No Signatures)",
+    "metaTitle": "Stripe Webhook Signature Verification Failed — Fix",
+    "metaDescription": "Fix StripeSignatureVerificationError: no signatures found matching expected signature. Preserve raw body Buffer in Express, Next.js, and FastAPI.",
+    "severity": "Critical",
     "affectedVersions": [
-      "Stripe API 2020-08–2026-01+",
-      "Stripe Elements / Checkout"
+      "Stripe API 2024–2026",
+      "Stripe Node.js / Python / PHP SDK",
+      "Express, Next.js App Router, FastAPI"
     ],
-    "rawErrorSignature": "{\n  \"error\": {\n    \"code\": \"card_declined\",\n    \"decline_code\": \"do_not_honor\",\n    \"doc_url\": \"https://stripe.com/docs/error-codes/card-declined\",\n    \"message\": \"Your card was declined.\",\n    \"type\": \"card_error\"\n  }\n}",
-    "rootCause": "The cardholder's issuing bank declined the transaction with generic code 05 (Do Not Honor). This happens when the bank flags unusual location/velocity patterns, missing Strong Customer Authentication (SCA / 3D Secure), or overseas merchant restrictions.",
-    "quickFixSummary": "Trigger 3D Secure authentication via stripe.confirmCardPayment, prompt the customer to contact their card-issuing bank to lift fraud blocks, or request an alternate payment method.",
+    "rawErrorSignature": "StripeSignatureVerificationError: No signatures found matching the expected signature for payload. Are you passing the raw request body you received from Stripe?",
+    "rootCause": "Middleware (express.json(), body-parser, or Next.js JSON parsing) modified the raw HTTP payload bytes before stripe.webhooks.constructEvent() computed the HMAC SHA-256 signature, or the endpoint is verifying with the wrong whsec_ secret or drifted server clock.",
+    "quickFixSummary": "Pass the exact unmodified raw request bytes (Buffer / req.text()) into constructEvent(), match your whsec_ secret to the exact live/test endpoint, and sync NTP server time.",
     "fixSteps": [
       {
         "stepNumber": 1,
-        "title": "Trigger Strong Customer Authentication (3D Secure)",
-        "details": "Ensure your frontend handles PaymentIntent status 'requires_action' or 'requires_payment_method' to present the 3DS verification modal.",
-        "commandOrSnippet": "const { paymentIntent, error } = await stripe.confirmCardPayment(clientSecret);\nif (error && error.decline_code === 'do_not_honor') {\n  // Prompt user to verify billing address or try an alternate card\n  showPaymentError('Your bank declined the charge. Please contact your bank or use another card.');\n}",
+        "title": "Preserve Raw Body in Express Before express.json()",
+        "details": "Mount your webhook endpoint using express.raw({ type: 'application/json' }) strictly BEFORE app.use(express.json()) so Express passes an unmodified Buffer.",
+        "commandOrSnippet": "import express from 'express';\nimport Stripe from 'stripe';\n\nconst stripe = new Stripe(process.env.STRIPE_SECRET_KEY);\nconst app = express();\n\napp.post('/api/stripe/webhook', express.raw({ type: 'application/json' }), (req, res) => {\n  const sig = req.headers['stripe-signature'];\n  let event;\n  try {\n    event = stripe.webhooks.constructEvent(req.body, sig, process.env.STRIPE_WEBHOOK_SECRET);\n  } catch (err) {\n    return res.status(400).send(`Webhook Error: ${err.message}`);\n  }\n  return res.json({ received: true, type: event.type });\n});\n\napp.use(express.json());",
         "language": "javascript"
       },
       {
         "stepNumber": 2,
-        "title": "Provide Accurate Billing Details (AVS / CVC Matching)",
-        "details": "Ensure billing postal code, cardholder name, and CVC are included in the PaymentMethod payload to increase card network authorization scores."
+        "title": "Use req.text() in Next.js App Router Route Handlers",
+        "details": "In Next.js App Router (app/api/webhook/route.ts), never call req.json() before signature verification. Read the exact raw string via await req.text().",
+        "commandOrSnippet": "import Stripe from 'stripe';\n\nconst stripe = new Stripe(process.env.STRIPE_SECRET_KEY!);\n\nexport async function POST(req: Request) {\n  const rawBody = await req.text();\n  const sig = req.headers.get('stripe-signature')!;\n  try {\n    const event = stripe.webhooks.constructEvent(rawBody, sig, process.env.STRIPE_WEBHOOK_SECRET!);\n    return Response.json({ received: true, id: event.id });\n  } catch (err: any) {\n    return new Response(`Webhook Error: ${err.message}`, { status: 400 });\n  }\n}",
+        "language": "javascript"
+      },
+      {
+        "stepNumber": 3,
+        "title": "Verify Python FastAPI Raw Bytes With construct_event",
+        "details": "In Python/FastAPI, await request.body() returns exact bytes without decoding or re-serializing whitespace.",
+        "commandOrSnippet": "import os, stripe\nfrom fastapi import FastAPI, Request, HTTPException\n\napp = FastAPI()\n\n@app.post(\"/webhook\")\nasync def stripe_webhook(request: Request):\n    payload = await request.body()\n    sig = request.headers.get(\"stripe-signature\")\n    try:\n        event = stripe.Webhook.construct_event(\n            payload, sig, os.environ[\"STRIPE_WEBHOOK_SECRET\"]\n        )\n    except stripe.error.SignatureVerificationError as e:\n        raise HTTPException(status_code=400, detail=str(e))\n    return {\"received\": True, \"type\": event[\"type\"]}",
+        "language": "python"
+      },
+      {
+        "stepNumber": 4,
+        "title": "Verify whsec_ Secret & Test Locally With Stripe CLI",
+        "details": "Confirm STRIPE_WEBHOOK_SECRET starts with whsec_ and matches your exact Dashboard endpoint (each endpoint and CLI session has a distinct signing secret).",
+        "commandOrSnippet": "stripe listen --forward-to http://localhost:3000/api/stripe/webhook\n# In another terminal:\nstripe trigger payment_intent.succeeded",
+        "language": "bash"
+      },
+      {
+        "stepNumber": 5,
+        "title": "Check Server Clock Drift (5-Minute Tolerance Window)",
+        "details": "Stripe rejects signatures whose timestamp deviates more than 300 seconds from server UTC time to prevent replay attacks. Verify NTP synchronization on Linux servers.",
+        "commandOrSnippet": "timedatectl status | grep -iE \"universal|synchronized|ntp\"",
+        "language": "bash"
       }
     ],
     "preventionTips": [
-      "Enable Stripe Radar rules to evaluate risk scores before submitting authorization requests.",
-      "Support digital wallets (Apple Pay, Google Pay) which carry native cryptographic authentication with significantly lower decline rates."
+      "Never reconstruct webhook payloads with JSON.stringify(req.body)—key reordering and whitespace invalidate HMAC signatures.",
+      "Keep separate whsec_ environment variables for local CLI, staging, and production endpoints.",
+      "Return HTTP 200 immediately after signature validation and offload heavy processing to an async queue."
     ],
     "faqs": [
       {
-        "question": "Can a merchant override a 'do_not_honor' decline?",
-        "answer": "No. The decline comes directly from the cardholder's issuing bank network. Only the customer can instruct their bank to approve the merchant charge."
+        "question": "Why does signature verification fail only in production behind Vercel or NGINX?",
+        "answer": "Often because production uses a different whsec_ secret from the Dashboard than local stripe listen, or a body-parsing proxy altered the payload encoding."
       },
       {
-        "question": "Should automated subscriptions retry a 'do_not_honor' charge?",
-        "answer": "Yes, using Stripe Smart Retries. Stripe uses machine learning to re-attempt the charge at optimal times over several days before canceling the invoice."
+        "question": "Should I disable signature verification to stop 400 errors?",
+        "answer": "Never. Skipping constructEvent() allows attackers to forge fake payment_intent.succeeded events and unlock paid orders without paying."
+      },
+      {
+        "question": "Can a 301 redirect on my webhook URL cause verification failures?",
+        "answer": "Yes. Redirects frequently drop POST bodies or headers. Configure Stripe to send directly to the final canonical HTTPS URL."
+      }
+    ],
+    "relatedSlugs": [
+      "checkout-session-expired",
+      "invalid-api-key-401",
+      "payment-intent-unexpected-state"
+    ],
+    "lastUpdated": "2026-12-19"
+  },
+  {
+    "slug": "card-declined-do-not-honor",
+    "platform": "stripe",
+    "errorCode": "do_not_honor",
+    "title": "Stripe Error: card_declined (do_not_honor) Fix Guide",
+    "metaTitle": "Stripe do_not_honor Decline Fix — Card Error 05",
+    "metaDescription": "Fix Stripe card_declined do_not_honor errors. Handle bank code 05 fraud blocks, trigger 3D Secure SCA, and recover failed subscription charges.",
+    "severity": "High",
+    "affectedVersions": [
+      "Stripe API 2024–2026",
+      "Stripe Elements / Checkout",
+      "Stripe Billing Smart Retries"
+    ],
+    "rawErrorSignature": "{\n  \"error\": {\n    \"code\": \"card_declined\",\n    \"decline_code\": \"do_not_honor\",\n    \"doc_url\": \"https://stripe.com/docs/error-codes/card-declined\",\n    \"message\": \"Your card was declined.\",\n    \"type\": \"card_error\"\n  }\n}",
+    "rootCause": "The cardholder's issuing bank returned ISO 8583 decline code 05 (Do Not Honor)—a generic refusal triggered by fraud rules, international merchant blocks, missing 3D Secure authentication, or unusual charge velocity.",
+    "quickFixSummary": "Display clear recovery guidance asking the customer to approve the charge with their bank or try another card/wallet, include full AVS/CVC billing fields, and trigger 3DS / Smart Retries.",
+    "fixSteps": [
+      {
+        "stepNumber": 1,
+        "title": "Inspect decline_code and network_advice_code Server-Side",
+        "details": "Log error.decline_code alongside paymentIntent.last_payment_error.advice_code to confirm whether Stripe recommends retrying later or asking for a new card.",
+        "commandOrSnippet": "const err = paymentIntent.last_payment_error;\nconsole.log({\n  code: err?.code,\n  decline_code: err?.decline_code,\n  network_decline_code: err?.network_decline_code,\n  advice_code: err?.advice_code\n});",
+        "language": "javascript"
+      },
+      {
+        "stepNumber": 2,
+        "title": "Pass Complete Billing Details (Name, Postal Code, Country)",
+        "details": "Issuing banks score authorization requests much higher when complete AVS billing details and CVC accompany the PaymentMethod.",
+        "commandOrSnippet": "const { error, paymentIntent } = await stripe.confirmCardPayment(clientSecret, {\n  payment_method: {\n    card: cardElement,\n    billing_details: {\n      name: customer.fullName,\n      email: customer.email,\n      address: { line1: customer.line1, postal_code: customer.zip, country: customer.country }\n    }\n  }\n});",
+        "language": "javascript"
+      },
+      {
+        "stepNumber": 3,
+        "title": "Enable Dynamic 3D Secure (SCA) for Elevated Risk",
+        "details": "Requesting automatic 3D Secure authentication shifts bank confidence higher and resolves many cross-border do_not_honor refusals.",
+        "commandOrSnippet": "const pi = await stripe.paymentIntents.create({\n  amount: 4900,\n  currency: 'usd',\n  payment_method_options: {\n    card: { request_three_d_secure: 'automatic' }\n  }\n});",
+        "language": "javascript"
+      },
+      {
+        "stepNumber": 4,
+        "title": "Handle do_not_honor Gracefully in Checkout UX & Smart Retries",
+        "details": "On one-time checkout, suggest Apple Pay, Google Pay, or another card immediately. On recurring subscriptions, rely on Stripe Billing Smart Retries rather than brute-force loops (which worsen issuer fraud scores).",
+        "commandOrSnippet": "{\n  \"decline_code\": \"do_not_honor\",\n  \"customer_action\": \"Ask cardholder to authorize merchant with bank or switch to Apple Pay / Google Pay / Link.\"\n}",
+        "language": "json"
+      }
+    ],
+    "preventionTips": [
+      "Enable Apple Pay, Google Pay, and Stripe Link—cryptographically tokenized wallets dramatically outperform raw card numbers.",
+      "Configure a clear Statement Descriptor containing your recognizable brand name and support URL.",
+      "Avoid retrying a do_not_honor card more than once immediately; use Smart Retries or card updater tools for subscriptions."
+    ],
+    "faqs": [
+      {
+        "question": "Can I override a do_not_honor decline inside Stripe Dashboard?",
+        "answer": "No. The block originates from the cardholder's bank, not Stripe Radar. Only the customer's bank can lift the restriction."
+      },
+      {
+        "question": "Why did Stripe Radar show low risk while the card still declined do_not_honor?",
+        "answer": "Radar only scores Stripe-side fraud risk before sending to the bank; the issuing bank runs its own independent fraud checks and returned code 05."
+      },
+      {
+        "question": "Do Adaptive Acceptance and Network Tokens help?",
+        "answer": "Yes—Stripe Network Tokens and Adaptive Acceptance automatically optimize ISO messaging and reduce generic issuer declines over time."
+      }
+    ],
+    "relatedSlugs": [
+      "card-declined-insufficient-funds",
+      "authentication-required-3ds",
+      "api-error-402-request-failed"
+    ],
+    "lastUpdated": "2026-12-19"
+  },
+  {
+    "slug": "card-declined-insufficient-funds",
+    "platform": "stripe",
+    "errorCode": "insufficient_funds",
+    "title": "Stripe Error: card_declined (insufficient_funds) Fix",
+    "metaTitle": "Stripe insufficient_funds Decline Fix — Recovery",
+    "metaDescription": "Fix Stripe card_declined insufficient_funds errors. Handle debit/credit balance declines cleanly, automate Smart Retries, and collect alternate pay.",
+    "severity": "Medium",
+    "affectedVersions": [
+      "Stripe API 2024–2026",
+      "Stripe Billing & Subscriptions",
+      "Stripe Checkout / Elements"
+    ],
+    "rawErrorSignature": "{\n  \"error\": {\n    \"code\": \"card_declined\",\n    \"decline_code\": \"insufficient_funds\",\n    \"message\": \"Your card has insufficient funds.\",\n    \"type\": \"card_error\"\n  }\n}",
+    "rootCause": "The customer's debit, prepaid, or credit card lacks enough available balance (or credit limit) to cover the requested amount plus any currency conversion or pre-authorization hold.",
+    "quickFixSummary": "Prompt the buyer to use another payment method at checkout, schedule delayed retries with Stripe Billing Smart Retries for recurring invoices, and avoid excessive immediate retry bursts.",
+    "fixSteps": [
+      {
+        "stepNumber": 1,
+        "title": "Surface Clear Messaging Without Exposing Sensitive Logs",
+        "details": "Catch error.decline_code === 'insufficient_funds' and let the user swap cards inside the same checkout session instead of dropping cart state.",
+        "commandOrSnippet": "if (error?.code === 'card_declined' && error?.decline_code === 'insufficient_funds') {\n  setMessage('Insufficient funds on this card. Please try a different card or payment method.');\n}",
+        "language": "javascript"
+      },
+      {
+        "stepNumber": 2,
+        "title": "Configure Delayed Recovery via Stripe Billing Smart Retries",
+        "details": "For SaaS subscriptions, insufficient_funds is a soft decline that often clears on payday. Enable Smart Retries + automated Customer Portal dunning emails inside Dashboard > Settings > Billing > Revenue recovery.",
+        "commandOrSnippet": "{\n  \"revenue_recovery\": {\n    \"smart_retries\": \"enabled\",\n    \"max_window_days\": 21,\n    \"send_failed_payment_email\": true,\n    \"include_customer_portal_link\": true\n  }\n}",
+        "language": "json"
+      },
+      {
+        "stepNumber": 3,
+        "title": "Listen to invoice.payment_failed Webhooks",
+        "details": "Track invoice failure attempts in your app so you can display an in-app banner linking straight to Stripe's hosted Customer Portal without locking out users on day 1.",
+        "commandOrSnippet": "case 'invoice.payment_failed': {\n  const invoice = event.data.object;\n  await notifyBillingBanner(invoice.customer, invoice.hosted_invoice_url, invoice.attempt_count);\n  break;\n}",
+        "language": "javascript"
+      },
+      {
+        "stepNumber": 4,
+        "title": "Offer Alternative Payment Methods (ACH / SEPA / BNPL)",
+        "details": "Enable bank debits (US ACH Direct Debit, SEPA) or PayPal/Link via Dynamic Payment Methods so customers aren't stuck on one low-limit debit card.",
+        "commandOrSnippet": "const session = await stripe.checkout.sessions.create({\n  mode: 'payment',\n  line_items: [{ price: 'price_123', quantity: 1 }],\n  automatic_payment_methods: { enabled: true }\n});",
+        "language": "javascript"
+      }
+    ],
+    "preventionTips": [
+      "Send pre-renewal reminder emails 3 days before annual or high-ticket subscription invoices finalize.",
+      "Do not hammer an insufficient_funds card multiple times per hour—repeated rapid declines trigger network penalty fees.",
+      "Allow instant payment method updates via a self-serve Stripe Customer Portal link."
+    ],
+    "faqs": [
+      {
+        "question": "Why does insufficient_funds happen even when a customer sees enough balance in their bank app?",
+        "answer": "Pending authorizations (hotels, gas stations, foreign exchange buffers) or daily debit spending caps can reduce available funds below the posted balance."
+      },
+      {
+        "question": "How many times will Visa/Mastercard allow retrying insufficient_funds?",
+        "answer": "Card networks strictly cap retry attempts (typically up to 15 retries in 30 days on Visa/Mastercard) before issuing excessive-retry penalties—use Smart Retries."
+      }
+    ],
+    "relatedSlugs": [
+      "card-declined-do-not-honor",
+      "api-error-402-request-failed",
+      "authentication-required-3ds"
+    ],
+    "lastUpdated": "2026-12-19"
+  },
+  {
+    "slug": "authentication-required-3ds",
+    "platform": "stripe",
+    "errorCode": "authentication_required",
+    "title": "Stripe Error: authentication_required (3D Secure Failed)",
+    "metaTitle": "Stripe authentication_required (3DS) Fix — Guide",
+    "metaDescription": "Fix Stripe authentication_required and 3D Secure SCA failures. Handle requires_action PaymentIntents cleanly on web and off-session renewals.",
+    "severity": "High",
+    "affectedVersions": [
+      "Stripe API 2024–2026",
+      "Stripe.js / PaymentElement",
+      "PSD2 / SCA (EU, UK, India)"
+    ],
+    "rawErrorSignature": "{\n  \"error\": {\n    \"code\": \"authentication_required\",\n    \"decline_code\": \"authentication_required\",\n    \"message\": \"Your card was declined. This transaction requires authentication.\",\n    \"type\": \"card_error\"\n  }\n}",
+    "rootCause": "The cardholder's bank mandates Strong Customer Authentication (3D Secure 2 / OTP / banking app approval) under PSD2, RBI, or risk rules—common during off-session subscription charges or integrations missing confirmPayment() handling.",
+    "quickFixSummary": "Handle status === 'requires_action' on the frontend using stripe.confirmPayment() or stripe.handleNextAction(), and email off-session subscribers a hosted invoice link to complete 3DS verification.",
+    "fixSteps": [
+      {
+        "stepNumber": 1,
+        "title": "Use PaymentElement & confirmPayment() for On-Session Checkout",
+        "details": "Stripe's confirmPayment() automatically launches the issuing bank's 3DS2 challenge modal or redirect whenever the PaymentIntent enters requires_action.",
+        "commandOrSnippet": "const { error } = await stripe.confirmPayment({\n  elements,\n  confirmParams: {\n    return_url: 'https://www.example.com/checkout/complete'\n  }\n});\nif (error) {\n  showError(error.message);\n}",
+        "language": "javascript"
+      },
+      {
+        "stepNumber": 2,
+        "title": "Save Payment Methods Properly With SetupIntent (MIT Exemption)",
+        "details": "Always authenticate future off-session subscription cards upfront via SetupIntent or Checkout mode:'setup' so recurring renewals carry valid Merchant-Initiated Transaction (MIT) exemptions.",
+        "commandOrSnippet": "const pi = await stripe.paymentIntents.create({\n  amount: 2900,\n  currency: 'eur',\n  customer: customerId,\n  payment_method: pmId,\n  off_session: true,\n  confirm: true\n});",
+        "language": "javascript"
+      },
+      {
+        "stepNumber": 3,
+        "title": "Recover Off-Session authentication_required Errors Gracefully",
+        "details": "Catch error.code === 'authentication_required' server-side and send the user back to complete 3DS on-session using paymentIntent.client_secret or invoice.hosted_invoice_url.",
+        "commandOrSnippet": "try {\n  await stripe.paymentIntents.create({ amount: 2900, currency: 'eur', customer, payment_method, off_session: true, confirm: true });\n} catch (err) {\n  if (err.code === 'authentication_required') {\n    await sendAuthLinkEmail(customerEmail, err.raw.payment_intent.client_secret);\n  }\n}",
+        "language": "javascript"
+      },
+      {
+        "stepNumber": 4,
+        "title": "Test Both 3DS Challenge & Frictionless Cards in Test Mode",
+        "details": "Verify your frontend return_url and webhook listener using Stripe's official 3DS test card numbers (4000 0027 6000 3184 requires authentication).",
+        "commandOrSnippet": "stripe payment_intents create \\\n  --amount=2000 --currency=eur \\\n  --payment-method=pm_card_authenticationRequired \\\n  --confirm=true",
+        "language": "bash"
+      }
+    ],
+    "preventionTips": [
+      "Enable Stripe Billing's automatic 'Send emails to customers to confirm payments requiring 3DS' inside Dashboard > Billing > Revenue recovery.",
+      "Always set setup_future_usage: 'off_session' on the first PaymentIntent for hybrid checkout-to-subscription flows.",
+      "Use PaymentIntents and SetupIntents exclusively—legacy Charges API lacks native SCA/3DS2 handling."
+    ],
+    "faqs": [
+      {
+        "question": "Why does authentication_required happen on an already-active monthly subscription?",
+        "answer": "Banks occasionally re-challenge recurring payments (or India RBI mandates e-mandate pre-notifications) requiring the customer to complete a fresh on-session authentication."
+      },
+      {
+        "question": "Does 3D Secure shift fraud chargeback liability?",
+        "answer": "Yes—successful 3DS authentication generally shifts liability for fraudulent chargebacks from the merchant to the card-issuing bank."
+      }
+    ],
+    "relatedSlugs": [
+      "setup-intent-authentication-failure",
+      "card-declined-do-not-honor",
+      "payment-intent-unexpected-state"
+    ],
+    "lastUpdated": "2026-12-19"
+  },
+  {
+    "slug": "api-error-402-request-failed",
+    "platform": "stripe",
+    "errorCode": "HTTP 402",
+    "title": "Stripe HTTP 402 Request Failed (Card & Payment Error)",
+    "metaTitle": "Stripe HTTP 402 Request Failed — Fix Guide",
+    "metaDescription": "Fix Stripe HTTP 402 Request Failed errors. Parse card_error JSON payloads, inspect decline_code/CVC failures, and separate 402 from 400/500 bugs.",
+    "severity": "High",
+    "affectedVersions": [
+      "Stripe API 2024–2026",
+      "Stripe Node.js / Python / PHP / Go SDK"
+    ],
+    "rawErrorSignature": "HTTP/1.1 402 Payment Required — StripeCardError: The parameters were valid but the request failed. (code: card_declined / incorrect_cvc / expired_card)",
+    "rootCause": "Unlike HTTP 400 (bad code/params) or 500 (Stripe server issue), HTTP 402 specifically means your API request was syntactically valid, but the payment processor/bank rejected the charge—most often due to card declines, expired cards, incorrect CVC, or Radar blocks.",
+    "quickFixSummary": "Catch StripeCardError specifically in your backend, read err.code and err.decline_code, return a safe user-facing prompt to update the payment method, and never alert engineering PagerDuty for standard 402 declines.",
+    "fixSteps": [
+      {
+        "stepNumber": 1,
+        "title": "Distinguish HTTP 402 card_error From Application Bugs",
+        "details": "Verify error.type === 'card_error' (HTTP 402) in your error handler so normal customer card declines do not trigger 500 error pages or panic alerts.",
+        "commandOrSnippet": "try {\n  const intent = await stripe.paymentIntents.create({ amount: 2500, currency: 'usd', payment_method, confirm: true });\n} catch (err) {\n  if (err.statusCode === 402 && err.type === 'StripeCardError') {\n    return res.status(402).json({ error: err.message, code: err.code, decline_code: err.decline_code });\n  }\n  throw err;\n}",
+        "language": "javascript"
+      },
+      {
+        "stepNumber": 2,
+        "title": "Inspect Exact Failure Code in Stripe Dashboard Logs",
+        "details": "Open Stripe Dashboard > Developers > Logs, filter by Status 402, and inspect the exact decline_code (expired_card, incorrect_cvc, fraudulent, processing_error, do_not_honor).",
+        "commandOrSnippet": "stripe logs tail --filter-status-code 402",
+        "language": "bash"
+      },
+      {
+        "stepNumber": 3,
+        "title": "Handle Radar Blocks & Incorrect CVC Cleanly",
+        "details": "For incorrect_cvc or incorrect_zip, highlight the specific input field. For fraudulent blocks, avoid exposing internal fraud rules to the buyer—display a generic 'Unable to process this card' message.",
+        "commandOrSnippet": "{\n  \"expired_card\": \"Your card has expired. Please use an active card.\",\n  \"incorrect_cvc\": \"The security code (CVC) is incorrect. Please check and retry.\",\n  \"incorrect_number\": \"The card number is invalid.\"\n}",
+        "language": "json"
+      },
+      {
+        "stepNumber": 4,
+        "title": "Check Account Restrictions in Live Mode",
+        "details": "If 100% of live charges return HTTP 402 processing_error simultaneously, confirm your Stripe account verification and payout/charge capability are Enabled under Settings > Account status.",
+        "commandOrSnippet": "stripe account retrieve | jq '{charges_enabled, payouts_enabled, requirements}'",
+        "language": "bash"
+      }
+    ],
+    "preventionTips": [
+      "Route HTTP 402 responses to business analytics metrics (decline rate) rather than infrastructure 5xx alerts.",
+      "Always verify with Stripe's official test cards (e.g., pm_card_cvcCheckFail) that UI messaging handles 402 cleanly.",
+      "Use Stripe Checkout or PaymentElement to validate card number/expiry/CVC client-side before sending API requests."
+    ],
+    "faqs": [
+      {
+        "question": "Is HTTP 402 a Stripe API bug or downtime?",
+        "answer": "No. HTTP 402 indicates your code worked properly, Stripe received valid parameters, and the bank or card check rejected the payment."
+      },
+      {
+        "question": "Should I automatically retry HTTP 402 errors?",
+        "answer": "Only for soft declines like processing_error or try_again_later. Do not auto-retry expired_card, incorrect_cvc, or stolen_card."
+      }
+    ],
+    "relatedSlugs": [
+      "card-declined-do-not-honor",
+      "card-declined-insufficient-funds",
+      "invalid-request-error-amount-too-small"
+    ],
+    "lastUpdated": "2026-12-19"
+  },
+  {
+    "slug": "rate-limit-429-too-many-requests",
+    "platform": "stripe",
+    "errorCode": "HTTP 429",
+    "title": "Stripe API 429 Rate Limit Exceeded Error Fix",
+    "metaTitle": "Stripe API 429 Rate Limit Fix — Backoff & Retries",
+    "metaDescription": "Fix Stripe API 429 Too Many Requests and lock_timeout errors. Enable SDK maxNetworkRetries, exponential backoff, and stop polling loops.",
+    "severity": "High",
+    "affectedVersions": [
+      "Stripe API 2024–2026",
+      "Stripe Node.js / Python / Go SDK"
+    ],
+    "rawErrorSignature": "StripeRateLimitError: An error occurred with our connection to Stripe (HTTP 429 Too Many Requests — rate_limit / lock_timeout).",
+    "rootCause": "Your application exceeded Stripe's per-account request quota (100 read/write req/sec in live mode, 25 req/sec in test mode, lower on specific endpoints like Files/Search) or triggered lock_timeout from concurrent writes to the exact same Customer/Subscription ID.",
+    "quickFixSummary": "Enable built-in maxNetworkRetries in the Stripe SDK, attach Idempotency-Key headers on writes, cap batch concurrency with queues, and replace API polling with webhooks.",
+    "fixSteps": [
+      {
+        "stepNumber": 1,
+        "title": "Enable Automatic Retries in the Official Stripe SDK",
+        "details": "Official Stripe SDKs include built-in exponential backoff and jitter specifically for HTTP 429 and lock_timeout when maxNetworkRetries is set above 0.",
+        "commandOrSnippet": "import Stripe from 'stripe';\n\nconst stripe = new Stripe(process.env.STRIPE_SECRET_KEY, {\n  maxNetworkRetries: 4,\n  timeout: 20000\n});",
+        "language": "javascript"
+      },
+      {
+        "stepNumber": 2,
+        "title": "Enable Retries in Python SDK & Attach Idempotency Keys",
+        "details": "Set max_network_retries globally in Python and pass explicit idempotency_key values on every mutating call so retries never duplicate charges.",
+        "commandOrSnippet": "import uuid, stripe\nstripe.api_key = os.environ[\"STRIPE_SECRET_KEY\"]\nstripe.max_network_retries = 4\n\nintent = stripe.PaymentIntent.create(\n    amount=4900, currency=\"usd\",\n    idempotency_key=str(uuid.uuid4())\n)",
+        "language": "python"
+      },
+      {
+        "stepNumber": 3,
+        "title": "Eliminate Concurrent Writes to the Same Stripe Object",
+        "details": "Updating the same Customer, Invoice, or Subscription from parallel workers causes HTTP 429 lock_timeout even under low total RPS. Serialize mutations per customerId inside your job queue.",
+        "commandOrSnippet": "async function runWithConcurrency(items, fn, limit = 5) {\n  const out = [];\n  for (let i = 0; i < items.length; i += limit) {\n    out.push(...(await Promise.all(items.slice(i, i + limit).map(fn))));\n    await new Promise(r => setTimeout(r, 150));\n  }\n  return out;\n}",
+        "language": "javascript"
+      },
+      {
+        "stepNumber": 4,
+        "title": "Replace Polling Loops With Webhooks & Local Cache",
+        "details": "Never poll stripe.subscriptions.retrieve() on every authenticated page load. Persist subscription status inside your own database and sync state asynchronously via customer.subscription.updated webhooks.",
+        "commandOrSnippet": "stripe logs tail --filter-status-code 429",
+        "language": "bash"
+      }
+    ],
+    "preventionTips": [
+      "Remember Stripe Test Mode limits (25 req/sec) are strictly lower than Live Mode (100 req/sec)—throttle CI integration tests.",
+      "Use `expand` parameters (e.g., expand: ['data.customer', 'data.default_payment_method']) to fetch nested data in 1 call instead of N+1 loops.",
+      "Keep Stripe Search API queries modest, as Search enforces tighter 20 req/sec limits."
+    ],
+    "faqs": [
+      {
+        "question": "Why did I hit HTTP 429 lock_timeout when sending only 5 requests per second?",
+        "answer": "lock_timeout occurs whenever two or more requests mutate the exact same Customer/Subscription/Balance object concurrently—even well below global RPS limits."
+      },
+      {
+        "question": "Can I request a higher Stripe API rate limit?",
+        "answer": "Yes—if your legitimate live production traffic consistently exceeds 100 req/sec after eliminating polling and adding caching, Stripe Support can evaluate a limit increase."
       }
     ],
     "relatedSlugs": [
       "idempotency-key-in-use",
+      "invalid-api-key-401",
       "webhook-signature-verification-failed"
     ],
-    "lastUpdated": "2026-12-18"
+    "lastUpdated": "2026-12-19"
+  },
+  {
+    "slug": "invalid-api-key-401",
+    "platform": "stripe",
+    "errorCode": "HTTP 401",
+    "title": "Stripe 401 Invalid API Key Provided Error Fix",
+    "metaTitle": "Stripe 401 Invalid API Key Fix — Auth Error Guide",
+    "metaDescription": "Fix Stripe 401 Invalid API Key provided errors. Check sk_live vs pk_live misuse, trailing whitespace, rolled keys, and missing env variables.",
+    "severity": "Critical",
+    "affectedVersions": [
+      "Stripe API 2024–2026",
+      "Stripe Node.js / Python / PHP SDK"
+    ],
+    "rawErrorSignature": "StripeAuthenticationError: Invalid API Key provided: sk_live_****XXXX (HTTP 401 Unauthorized).",
+    "rootCause": "The server initialized Stripe with an undefined/empty env var, a rotated/expired secret key, a publishable key (pk_) instead of a secret key (sk_), trailing quotes/newlines copied from .env files, or a Restricted Key (rk_) missing required permissions.",
+    "quickFixSummary": "Verify STRIPE_SECRET_KEY loads cleanly with no whitespace, confirm it starts with sk_test_/sk_live_ (never pk_), test directly with curl, and ensure deployments redeploy after rotating keys.",
+    "fixSteps": [
+      {
+        "stepNumber": 1,
+        "title": "Test the Key Prefix, Whitespace & Live Response via curl",
+        "details": "Confirm the key starts with sk_live_ / sk_test_ (or rk_live_ / rk_test_) with zero leading/trailing spaces or quotes, then test against /v1/balance.",
+        "commandOrSnippet": "curl -sS https://api.stripe.com/v1/balance -u \"$STRIPE_SECRET_KEY:\" | head -n 20",
+        "language": "bash"
+      },
+      {
+        "stepNumber": 2,
+        "title": "Prevent Undefined or Publishable Keys in App Bootstrap",
+        "details": "Fail fast at server startup if STRIPE_SECRET_KEY is missing, uses pk_, or has accidental whitespace.",
+        "commandOrSnippet": "const key = process.env.STRIPE_SECRET_KEY?.trim();\nif (!key || !/^(sk|rk)_(test|live)_/.test(key)) {\n  throw new Error('Invalid or missing STRIPE_SECRET_KEY (must start with sk_ or rk_)');\n}\nexport const stripe = new Stripe(key);",
+        "language": "javascript"
+      },
+      {
+        "stepNumber": 3,
+        "title": "Verify Restricted Key (rk_) Permissions",
+        "details": "If you use a Restricted Key (best practice for security), confirm it carries Read/Write permissions for the exact resources your app touches (e.g., PaymentIntents, Checkout Sessions, Customers).",
+        "commandOrSnippet": "Check Stripe Dashboard > Developers > API keys > Restricted keys > Edit permissions",
+        "language": "bash"
+      },
+      {
+        "stepNumber": 4,
+        "title": "Redeploy Cloud Hosting After Rotating Keys",
+        "details": "On Vercel, Netlify, Railway, or Docker containers, updating an env variable does not hot-reload already-running serverless builds. Trigger a fresh deployment after updating STRIPE_SECRET_KEY.",
+        "commandOrSnippet": "node -e 'console.log(\"prefix:\", (process.env.STRIPE_SECRET_KEY||\"\").slice(0,8), \"len:\", (process.env.STRIPE_SECRET_KEY||\"\").length)'",
+        "language": "bash"
+      }
+    ],
+    "preventionTips": [
+      "Never commit sk_live_ keys to Git or expose them in VITE_/NEXT_PUBLIC_ frontend variables—Stripe auto-revokes leaked GitHub keys.",
+      "Use Restricted API Keys (rk_) with least-privilege permissions per microservice.",
+      "Use Stripe's key-roll grace period (e.g., 24 hours) when rotating live production keys to prevent downtime."
+    ],
+    "faqs": [
+      {
+        "question": "Why did my live key suddenly return 401 overnight?",
+        "answer": "Most commonly because the key was accidentally pushed to a public GitHub repo (triggering Stripe's instant secret-scanning revocation) or manually expired by a team admin."
+      },
+      {
+        "question": "What happens if I pass pk_live_ to the Node.js Stripe SDK?",
+        "answer": "Stripe rejects publishable keys for server-side API calls with HTTP 401 / 403 Invalid API Key provided."
+      }
+    ],
+    "relatedSlugs": [
+      "no-such-customer-resource-missing",
+      "webhook-signature-verification-failed",
+      "rate-limit-429-too-many-requests"
+    ],
+    "lastUpdated": "2026-12-19"
   },
   {
     "slug": "idempotency-key-in-use",
     "platform": "stripe",
     "errorCode": "idempotency_error",
-    "title": "Stripe Idempotency Error: Key in Use with Differing Parameters",
-    "metaTitle": "Stripe Idempotency Key Error Fix (2026) — API Guide",
-    "metaDescription": "Fix Stripe idempotency_error. Learn how to format unique idempotency keys per distinct charge and prevent duplicate billing exceptions.",
+    "title": "Stripe Idempotency Error: Key Reused With Different Params",
+    "metaTitle": "Stripe Idempotency Key Mismatch Fix — API Guide",
+    "metaDescription": "Fix Stripe idempotency_error: keys for idempotent requests can only be used with the same parameters. Build safe retry keys and avoid double billing.",
     "severity": "Medium",
     "affectedVersions": [
-      "Stripe API (All Versions)"
+      "Stripe API 2024–2026",
+      "Stripe Node.js / Python / PHP SDK"
     ],
     "rawErrorSignature": "{\n  \"error\": {\n    \"type\": \"idempotency_error\",\n    \"message\": \"Keys for idempotent requests can only be used with the same parameters they were first used with. Try using a key other than 'order_100234'.\"\n  }\n}",
-    "rootCause": "A request was sent containing an Idempotency-Key header identical to an earlier request, but with altered request body payload parameters (e.g., modified amount, currency, or metadata).",
-    "quickFixSummary": "Generate a unique UUIDv4 per distinct transaction attempt or include a payload hash in the key (e.g., order_123_attempt_2) so retries on modified orders do not conflict.",
+    "rootCause": "Your server sent an Idempotency-Key that Stripe already cached within the last 24 hours, but with altered request parameters (changed amount, metadata timestamp, currency, or cart items).",
+    "quickFixSummary": "Scope idempotency keys uniquely to an immutable attempt (e.g., deterministic SHA-256 hash of orderId + amount + payload, or UUIDv4 per user click) so legitimate retries match identically while edits create new keys.",
     "fixSteps": [
       {
         "stepNumber": 1,
-        "title": "Generate Distinct UUIDv4 Keys per Unique Request",
-        "details": "Ensure idempotency keys are tied to the exact user action rather than generic static IDs.",
-        "commandOrSnippet": "import { randomUUID } from 'crypto';\n\nconst paymentIntent = await stripe.paymentIntents.create(\n  {\n    amount: 4900,\n    currency: 'usd',\n    customer: customerId,\n    metadata: { orderId: '100234' }\n  },\n  {\n    idempotencyKey: `charge_${orderId}_${randomUUID()}`\n  }\n);",
-        "language": "typescript"
+        "title": "Generate Payload-Aware or Attempt-Scoped Idempotency Keys",
+        "details": "Never use bare 'order_100234' as the idempotency key if the customer can edit quantity, coupon, or shipping before retrying checkout.",
+        "commandOrSnippet": "import { createHash } from 'crypto';\n\nfunction makeIdempotencyKey(orderId, payload) {\n  const digest = createHash('sha256').update(JSON.stringify(payload)).digest('hex').slice(0, 16);\n  return `pi_${orderId}_${digest}`;\n}\n\nconst payload = { amount: 4900, currency: 'usd', customer: customerId };\nconst pi = await stripe.paymentIntents.create(payload, {\n  idempotencyKey: makeIdempotencyKey('100234', payload)\n});",
+        "language": "javascript"
       },
       {
         "stepNumber": 2,
-        "title": "Understand Stripe Idempotency Cache Lifespan",
-        "details": "Stripe caches idempotency keys for 24 hours. After 24 hours, the key expires and can be reused, but best practice is never to reuse keys."
+        "title": "Remove Non-Deterministic Fields From Request Metadata",
+        "details": "Inserting Date.now() or request UUIDs inside metadata makes every retry look like 'different parameters' to Stripe's idempotency cache.",
+        "commandOrSnippet": "// BAD: changes every retry!\n// metadata: { orderId: '100234', attemptedAt: Date.now() }\n\n// GOOD: strictly deterministic fields\nmetadata: { orderId: '100234', cartRevision: 'v3' }",
+        "language": "javascript"
+      },
+      {
+        "stepNumber": 3,
+        "title": "Use UUIDv4 Per Explicit Checkout Action",
+        "details": "If you generate the idempotency key once when creating a checkout attempt row in your database and store it alongside the paymentIntent.id, network retries reuse the exact key safely.",
+        "commandOrSnippet": "import uuid, stripe\nkey = f\"checkout_{attempt_id}_{uuid.uuid4().hex[:8]}\"\npi = stripe.PaymentIntent.create(amount=4900, currency=\"usd\", idempotency_key=key)",
+        "language": "python"
+      },
+      {
+        "stepNumber": 4,
+        "title": "Respect Stripe's 24-Hour Idempotency Retention Window",
+        "details": "Stripe stores idempotency results for at least 24 hours. Keep stored attempt IDs immutable and never reuse human-readable static keys across automated test suites.",
+        "commandOrSnippet": "stripe logs tail --filter-status-code 400",
+        "language": "bash"
       }
     ],
     "preventionTips": [
-      "Never hardcode static idempotency strings in automated test suites.",
-      "Store the Stripe PaymentIntent ID in your database as soon as the first call succeeds."
+      "Always pair automatic SDK retries (maxNetworkRetries) with deterministic Idempotency-Key headers on POST mutations.",
+      "Store the returned Stripe PaymentIntent ID immediately so subsequent UI renders update or reuse it rather than recreating.",
+      "Keep keys under Stripe's 255-character limit using UUIDv4 or SHA-256 digests."
     ],
     "faqs": [
       {
-        "question": "What happens if a network disconnects and I retry with the same key?",
-        "answer": "If you retry with the exact same key and exact same payload, Stripe returns the original cached response without double-charging the customer."
+        "question": "If I retry with the exact same key and exact same parameters after a timeout, will I double charge?",
+        "answer": "No. Stripe returns the exact cached JSON response from the first execution—even if the original call succeeded moments before the network dropped."
+      },
+      {
+        "question": "Do GET and DELETE requests need Idempotency-Key headers?",
+        "answer": "No. Idempotency keys apply to non-idempotent POST creation/mutation endpoints like paymentIntents.create or refunds.create."
       }
     ],
     "relatedSlugs": [
-      "card-declined-do-not-honor",
-      "webhook-signature-verification-failed"
+      "rate-limit-429-too-many-requests",
+      "payment-intent-unexpected-state",
+      "checkout-session-expired"
     ],
-    "lastUpdated": "2026-12-18"
+    "lastUpdated": "2026-12-19"
   },
   {
-    "slug": "webhook-signature-verification-failed",
+    "slug": "no-such-customer-resource-missing",
     "platform": "stripe",
-    "errorCode": "StripeSignatureVerificationError",
-    "title": "Stripe Webhook Signature Verification Failed",
-    "metaTitle": "Stripe Webhook Signature Error Fix (2026) — Node/Next",
-    "metaDescription": "Fix StripeSignatureVerificationError in Node.js, Express, and Next.js. Avoid parsed JSON body modifications by preserving raw Buffer payloads.",
-    "severity": "Critical",
+    "errorCode": "resource_missing",
+    "title": "Stripe Error: No Such Customer (resource_missing) Fix",
+    "metaTitle": "Stripe No Such Customer Fix — resource_missing",
+    "metaDescription": "Fix Stripe resource_missing 'No such customer' errors. Resolve test vs live mode ID leaks, deleted customers, and Stripe Connect account scope.",
+    "severity": "High",
     "affectedVersions": [
-      "Stripe Node.js SDK 10.0–17.0+",
-      "Stripe Python, Ruby, PHP"
+      "Stripe API 2024–2026",
+      "Stripe Connect (Standard/Express/Custom)",
+      "Node.js / Python / PHP SDK"
     ],
-    "rawErrorSignature": "StripeSignatureVerificationError: No signatures found matching the expected signature for payload. Are you passing the raw request body you received from Stripe?",
-    "rootCause": "The incoming webhook request body was parsed or serialized by body-parser, express.json(), or Next.js before being passed to stripe.webhooks.constructEvent. Signature verification requires the exact, unmodified byte-for-byte raw buffer.",
-    "quickFixSummary": "Use express.raw({ type: 'application/json' }) or disable Next.js body parser to feed the unmodified raw Buffer into stripe.webhooks.constructEvent.",
+    "rawErrorSignature": "{\n  \"error\": {\n    \"code\": \"resource_missing\",\n    \"doc_url\": \"https://stripe.com/docs/error-codes/resource-missing\",\n    \"message\": \"No such customer: 'cus_Q9xYz12345'\",\n    \"param\": \"customer\",\n    \"type\": \"invalid_request_error\"\n  }\n}",
+    "rootCause": "The customer ID belongs to Test Mode while calling with a Live Mode secret key (or vice versa), lives inside a Stripe Connect connected account without passing stripeAccount header, or was deleted/merged inside the Stripe Dashboard.",
+    "quickFixSummary": "Confirm Test vs Live API keys match the database record, pass the { stripeAccount } option for Connect customers, verify the ID in Dashboard, and recreate missing customer records safely.",
     "fixSteps": [
       {
         "stepNumber": 1,
-        "title": "Configure Express with express.raw() on Webhook Route",
-        "details": "Mount the webhook route BEFORE applying app.use(express.json()) to the rest of your server.",
-        "commandOrSnippet": "import express from 'express';\nimport Stripe from 'stripe';\n\nconst stripe = new Stripe(process.env.STRIPE_SECRET_KEY);\nconst app = express();\n\napp.post('/webhook', express.raw({ type: 'application/json' }), (req, res) => {\n  const sig = req.headers['stripe-signature'];\n  let event;\n  try {\n    event = stripe.webhooks.constructEvent(req.body, sig, process.env.STRIPE_WEBHOOK_SECRET);\n  } catch (err) {\n    return res.status(400).send(`Webhook Error: ${err.message}`);\n  }\n  // Handle event\n  res.json({ received: true });\n});",
-        "language": "typescript"
+        "title": "Check Test vs Live Mode Key Mismatch",
+        "details": "A database seeded during staging or test-mode QA holds cus_ IDs that do not exist in Live Mode. Verify key prefix (sk_test_ vs sk_live_) and search the ID across both modes in Stripe Dashboard.",
+        "commandOrSnippet": "stripe customers retrieve cus_Q9xYz12345\n# To check live mode explicitly if using CLI:\nstripe customers retrieve cus_Q9xYz12345 --live",
+        "language": "bash"
       },
       {
         "stepNumber": 2,
-        "title": "Verify Endpoint Secret Matching Environment",
-        "details": "Ensure your STRIPE_WEBHOOK_SECRET starts with 'whsec_' and matches the specific endpoint configured in your Stripe Dashboard (Developers > Webhooks)."
+        "title": "Pass stripeAccount Header for Stripe Connect Customers",
+        "details": "If the customer was created inside a connected account (Direct Charges), retrieving it from the platform account fails with resource_missing unless you pass stripeAccount.",
+        "commandOrSnippet": "const customer = await stripe.customers.retrieve(\n  customerId,\n  { stripeAccount: connectedAccountId }\n);",
+        "language": "javascript"
+      },
+      {
+        "stepNumber": 3,
+        "title": "Store Separate stripe_customer_id Columns for Test & Live",
+        "details": "If your app switches environments, tag customer records with mode ('test' | 'live') or handle resource_missing by verifying deletion before transparently creating a fresh customer.",
+        "commandOrSnippet": "async function getOrCreateCustomer(user) {\n  if (user.stripeCustomerId) {\n    try {\n      const c = await stripe.customers.retrieve(user.stripeCustomerId);\n      if (!c.deleted) return c.id;\n    } catch (e) {\n      if (e.code !== 'resource_missing') throw e;\n    }\n  }\n  const created = await stripe.customers.create({ email: user.email, metadata: { userId: user.id } });\n  await saveStripeCustomerId(user.id, created.id);\n  return created.id;\n}",
+        "language": "javascript"
+      },
+      {
+        "stepNumber": 4,
+        "title": "Listen to customer.deleted Webhooks",
+        "details": "Subscribe to customer.deleted so manual deletions inside the Stripe Dashboard immediately clear the stale stripeCustomerId column in your database.",
+        "commandOrSnippet": "case 'customer.deleted':\n  await clearStripeCustomerId(event.data.object.id);\n  break;",
+        "language": "javascript"
       }
     ],
     "preventionTips": [
-      "Never use JSON.stringify(req.body) as a substitute for the raw body buffer; JSON serialization alters whitespace and key ordering.",
-      "Check that your server clock is synchronized via NTP, as signatures older than 5 minutes are rejected for replay attack prevention."
+      "Never copy production databases down to staging with Live Mode API keys active—or vice versa.",
+      "Always store stripe_account_id alongside stripe_customer_id on multi-tenant Stripe Connect apps.",
+      "Avoid deleting real Stripe customers manually; archive metadata or cancel subscriptions instead."
     ],
     "faqs": [
       {
-        "question": "Can I test webhook signatures locally?",
-        "answer": "Yes. Run 'stripe listen --forward-to localhost:3000/webhook' via the official Stripe CLI to stream signed test events and receive a local whsec_ secret."
+        "question": "Why does No Such Customer say the ID exists in a similar object in Test Mode?",
+        "answer": "Stripe explicitly checks and hints when a developer accidentally queries a test-mode cus_ ID using a live-mode sk_live_ key."
+      },
+      {
+        "question": "Can I undelete a deleted Stripe customer?",
+        "answer": "No. Customer deletions in Stripe are permanent; you must create a new Customer object and re-attach payment methods."
       }
     ],
     "relatedSlugs": [
-      "card-declined-do-not-honor",
-      "idempotency-key-in-use"
+      "invalid-api-key-401",
+      "connect-payout-failed-bank-error",
+      "setup-intent-authentication-failure"
     ],
-    "lastUpdated": "2026-12-18"
+    "lastUpdated": "2026-12-19"
+  },
+  {
+    "slug": "payment-intent-unexpected-state",
+    "platform": "stripe",
+    "errorCode": "payment_intent_unexpected_state",
+    "title": "Stripe Error: payment_intent_unexpected_state Fix Guide",
+    "metaTitle": "Stripe payment_intent_unexpected_state Fix",
+    "metaDescription": "Fix Stripe payment_intent_unexpected_state errors. Prevent double confirmation, inspect PaymentIntent status lifecycle, and handle webhook races.",
+    "severity": "High",
+    "affectedVersions": [
+      "Stripe API 2024–2026",
+      "Stripe.js / Elements",
+      "Node.js / Python / PHP SDK"
+    ],
+    "rawErrorSignature": "{\n  \"error\": {\n    \"code\": \"payment_intent_unexpected_state\",\n    \"message\": \"You cannot confirm this PaymentIntent because it has already succeeded after being previously confirmed.\",\n    \"type\": \"invalid_request_error\"\n  }\n}",
+    "rootCause": "Your frontend or backend tried to confirm, capture, update, or cancel a PaymentIntent whose current state does not allow that operation—for example calling confirm() twice on double-click, capturing an unconfirmed intent, or canceling an already-succeeded intent.",
+    "quickFixSummary": "Retrieve the PaymentIntent's current status before calling confirm/capture/cancel, disable checkout submit buttons during confirmation, and treat status === 'succeeded' as complete.",
+    "fixSteps": [
+      {
+        "stepNumber": 1,
+        "title": "Check Current PaymentIntent Status Before Mutating",
+        "details": "Inspect paymentIntent.status across Stripe's state machine: requires_payment_method -> requires_confirmation -> requires_action -> processing -> requires_capture -> succeeded | canceled.",
+        "commandOrSnippet": "const pi = await stripe.paymentIntents.retrieve(paymentIntentId);\nif (pi.status === 'succeeded') {\n  return res.json({ status: 'already_paid', id: pi.id });\n}\nif (pi.status === 'requires_capture') {\n  const captured = await stripe.paymentIntents.capture(pi.id);\n  return res.json(captured);\n}\nreturn res.status(409).json({ status: pi.status });",
+        "language": "javascript"
+      },
+      {
+        "stepNumber": 2,
+        "title": "Lock Submit Button & Guard Double Clicks in Frontend",
+        "details": "Disable the Pay button immediately on click and catch payment_intent_unexpected_state safely by redirecting to the confirmation screen when paymentIntent.status is already succeeded.",
+        "commandOrSnippet": "if (error?.code === 'payment_intent_unexpected_state' && error.payment_intent?.status === 'succeeded') {\n  window.location.href = `/order-complete?pi=${error.payment_intent.id}`;\n  return;\n}",
+        "language": "javascript"
+      },
+      {
+        "stepNumber": 3,
+        "title": "Never Create a New PaymentIntent on Cart Price Change Without Updating",
+        "details": "If a shopper adds a coupon or changes quantity while a PaymentIntent exists in requires_payment_method, call paymentIntents.update() (or cancel the old one and create a fresh one)—never reuse a succeeded/canceled client_secret.",
+        "commandOrSnippet": "stripe payment_intents retrieve pi_3Qxyz123 | jq '{id, status, amount, capture_method}'",
+        "language": "bash"
+      },
+      {
+        "stepNumber": 4,
+        "title": "Use Refunds Instead of Cancel for Succeeded Payments",
+        "details": "Once status === 'succeeded', calling paymentIntents.cancel() throws unexpected_state. Issue a Refund via stripe.refunds.create({ payment_intent }) instead.",
+        "commandOrSnippet": "const refund = await stripe.refunds.create({ payment_intent: paymentIntentId });",
+        "language": "javascript"
+      }
+    ],
+    "preventionTips": [
+      "Treat Stripe webhooks (payment_intent.succeeded) as the authoritative source of truth—never only client-side callback responses.",
+      "Always pass an Idempotency-Key on confirm/capture requests to eliminate race conditions across mobile reloads.",
+      "Disable the Pay button with a spinner immediately upon submission."
+    ],
+    "faqs": [
+      {
+        "question": "If confirm() throws payment_intent_unexpected_state saying already succeeded, was the customer charged twice?",
+        "answer": "No. Stripe strictly prevents double-confirming an already succeeded PaymentIntent; the customer was charged strictly once."
+      },
+      {
+        "question": "Why did capture() fail with requires_payment_method?",
+        "answer": "Because the frontend never finished confirming the card (or the buyer abandoned 3D Secure). Wait for status === 'requires_capture' before capturing."
+      }
+    ],
+    "relatedSlugs": [
+      "idempotency-key-in-use",
+      "authentication-required-3ds",
+      "checkout-session-expired"
+    ],
+    "lastUpdated": "2026-12-19"
+  },
+  {
+    "slug": "connect-payout-failed-bank-error",
+    "platform": "stripe",
+    "errorCode": "payout.failed",
+    "title": "Stripe Connect Payout Failed (Invalid Account / Bank Error)",
+    "metaTitle": "Stripe Connect Payout Failed Fix — Bank Error",
+    "metaDescription": "Fix Stripe Connect payout.failed errors (no_account, account_closed, invalid_account_number). Update external bank accounts and handle webhooks.",
+    "severity": "Critical",
+    "affectedVersions": [
+      "Stripe Connect (Express, Custom, Standard)",
+      "Stripe API 2024–2026",
+      "ACH / SEPA / Faster Payments"
+    ],
+    "rawErrorSignature": "Event: payout.failed — failure_code: no_account / account_closed / could_not_process / invalid_currency (Payouts automatically paused on connected account acct_...).",
+    "rootCause": "The connected account's linked bank or debit card rejected the transfer because the routing/account number or IBAN is wrong, the bank account was closed, ACH debit/credit blocks exist, or currency mismatched the destination bank.",
+    "quickFixSummary": "Inspect payout.failure_code via webhook or Dashboard, pause further payouts until bank details are replaced via Account Links / externalAccounts.create, and verify account verification requirements.",
+    "fixSteps": [
+      {
+        "stepNumber": 1,
+        "title": "Retrieve Exact Payout failure_code & failure_message",
+        "details": "Query the failed payout on the connected account (passing stripeAccount) to pinpoint whether it is account_closed, no_account, insufficient_funds, or invalid_currency.",
+        "commandOrSnippet": "const payout = await stripe.payouts.retrieve(payoutId, {\n  stripeAccount: connectedAccountId\n});\nconsole.log({\n  status: payout.status,\n  failure_code: payout.failure_code,\n  failure_message: payout.failure_message\n});",
+        "language": "javascript"
+      },
+      {
+        "stepNumber": 2,
+        "title": "Prompt Connected Account to Update Bank Details via Account Link",
+        "details": "For Express/Standard accounts, generate a fresh Stripe onboarding Account Link (type: 'account_update') so the seller securely replaces their external bank account directly in Stripe's hosted UI.",
+        "commandOrSnippet": "const link = await stripe.accountLinks.create({\n  account: connectedAccountId,\n  refresh_url: 'https://www.example.com/connect/reauth',\n  return_url: 'https://www.example.com/connect/done',\n  type: 'account_update'\n});",
+        "language": "javascript"
+      },
+      {
+        "stepNumber": 3,
+        "title": "Check KYC Verification & Disabled Capabilities",
+        "details": "Inspect requirements.currently_due and disabled_reason on the connected account. Unresolved identity verification freezes payouts even after updating bank details.",
+        "commandOrSnippet": "const acct = await stripe.accounts.retrieve(connectedAccountId);\nconsole.log(acct.payouts_enabled, acct.requirements?.disabled_reason, acct.requirements?.currently_due);",
+        "language": "javascript"
+      },
+      {
+        "stepNumber": 4,
+        "title": "Re-trigger Payout After Bank Account Replacement",
+        "details": "Stripe automatically pauses scheduled payouts after a bank rejection to prevent repeated return fees. Once the seller adds a valid bank account matching the payout currency, resume or manually trigger the payout.",
+        "commandOrSnippet": "case 'payout.failed':\n  await alertSellerBankError(event.account, event.data.object.failure_code);\n  break;",
+        "language": "javascript"
+      }
+    ],
+    "preventionTips": [
+      "Subscribe to payout.failed and account.updated Connect webhooks so sellers fix rejected bank info immediately.",
+      "Validate currency compatibility before adding external accounts (e.g., USD bank accounts for USD payouts).",
+      "Use Stripe-hosted Financial Connections bank verification to eliminate routing/account number typos."
+    ],
+    "faqs": [
+      {
+        "question": "Where does the money go when a Stripe Connect payout fails?",
+        "answer": "Returned funds go back into the connected account's available Stripe balance within 1–5 business days, and Stripe pauses automatic payouts until the bank info is updated."
+      },
+      {
+        "question": "Does a failed payout charge a fee?",
+        "answer": "Depending on region and banking rail, repeated ACH/SEPA payout rejections can incur return handling fees; replace bad account details before retrying."
+      }
+    ],
+    "relatedSlugs": [
+      "no-such-customer-resource-missing",
+      "invalid-api-key-401",
+      "webhook-signature-verification-failed"
+    ],
+    "lastUpdated": "2026-12-19"
+  },
+  {
+    "slug": "invalid-request-error-amount-too-small",
+    "platform": "stripe",
+    "errorCode": "amount_too_small",
+    "title": "Stripe Error: Amount Must Be at Least $0.50 (amount_too_small)",
+    "metaTitle": "Stripe amount_too_small Fix — Minimum Charge Error",
+    "metaDescription": "Fix Stripe amount_too_small errors ('Amount must be at least $0.50'). Convert dollars to smallest currency cents and handle zero-decimal currencies.",
+    "severity": "Medium",
+    "affectedVersions": [
+      "Stripe API 2024–2026",
+      "Multi-Currency Checkout / PaymentIntents"
+    ],
+    "rawErrorSignature": "{\n  \"error\": {\n    \"code\": \"amount_too_small\",\n    \"message\": \"Amount must be at least $0.50 usd\",\n    \"param\": \"amount\",\n    \"type\": \"invalid_request_error\"\n  }\n}",
+    "rootCause": "The integer amount sent to Stripe is below Stripe's currency minimum (e.g., 50 cents for USD, €0.50 for EUR, £0.30 for GBP), commonly caused by passing dollars instead of cents (e.g., 19 instead of 1900) or applying a 100%/large discount coupon.",
+    "quickFixSummary": "Multiply standard decimals by 100 with Math.round() (leaving zero-decimal currencies like JPY/KRW unmultiplied), enforce currency minimum checks before calling Stripe, and bypass Stripe for $0.00 orders.",
+    "fixSteps": [
+      {
+        "stepNumber": 1,
+        "title": "Convert Decimal Amounts to Smallest Currency Unit Safely",
+        "details": "Stripe expects integers in minor units (cents for USD/EUR, whole units for zero-decimal currencies like JPY/KRW). Always use Math.round() to prevent IEEE-754 floating-point errors (19.99 * 100 = 1998.9999).",
+        "commandOrSnippet": "const ZERO_DECIMAL = new Set(['bif','clp','djf','gnf','jpy','kmf','krw','mga','pyg','rwf','ugx','vnd','vuv','xaf','xof','xpf']);\n\nfunction toStripeAmount(decimalAmount, currency) {\n  const cur = currency.toLowerCase();\n  return ZERO_DECIMAL.has(cur) ? Math.round(decimalAmount) : Math.round(decimalAmount * 100);\n}",
+        "language": "javascript"
+      },
+      {
+        "stepNumber": 2,
+        "title": "Skip PaymentIntent Creation on $0 Free Orders / 100% Coupons",
+        "details": "If a promo code drops the order total to $0.00 (or below the minimum charge threshold), complete the order directly in your backend without invoking paymentIntents.create().",
+        "commandOrSnippet": "const amount = toStripeAmount(cart.total, cart.currency);\nif (amount === 0) {\n  return completeFreeOrder(cart);\n}\nif (cart.currency.toLowerCase() === 'usd' && amount < 50) {\n  return res.status(400).json({ error: 'Minimum card charge is $0.50 USD.' });\n}",
+        "language": "javascript"
+      },
+      {
+        "stepNumber": 3,
+        "title": "Validate Multi-Currency Minimums After FX Conversion",
+        "details": "When converting base USD prices into INR, EUR, GBP, or CAD dynamically, check Stripe's published minimum charge table for the customer's settlement currency.",
+        "commandOrSnippet": "{\n  \"usd\": 50,\n  \"eur\": 50,\n  \"gbp\": 30,\n  \"cad\": 50,\n  \"aud\": 50,\n  \"jpy\": 50\n}",
+        "language": "json"
+      },
+      {
+        "stepNumber": 4,
+        "title": "Use SetupIntent Instead of $0.01 Card Verification Charges",
+        "details": "Never test card validity by creating a $0.01 PaymentIntent. Use stripe.setupIntents.create() which verifies and saves cards cleanly at zero cost.",
+        "commandOrSnippet": "const si = await stripe.setupIntents.create({ customer: customerId, usage: 'off_session' });",
+        "language": "javascript"
+      }
+    ],
+    "preventionTips": [
+      "Store all monetary amounts internally as integer cents (minor units) to avoid float rounding and 100× conversion bugs.",
+      "Always test coupon discounts that reduce cart totals to $0.01–$0.49 or $0.00 before launching promotions.",
+      "Refer to Stripe's Supported Currencies table before enabling exotic settlement currencies."
+    ],
+    "faqs": [
+      {
+        "question": "Why does passing amount: 25 return amount_too_small instead of charging $25?",
+        "answer": "Stripe interprets amount: 25 in USD as 25 cents ($0.25), not $25.00. Pass amount: 2500 for $25.00."
+      },
+      {
+        "question": "Does Stripe allow $0 invoices with Stripe Checkout?",
+        "answer": "Yes—Stripe Checkout supports 100%-off promo codes natively in subscription or invoice flows, bypassing card charge minimums."
+      }
+    ],
+    "relatedSlugs": [
+      "api-error-402-request-failed",
+      "checkout-session-expired",
+      "setup-intent-authentication-failure"
+    ],
+    "lastUpdated": "2026-12-19"
+  },
+  {
+    "slug": "checkout-session-expired",
+    "platform": "stripe",
+    "errorCode": "checkout.session.expired",
+    "title": "Stripe Checkout Session Expired Error Fix Guide",
+    "metaTitle": "Stripe Checkout Session Expired Fix — Recovery",
+    "metaDescription": "Fix Stripe Checkout Session expired errors. Handle the 24-hour TTL, release reserved inventory on checkout.session.expired, and recreate sessions.",
+    "severity": "Medium",
+    "affectedVersions": [
+      "Stripe Checkout Sessions API",
+      "Stripe API 2024–2026"
+    ],
+    "rawErrorSignature": "This link has expired. / StripeInvalidRequestError: This Checkout Session has expired (status: expired, expires_at exceeded).",
+    "rootCause": "Stripe Checkout Sessions remain valid for 24 hours by default (configurable between 30 minutes and 24 hours). Once expires_at passes—or your backend manually calls sessions.expire()—customers visiting the old URL hit an expired screen.",
+    "quickFixSummary": "Listen for checkout.session.expired webhooks to release reserved inventory, never cache old Checkout URLs across sessions, and redirect returning shoppers to generate a fresh Checkout Session.",
+    "fixSteps": [
+      {
+        "stepNumber": 1,
+        "title": "Set Explicit expires_at TTL (30 Min to 24 Hours)",
+        "details": "For limited-stock flash sales, set expires_at explicitly so abandoned carts release inventory promptly. Ensure timestamps are strictly Unix epoch seconds.",
+        "commandOrSnippet": "const session = await stripe.checkout.sessions.create({\n  mode: 'payment',\n  line_items: [{ price: priceId, quantity: 1 }],\n  expires_at: Math.floor(Date.now() / 1000) + 1800, // 30 minutes\n  success_url: 'https://www.example.com/success?session_id={CHECKOUT_SESSION_ID}',\n  cancel_url: 'https://www.example.com/cart?expired=1'\n});",
+        "language": "javascript"
+      },
+      {
+        "stepNumber": 2,
+        "title": "Handle checkout.session.expired Webhook to Release Stock",
+        "details": "Subscribe to checkout.session.expired so abandoned orders mark PENDING orders cancelled and return reserved SKU stock to inventory automatically.",
+        "commandOrSnippet": "case 'checkout.session.expired': {\n  const session = event.data.object;\n  await releaseReservedInventory(session.metadata?.orderId);\n  await markOrderExpired(session.id);\n  break;\n}",
+        "language": "javascript"
+      },
+      {
+        "stepNumber": 3,
+        "title": "Check Session Status Before Re-serving Cached Checkout URLs",
+        "details": "Before redirecting a returning customer to a stored Checkout URL, verify session.status === 'open'. If expired, create a brand-new Checkout Session seamlessly.",
+        "commandOrSnippet": "const existing = await stripe.checkout.sessions.retrieve(savedSessionId);\nif (existing.status === 'open') {\n  return res.redirect(303, existing.url);\n}\nconst fresh = await createCheckoutSession(cart);\nreturn res.redirect(303, fresh.url);",
+        "language": "javascript"
+      },
+      {
+        "stepNumber": 4,
+        "title": "Use recovery: { enabled: true } for Abandoned Cart Follow-Ups",
+        "details": "For compatible Checkout flows, enable after_expiration.recovery so Stripe lets returning shoppers regenerate a fresh cart link instead of hitting a dead end.",
+        "commandOrSnippet": "after_expiration: {\n  recovery: { enabled: true, allow_promotion_codes: true }\n}",
+        "language": "javascript"
+      }
+    ],
+    "preventionTips": [
+      "Always create fresh Checkout Sessions on demand when users click 'Proceed to Checkout' rather than emailing hardcoded session URLs.",
+      "Use Stripe Payment Links (which do not expire after 24 hours) for email blasts, PDFs, and social bio links.",
+      "Release database stock holds strictly inside the checkout.session.expired webhook handler."
+    ],
+    "faqs": [
+      {
+        "question": "Can I extend the expiration time of an already-created Checkout Session?",
+        "answer": "No. Once created, a session's expires_at is immutable and cannot exceed 24 hours from creation—generate a new Checkout Session or use a Payment Link."
+      },
+      {
+        "question": "Why did my Checkout Session fail immediately saying expires_at must be at least 30 minutes in the future?",
+        "answer": "Ensure you pass Unix seconds (Math.floor(Date.now() / 1000)), not JavaScript milliseconds, and add at least 1800 seconds (30 min)."
+      }
+    ],
+    "relatedSlugs": [
+      "payment-intent-unexpected-state",
+      "webhook-signature-verification-failed",
+      "invalid-request-error-amount-too-small"
+    ],
+    "lastUpdated": "2026-12-19"
+  },
+  {
+    "slug": "invalid-cors-request-stripe-js",
+    "platform": "stripe",
+    "errorCode": "CSP / CORS Blocked",
+    "title": "Stripe.js / Elements Blocked by CSP or CORS Policy Fix",
+    "metaTitle": "Stripe.js Blocked by CSP / CORS — Header Fix Guide",
+    "metaDescription": "Fix Stripe.js and Stripe Elements blocked by Content-Security-Policy (CSP) or CORS. Add exact connect-src, frame-src, and script-src directives.",
+    "severity": "High",
+    "affectedVersions": [
+      "Stripe.js v3 / PaymentElement",
+      "Next.js / Express / Nginx / Cloudflare",
+      "Strict CSP Policies"
+    ],
+    "rawErrorSignature": "Refused to load the script 'https://js.stripe.com/v3/' because it violates Content Security Policy directive: script-src 'self'  |  Blocked by CORS policy: api.stripe.com.",
+    "rootCause": "Strict Content-Security-Policy (CSP) HTTP headers block Stripe's iframe/script/telemetry domains (js.stripe.com, api.stripe.com, hooks.stripe.com), OR browser code mistakenly calls api.stripe.com directly with a secret key instead of using Stripe.js or a backend endpoint.",
+    "quickFixSummary": "Add Stripe's required CSP directives (script-src, frame-src, connect-src, img-src) to your web server/Next.js headers, load Stripe.js strictly from https://js.stripe.com, and proxy secret API calls server-side.",
+    "fixSteps": [
+      {
+        "stepNumber": 1,
+        "title": "Add Official Stripe Domains to Content-Security-Policy Header",
+        "details": "Update your CSP header in Nginx, Vercel, Cloudflare, or Express Helmet so Stripe.js scripts, 3DS challenge iframes, and telemetry pings load cleanly without breaking card entry.",
+        "commandOrSnippet": "Content-Security-Policy: default-src 'self'; script-src 'self' https://js.stripe.com https://*.js.stripe.com; frame-src 'self' https://js.stripe.com https://*.js.stripe.com https://hooks.stripe.com https://checkout.stripe.com; connect-src 'self' https://api.stripe.com https://checkout.stripe.com https://errors.stripe.com https://r.stripe.com; img-src 'self' data: https://*.stripe.com;",
+        "language": "bash"
+      },
+      {
+        "stepNumber": 2,
+        "title": "Configure CSP Safely Inside Next.js or Express Helmet",
+        "details": "When using Express Helmet or next.config.js headers(), allowlist Stripe explicitly so automated security headers do not break live checkout.",
+        "commandOrSnippet": "app.use(helmet.contentSecurityPolicy({\n  directives: {\n    defaultSrc: [\"'self'\"],\n    scriptSrc: [\"'self'\", \"https://js.stripe.com\", \"https://*.js.stripe.com\"],\n    frameSrc: [\"'self'\", \"https://js.stripe.com\", \"https://*.js.stripe.com\", \"https://hooks.stripe.com\"],\n    connectSrc: [\"'self'\", \"https://api.stripe.com\", \"https://checkout.stripe.com\", \"https://errors.stripe.com\"],\n    imgSrc: [\"'self'\", \"data:\", \"https://*.stripe.com\"]\n  }\n}));",
+        "language": "javascript"
+      },
+      {
+        "stepNumber": 3,
+        "title": "Never Call api.stripe.com With Secret Keys From Browser JS",
+        "details": "If Chrome reports a CORS error calling api.stripe.com with sk_live_, move that API request immediately to your backend server and rotate the leaked secret key.",
+        "commandOrSnippet": "// Browser calls YOUR backend, NEVER api.stripe.com directly with sk_:\nconst { clientSecret } = await fetch('/api/create-payment-intent', { method: 'POST' }).then(r => r.json());",
+        "language": "javascript"
+      },
+      {
+        "stepNumber": 4,
+        "title": "Test CSP Violations Live in Chrome DevTools Console",
+        "details": "Check your live checkout page headers via curl and open DevTools > Console to confirm zero 'Refused to frame' or 'Refused to connect' errors remain—including during 3DS bank modal tests.",
+        "commandOrSnippet": "curl -sI https://www.example.com/checkout | grep -i content-security-policy",
+        "language": "bash"
+      }
+    ],
+    "preventionTips": [
+      "Always load Stripe.js directly from https://js.stripe.com/v3/—never self-host or bundle the script locally (PCI requirement).",
+      "Keep 3DS test cards in your QA checklist so hooks.stripe.com frame-src rules get verified before release.",
+      "Do not allow browser scripts to import server-only Stripe SDK modules."
+    ],
+    "faqs": [
+      {
+        "question": "Why does Stripe Elements render a blank white box instead of card inputs?",
+        "answer": "Most commonly a strict CSP frame-src rule blocked Stripe's isolated iframe from https://js.stripe.com, or an ad blocker interfered with m.stripe.network."
+      },
+      {
+        "question": "Is including https://js.stripe.com in CSP safe for PCI DSS?",
+        "answer": "Yes. Allowing Stripe's official domains is required by Stripe's integration guide and keeps card data fully isolated inside Stripe's PCI Level 1 iframe."
+      }
+    ],
+    "relatedSlugs": [
+      "invalid-api-key-401",
+      "authentication-required-3ds",
+      "setup-intent-authentication-failure"
+    ],
+    "lastUpdated": "2026-12-19"
+  },
+  {
+    "slug": "setup-intent-authentication-failure",
+    "platform": "stripe",
+    "errorCode": "setup_intent_authentication_failure",
+    "title": "Stripe SetupIntent Authentication Failure Fix Guide",
+    "metaTitle": "Stripe SetupIntent Auth Failure Fix — Save Card",
+    "metaDescription": "Fix Stripe setup_intent_authentication_failure when saving cards for future billing. Handle 3DS failures, reset SetupIntents, and update UX.",
+    "severity": "High",
+    "affectedVersions": [
+      "Stripe SetupIntents API 2024–2026",
+      "Stripe.js / PaymentElement",
+      "Free Trials & Usage-Based Billing"
+    ],
+    "rawErrorSignature": "{\n  \"error\": {\n    \"code\": \"setup_intent_authentication_failure\",\n    \"message\": \"We are unable to authenticate your payment method. Please choose a different payment method and try again.\",\n    \"type\": \"card_error\"\n  }\n}",
+    "rootCause": "The customer canceled or failed the 3D Secure (SCA) challenge while saving a card via SetupIntent for a free trial or recurring billing, the bank rejected off-session saving, or the SetupIntent's PaymentMethod was left in requires_payment_method.",
+    "quickFixSummary": "Display a clear retry message inside your save-card form, allow reusing the same SetupIntent client_secret with a new card, verify return_url redirect handling, and listen for setup_intent.setup_failed webhooks.",
+    "fixSteps": [
+      {
+        "stepNumber": 1,
+        "title": "Handle confirmSetup() Failures Without Losing User Form State",
+        "details": "When stripe.confirmSetup() fails authentication, the SetupIntent reverts to requires_payment_method so the buyer can immediately try a different card using the exact same clientSecret.",
+        "commandOrSnippet": "const { error } = await stripe.confirmSetup({\n  elements,\n  confirmParams: {\n    return_url: 'https://www.example.com/billing/card-saved'\n  }\n});\nif (error) {\n  if (error.code === 'setup_intent_authentication_failure') {\n    showMessage('Bank authentication failed or was canceled. Please retry or choose another card.');\n  } else {\n    showMessage(error.message);\n  }\n}",
+        "language": "javascript"
+      },
+      {
+        "stepNumber": 2,
+        "title": "Verify Customer Attachment & usage: 'off_session'",
+        "details": "Always pass an existing customer ID and usage: 'off_session' when creating the SetupIntent so Stripe runs the proper bank mandate checks for future automated renewals.",
+        "commandOrSnippet": "const si = await stripe.setupIntents.create({\n  customer: customerId,\n  usage: 'off_session',\n  automatic_payment_methods: { enabled: true }\n});",
+        "language": "javascript"
+      },
+      {
+        "stepNumber": 3,
+        "title": "Check Status on return_url After 3DS Redirects",
+        "details": "After mobile banking app redirects, retrieve the SetupIntent client-side using setup_intent_client_secret from query params and inspect setupIntent.status === 'succeeded' before activating the trial.",
+        "commandOrSnippet": "const clientSecret = new URLSearchParams(window.location.search).get('setup_intent_client_secret');\nconst { setupIntent } = await stripe.retrieveSetupIntent(clientSecret);\nif (setupIntent?.status === 'succeeded') {\n  markCardVerified();\n}",
+        "language": "javascript"
+      },
+      {
+        "stepNumber": 4,
+        "title": "Listen to setup_intent.setup_failed Webhooks",
+        "details": "Log last_setup_error details from setup_intent.setup_failed events to spot regional banks blocking free-trial card saving and offer alternate methods (PayPal, SEPA, Link).",
+        "commandOrSnippet": "case 'setup_intent.setup_failed': {\n  const si = event.data.object;\n  console.warn('Setup failed:', si.id, si.last_setup_error?.code, si.last_setup_error?.message);\n  break;\n}",
+        "language": "javascript"
+      }
+    ],
+    "preventionTips": [
+      "Provide a clean fallback button letting users save a card via Stripe Customer Portal if custom inline forms hit browser pop-up blockers.",
+      "Do not activate paid trials until setup_intent.succeeded webhook confirms valid payment method attachment.",
+      "Test SetupIntent 3DS failure flows using Stripe's test card pm_card_authenticationRequired."
+    ],
+    "faqs": [
+      {
+        "question": "Do I need to create a brand-new SetupIntent if authentication fails once?",
+        "answer": "No. When authentication fails, the existing SetupIntent transitions back to requires_payment_method and accepts a fresh confirmation attempt with a new card."
+      },
+      {
+        "question": "Why does SetupIntent fail on some prepaid or debit cards?",
+        "answer": "Certain prepaid cards or strict bank rules block zero-amount future-usage authorizations, triggering setup_intent_authentication_failure."
+      }
+    ],
+    "relatedSlugs": [
+      "authentication-required-3ds",
+      "no-such-customer-resource-missing",
+      "invalid-cors-request-stripe-js"
+    ],
+    "lastUpdated": "2026-12-19"
   }
 ]
