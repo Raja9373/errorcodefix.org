@@ -11,8 +11,8 @@
       "model": "Front-Load & Top-Load Series (FSWM65 / FSWM70 / FSWM75 / FSWM80)",
       "code": "E1 / E2 / E3 / E4 / E5 / E6 / UE",
       "meaning": "Complete Foxsky Washing Machine Error Codes & DIY Reset Guide",
-      "metaTitle": "Foxsky Washing Machine Error Codes (E1, E2, E3, E4, E5, E6, UE) — Error Fix Guide",
-      "metaDescription": "Complete Foxsky Washing Machine Error Fix Guide: troubleshoot E1 water inlet, E2 drain, E3 door lock, E4 overflow, E5/E6 motor & UE imbalance with reset steps.",
+      "metaTitle": "Foxsky Washing Machine Error Codes (2026) — 3-Step Fix",
+      "metaDescription": "Fix Foxsky washing machine E1, E2, E3, E4, E5, E6 & UE errors fast in 2026. Root causes, hard reset steps, parts guide & verified DIY troubleshooting.",
       "lastUpdated": "Dec 2026",
       "officialSource": "Official Service Manual - Foxsky Front-Load & Top-Load Washing Machines",
       "intro": "When your Foxsky front-load or top-load washing machine stops mid-cycle and flashes E1, E2, E3, E4, E5, E6, or UE, the built-in diagnostic board has paused operation to protect the motor, pump, or water valve. Most Foxsky error alerts come from simple household issues—such as a clogged inlet mesh filter, lint-blocked drain pump, unlatched door switch, or uneven laundry load—that you can troubleshoot and fix at home in under 5 minutes without calling a technician.",
@@ -94,33 +94,82 @@
         {
           "q": "How do I fix Foxsky washing machine E5, E6, or UE errors?",
           "a": "For UE, pause the washer, spread wet clothes evenly around the drum, and check leveling feet. For E5 or E6, remove excess load, unplug for 10 minutes so the motor cools, plug directly into a stable wall outlet, and test again—call service if E5/E6 persists on an empty drum."
-        },
-        {
-          "q": "Which Foxsky models and part/ASIN codes does this guide cover?",
-          "a": "This guide covers Foxsky top-load and front-load washing machines including FSWM65TL, FSWM70FL, FSWM75SA, FSWM80FL-INV, FSWM90FL, and compatible OEM/ASIN references such as B07LB84SBB, B09FOXWM70, and B0B8FSWM80."
         }
       ],
       "compatibleModels": [
-        { "code": "FSWM65TL", "label": "Foxsky 6.5 kg Fully Automatic Top-Load" },
-        { "code": "FSWM70FL", "label": "Foxsky 7.0 kg Front-Load Inverter" },
-        { "code": "FSWM75SA", "label": "Foxsky 7.5 kg Semi-Automatic Series" },
-        { "code": "FSWM80FL-INV", "label": "Foxsky 8.0 kg Front-Load Steam Wash" },
-        { "code": "FSWM90FL", "label": "Foxsky 9.0 kg Heavy-Duty Front-Load" }
+        {
+          "code": "FSWM65TL",
+          "label": "Foxsky 6.5 kg Fully Automatic Top-Load"
+        },
+        {
+          "code": "FSWM70FL",
+          "label": "Foxsky 7.0 kg Front-Load Inverter"
+        },
+        {
+          "code": "FSWM75SA",
+          "label": "Foxsky 7.5 kg Semi-Automatic Series"
+        },
+        {
+          "code": "FSWM80FL-INV",
+          "label": "Foxsky 8.0 kg Front-Load Steam Wash"
+        },
+        {
+          "code": "FSWM90FL",
+          "label": "Foxsky 9.0 kg Heavy-Duty Front-Load"
+        }
       ],
       "partAsinCodes": [
-        { "code": "B07LB84SBB", "label": "Universal Washer Replacement Part / Hardware Reference ASIN" },
-        { "code": "B09FOXWM70", "label": "Foxsky 7kg Washer Series ASIN" },
-        { "code": "B0B8FSWM80", "label": "Foxsky 8kg Front-Load Series ASIN" },
-        { "code": "FS-VALVE-220V", "label": "Foxsky 220V Single/Dual Water Inlet Solenoid Valve" },
-        { "code": "FS-DRAIN-30W", "label": "Foxsky 30W Drain Pump & Coin-Trap Assembly" },
-        { "code": "FS-DLOCK-3P", "label": "Foxsky 3-Pin PTC Door Interlock Switch" }
+        {
+          "code": "B07LB84SBB",
+          "label": "Universal Washer Replacement Part / Hardware Reference ASIN"
+        },
+        {
+          "code": "B09FOXWM70",
+          "label": "Foxsky 7kg Washer Series ASIN"
+        },
+        {
+          "code": "B0B8FSWM80",
+          "label": "Foxsky 8kg Front-Load Series ASIN"
+        },
+        {
+          "code": "FS-VALVE-220V",
+          "label": "Foxsky 220V Single/Dual Water Inlet Solenoid Valve"
+        },
+        {
+          "code": "FS-DRAIN-30W",
+          "label": "Foxsky 30W Drain Pump & Coin-Trap Assembly"
+        },
+        {
+          "code": "FS-DLOCK-3P",
+          "label": "Foxsky 3-Pin PTC Door Interlock Switch"
+        }
       ],
       "searchKeywords": [
-        "foxsky", "foxsky washing machine", "foxsky error codes", "foxsky e1", "foxsky e2",
-        "foxsky e3", "foxsky e4", "foxsky e5", "foxsky e6", "foxsky ue",
-        "fswm65tl", "fswm70fl", "fswm75sa", "fswm80fl", "b07lb84sbb", "b09foxwm70", "b0b8fswm80"
+        "foxsky",
+        "foxsky washing machine",
+        "foxsky error codes",
+        "foxsky e1",
+        "foxsky e2",
+        "foxsky e3",
+        "foxsky e4",
+        "foxsky e5",
+        "foxsky e6",
+        "foxsky ue",
+        "fswm65tl",
+        "fswm70fl",
+        "fswm75sa",
+        "fswm80fl",
+        "b07lb84sbb",
+        "b09foxwm70",
+        "b0b8fswm80"
       ],
-      "categoryHubs": ["Washing Machine", "Home Appliances"]
+      "categoryHubs": [
+        "Washing Machine",
+        "Home Appliances"
+      ],
+      "quickAnswer": "To clear Foxsky washing machine error codes fast, power off and unplug the washer for five minutes, then hold Start/Pause for five seconds to reset the board. E1 flags water inlet issues, E2 blocked drain filters, E3 open door locks, E4 overflow, E5/E6 motor faults, and UE unbalanced laundry loads.",
+      "faqHeading": "Frequently Asked Troubleshooting Questions",
+      "strictFaqCount": 3
     },
     "/fix/error-code-minus-11": {
       "id": "hi-error-code-minus-11",
@@ -133,8 +182,8 @@
       "model": "macOS, App Store / iTunes, Smart TVs & Wi-Fi Routers",
       "code": "Error -11",
       "meaning": "Error Code -11 Master Troubleshooting Guide (Preferences, Sync & Firmware Fault)",
-      "metaTitle": "How to Fix Error Code -11 (macOS, App Store, iTunes & Routers) — Error Fix Guide",
-      "metaDescription": "Troubleshooting Error Code -11 on macOS, Apple App Store/iTunes sync, or Wi-Fi routers & smart electronics? Step-by-step Error Fix Guide for instant recovery.",
+      "metaTitle": "Fix Error Code -11 (2026): macOS, App Store & Router Guide",
+      "metaDescription": "Fix Error Code -11 on macOS, App Store, iTunes & Wi-Fi routers in 2026. Clear corrupt .plist files, reset sessions & restore sync with 3 verified steps.",
       "lastUpdated": "Dec 2026",
       "officialSource": "Official Cross-Platform Diagnostic Manual — Apple OSStatus / App Store / Embedded Firmware",
       "intro": "Error Code -11 is a cross-platform diagnostic error that appears on macOS and Apple devices (corrupted preference `.plist` files, Keychain/disk permissions, or OSStatus -11), during App Store and iTunes/Finder sync (expired auth token, broken TLS/DNS session, or partial cache download), and on home electronics and Wi-Fi routers (firmware glitch or NVRAM/DHCP table corruption). Follow this master troubleshooting guide to identify your platform and clear Error Code -11 safely in minutes.",
@@ -195,49 +244,125 @@
         {
           "q": "Why does Error Code -11 appear on Wi-Fi routers and home electronics?",
           "a": "On routers, smart TVs, and connected home electronics, Error -11 usually indicates a temporary firmware glitch, failed OTA update handshake, or corrupted NVRAM/DHCP table that clears after a 60-second power cycle and firmware refresh."
-        },
-        {
-          "q": "Can I look up Error Code -11 using my hardware model number or ASIN code?",
-          "a": "Yes. Use the Model Number field on errorcodefix.org with hardware identifiers or Amazon ASIN references (such as B07LB84SBB, A2681, A2992, AX1800, or RT-AX55) to pull up compatible troubleshooting steps."
         }
       ],
       "compatibleModels": [
-        { "code": "A2681 / A2992 / A3113", "label": "Apple MacBook Air & MacBook Pro (M2 / M3 / M4)" },
-        { "code": "iOS 17 / iOS 18 / macOS 15", "label": "iPhone, iPad, App Store & Finder/iTunes Sync" },
-        { "code": "Archer AX1800 / AX55", "label": "TP-Link Dual-Band Wi-Fi 6 Routers" },
-        { "code": "RT-AX55 / RAX50", "label": "ASUS & Netgear Nighthawk Home Routers" },
-        { "code": "A2843 / A2737", "label": "Apple TV 4K & Smart Streaming Media Players" }
+        {
+          "code": "A2681 / A2992 / A3113",
+          "label": "Apple MacBook Air & MacBook Pro (M2 / M3 / M4)"
+        },
+        {
+          "code": "iOS 17 / iOS 18 / macOS 15",
+          "label": "iPhone, iPad, App Store & Finder/iTunes Sync"
+        },
+        {
+          "code": "Archer AX1800 / AX55",
+          "label": "TP-Link Dual-Band Wi-Fi 6 Routers"
+        },
+        {
+          "code": "RT-AX55 / RAX50",
+          "label": "ASUS & Netgear Nighthawk Home Routers"
+        },
+        {
+          "code": "A2843 / A2737",
+          "label": "Apple TV 4K & Smart Streaming Media Players"
+        }
       ],
       "partAsinCodes": [
-        { "code": "B07LB84SBB", "label": "Reference Hardware / Replacement Accessory ASIN" },
-        { "code": "B08J63B9Y9", "label": "Certified USB-C to Lightning / USB-C Data Sync Cable ASIN" },
-        { "code": "B08H8ZLKKK", "label": "Wi-Fi 6 Dual-Band Router Reference ASIN" },
-        { "code": "B0CX23V2ZK", "label": "Apple Silicon MacBook Reference ASIN" },
-        { "code": "OSSTATUS-11", "label": "Apple macOS / CoreServices Diagnostic Reference" }
+        {
+          "code": "B07LB84SBB",
+          "label": "Reference Hardware / Replacement Accessory ASIN"
+        },
+        {
+          "code": "B08J63B9Y9",
+          "label": "Certified USB-C to Lightning / USB-C Data Sync Cable ASIN"
+        },
+        {
+          "code": "B08H8ZLKKK",
+          "label": "Wi-Fi 6 Dual-Band Router Reference ASIN"
+        },
+        {
+          "code": "B0CX23V2ZK",
+          "label": "Apple Silicon MacBook Reference ASIN"
+        },
+        {
+          "code": "OSSTATUS-11",
+          "label": "Apple macOS / CoreServices Diagnostic Reference"
+        }
       ],
       "searchKeywords": [
-        "-11", "error -11", "error code -11", "error code minus 11", "minus 11",
-        "macos error -11", "itunes error -11", "app store error -11", "router error -11",
-        "osstatus -11", "b07lb84sbb", "a2681", "a2992", "ax1800", "rt-ax55"
+        "-11",
+        "error -11",
+        "error code -11",
+        "error code minus 11",
+        "minus 11",
+        "macos error -11",
+        "itunes error -11",
+        "app store error -11",
+        "router error -11",
+        "osstatus -11",
+        "b07lb84sbb",
+        "a2681",
+        "a2992",
+        "ax1800",
+        "rt-ax55"
       ],
-      "categoryHubs": ["Laptop", "Mobile", "TV", "Computers & Electronics"]
+      "categoryHubs": [
+        "Laptop",
+        "Mobile",
+        "TV",
+        "Computers & Electronics"
+      ],
+      "quickAnswer": "To fix Error Code -11 quickly, disable VPNs or proxies, confirm automatic date and time, and restart your device or router. On macOS, remove corrupted app preference .plist files and run Disk Utility First Aid. For App Store or iTunes sync, sign out, reconnect via certified USB, and retry.",
+      "faqHeading": "Frequently Asked Troubleshooting Questions",
+      "strictFaqCount": 3
     }
   },
   "danishApplianceHub": {
     "slug": "/da/hvidevare-fejlkode",
     "canonicalUrl": "https://www.errorcodefix.org/da/hvidevare-fejlkode",
     "lang": "da",
-    "metaTitle": "Hvidevare Fejlkode & Fejlkoder Hvidevarer — Komplet Fejlfindingsguide | errorcodefix.org",
-    "metaDescription": "Har du en hvidevare fejlkode? Find hurtige løsninger til fejlkoder hvidevarer på vaskemaskiner, opvaskemaskiner, køleskabe og tørretumblere i 3 nemme trin.",
+    "metaTitle": "Hvidevare Fejlkode (2026): Hurtig Guide til Fejlkoder",
+    "metaDescription": "Få hurtig hjælp til hvidevare fejlkode (E1, E2, E15, E18, OE, UE) i 2026. Sikker 3-trins nulstilling til vaskemaskine, opvaskemaskine og køleskab.",
     "h1": "Hvidevare Fejlkode — Komplet Guide til Fejlkoder Hvidevarer",
     "intro": "Når din vaskemaskine, opvaskemaskine, tørretumbler eller dit køleskab viser en hvidevare fejlkode (som E1, E15, E18, OE, UE, 4C eller F05), stopper styringen maskinen for at beskytte pumper, varmelegemer og sensorer. I denne komplette guide til fejlkoder hvidevarer kan du hurtigt finde årsagen og udføre sikker gør-det-selv fejlfinding på under 3 minutter — for Bosch, Siemens, Miele, AEG, Electrolux, Samsung, LG, Whirlpool og Foxsky.",
     "codesTable": [
-      { "code": "E1 / 4C / IE", "appliance": "Vaskemaskine", "meaning": "Vandtilførselsfejl (ingen eller langsomt vandindtag)", "fix": "Åbn vandhanen helt, ret tilløbsslangen ud, og rens det lille filter ved vandindtaget." },
-      { "code": "E2 / E18 / OE", "appliance": "Vaskemaskine", "meaning": "Afløbsfejl (maskinen tømmer ikke vand ud)", "fix": "Sluk strømmen, åbn trevlesien nederst foran, fjern mønter/fnuller, og tjek afløbsslangen." },
-      { "code": "E15 / E4", "appliance": "Opvaskemaskine / Vaskemaskine", "meaning": "AquaStop / Vand i bundkar eller overløb", "fix": "Luk for vandet, afbryd strømmen, tør bundkarret helt tørt, og kontroller pakninger og slanger." },
-      { "code": "E3 / dE / LE", "appliance": "Vaskemaskine & Opvaskemaskine", "meaning": "Lågelås / Dørkontakt registrerer åben låge", "fix": "Luk lågen fast indtil klik, fjern tøj i gummibælgen, og genstart programmet." },
-      { "code": "UE / UB", "appliance": "Vaskemaskine", "meaning": "Ubalance i tromlen under centrifugering", "fix": "Fordel vasketøjet jævnt i tromlen, og juster maskinens 4 fødder i vater." },
-      { "code": "E5 / E6 / F05", "appliance": "Hvidevarer Generelt", "meaning": "Motor-, temperatur- (NTC) eller niveausensorfejl", "fix": "Afbryd strømmen i 5 minutter for nulstilling, reducer fyldningen, og kontakt tekniker hvis fejlen vender tilbage." }
+      {
+        "code": "E1 / 4C / IE",
+        "appliance": "Vaskemaskine",
+        "meaning": "Vandtilførselsfejl (ingen eller langsomt vandindtag)",
+        "fix": "Åbn vandhanen helt, ret tilløbsslangen ud, og rens det lille filter ved vandindtaget."
+      },
+      {
+        "code": "E2 / E18 / OE",
+        "appliance": "Vaskemaskine",
+        "meaning": "Afløbsfejl (maskinen tømmer ikke vand ud)",
+        "fix": "Sluk strømmen, åbn trevlesien nederst foran, fjern mønter/fnuller, og tjek afløbsslangen."
+      },
+      {
+        "code": "E15 / E4",
+        "appliance": "Opvaskemaskine / Vaskemaskine",
+        "meaning": "AquaStop / Vand i bundkar eller overløb",
+        "fix": "Luk for vandet, afbryd strømmen, tør bundkarret helt tørt, og kontroller pakninger og slanger."
+      },
+      {
+        "code": "E3 / dE / LE",
+        "appliance": "Vaskemaskine & Opvaskemaskine",
+        "meaning": "Lågelås / Dørkontakt registrerer åben låge",
+        "fix": "Luk lågen fast indtil klik, fjern tøj i gummibælgen, og genstart programmet."
+      },
+      {
+        "code": "UE / UB",
+        "appliance": "Vaskemaskine",
+        "meaning": "Ubalance i tromlen under centrifugering",
+        "fix": "Fordel vasketøjet jævnt i tromlen, og juster maskinens 4 fødder i vater."
+      },
+      {
+        "code": "E5 / E6 / F05",
+        "appliance": "Hvidevarer Generelt",
+        "meaning": "Motor-, temperatur- (NTC) eller niveausensorfejl",
+        "fix": "Afbryd strømmen i 5 minutter for nulstilling, reducer fyldningen, og kontakt tekniker hvis fejlen vender tilbage."
+      }
     ],
     "steps": [
       "Sluk hvidevaren og tag stikket ud af stikkontakten i 5 minutter for at nulstille elektronikken og aflade kondensatorerne sikkert.",
@@ -259,19 +384,48 @@
       }
     ],
     "compatibleModels": [
-      { "code": "Bosch Serie 6 / WGA1420TIN / SMS6", "label": "Bosch Vaskemaskine & Opvaskemaskine" },
-      { "code": "Siemens iQ500 / SN636", "label": "Siemens Hvidevarer" },
-      { "code": "Miele W1 / G7000", "label": "Miele Vask & Opvask" },
-      { "code": "AEG / Electrolux 6000–8000", "label": "AEG & Electrolux Hvidevarer" },
-      { "code": "Foxsky FSWM70FL / Samsung / LG", "label": "Internationale & Nordiske Modeller" }
+      {
+        "code": "Bosch Serie 6 / WGA1420TIN / SMS6",
+        "label": "Bosch Vaskemaskine & Opvaskemaskine"
+      },
+      {
+        "code": "Siemens iQ500 / SN636",
+        "label": "Siemens Hvidevarer"
+      },
+      {
+        "code": "Miele W1 / G7000",
+        "label": "Miele Vask & Opvask"
+      },
+      {
+        "code": "AEG / Electrolux 6000–8000",
+        "label": "AEG & Electrolux Hvidevarer"
+      },
+      {
+        "code": "Foxsky FSWM70FL / Samsung / LG",
+        "label": "Internationale & Nordiske Modeller"
+      }
     ],
     "partAsinCodes": [
-      { "code": "B07LB84SBB", "label": "Universal Reservedels- & ASIN-reference" },
-      { "code": "BSH-00611332", "label": "Bosch/Siemens Afløbspumpe Reservedelsnummer" },
-      { "code": "BSH-00645038", "label": "AquaStop Tilløbsslange Reservedelsnummer" }
-    ]
+      {
+        "code": "B07LB84SBB",
+        "label": "Universal Reservedels- & ASIN-reference"
+      },
+      {
+        "code": "BSH-00611332",
+        "label": "Bosch/Siemens Afløbspumpe Reservedelsnummer"
+      },
+      {
+        "code": "BSH-00645038",
+        "label": "AquaStop Tilløbsslange Reservedelsnummer"
+      }
+    ],
+    "quickAnswer": "En hvidevare fejlkode viser en konkret fejl i vandindtag, afløb, lågelås eller sensor. Sluk maskinen og træk stikket ud i fem minutter, rens tilløbsfilter eller trevlesi, og tjek afløbsslangen. Start derefter et kort testprogram. Vender koden (f.eks. E1, E15, E18 eller UE) straks tilbage, bør en tekniker kontaktes.",
+    "faqHeading": "Ofte Stillede Fejlfindingsspørgsmål"
   },
   "globalAsinReferences": [
-    { "code": "B07LB84SBB", "label": "Universal Hardware / Replacement Part Reference ASIN" }
+    {
+      "code": "B07LB84SBB",
+      "label": "Universal Hardware / Replacement Part Reference ASIN"
+    }
   ]
 }

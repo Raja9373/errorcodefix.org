@@ -604,9 +604,13 @@ function applySeoShell(baseHtml, { lang, metaTitle, metaDescription, canonicalUr
     out = injectRobotsMeta(out, robotsContent);
   }
   if (schemaJson) {
+    out = out.replace(/<script id="homeFaqSchema" type="application\/ld\+json">[\s\S]*?<\/script>/i, "");
     out = out.replace("</head>", `${hreflangExtra || ""}<script id="dynamicFixSchema" type="application/ld+json">${schemaJson}</script></head>`);
   } else if (hreflangExtra) {
+    out = out.replace(/<script id="homeFaqSchema" type="application\/ld\+json">[\s\S]*?<\/script>/i, "");
     out = out.replace("</head>", `${hreflangExtra}</head>`);
+  } else {
+    out = out.replace(/<script id="homeFaqSchema" type="application\/ld\+json">[\s\S]*?<\/script>/i, "");
   }
 
   out = out.replace(/<h1 id="i18nHeroTitle"([^>]*)>([\s\S]*?)<\/h1>/i, `<h2 id="i18nHeroTitle"$1>$2</h2>`);
@@ -630,15 +634,24 @@ function renderCuratedGuideHtml(baseHtml, guide, robotsContent) {
   const brandShort = guide.slug === "/fix/error-code-minus-11" ? "Apple / Router" : guide.brand;
   const groupShort = guide.slug === "/fix/error-code-minus-11" ? "macOS & Wi-Fi" : guide.group;
   const codeShort = guide.slug === "/fix/foxsky-washing-machine-error-codes" ? "E1–UE" : (guide.slug === "/fix/error-code-minus-11" ? "-11" : guide.code);
-  const metaTitle = buildFixTitle({ brand: brandShort, group: groupShort, code: codeShort });
-  const metaDescription = buildMetaDesc145to155({
+  const metaTitle = guide.metaTitle || buildFixTitle({ brand: brandShort, group: groupShort, code: codeShort });
+  const metaDescription = guide.metaDescription || buildMetaDesc145to155({
     brand: brandShort,
     group: groupShort,
     code: codeShort,
     meaning: guide.meaning
   });
-  const faqs = buildFourFaqs({ ...guide, brand: brandShort, group: groupShort, code: codeShort });
+  const faqs = guide.strictFaqCount && Array.isArray(guide.faqs) && guide.faqs.length
+    ? guide.faqs.slice(0, guide.strictFaqCount)
+    : buildFourFaqs({ ...guide, brand: brandShort, group: groupShort, code: codeShort });
+  const faqHeading = guide.faqHeading || `Frequently Asked Questions (${faqs.length})`;
   const partsTools = buildPartsAndToolsList({ ...guide, cat: detectHubCategory(brandShort, groupShort, guide.slug) });
+  const quickAnswerHtml = guide.quickAnswer
+    ? `<div class="quick-answer-box" role="region" aria-label="Quick Answer">
+      <div class="quick-answer-label">Quick Answer</div>
+      <p class="quick-answer-text">${escapeHtml(guide.quickAnswer)}</p>
+    </div>`
+    : "";
 
   const schemaJson = JSON.stringify({
     "@context": "https://schema.org",
@@ -689,6 +702,7 @@ function renderCuratedGuideHtml(baseHtml, guide, robotsContent) {
       <a href="/" style="color:var(--navy-deep); font-weight:700; text-decoration:none;" onclick="event.preventDefault(); closeRoyalModal();">Home</a> &rsaquo; <span>${escapeHtml(brandShort)} ${escapeHtml(codeShort)} Fix</span>
     </nav>
     <h1 class="fix-h1">${escapeHtml(metaTitle)}</h1>
+    ${quickAnswerHtml}
     <div class="fix-last-updated-bar">
       <span><strong>Last Updated:</strong> <time id="fixLastUpdatedDate">${escapeHtml(guide.lastUpdated || "Dec 2026")}</time></span>
       <span><span class="badge-verified">Verified Official Manual Fix</span></span>
@@ -720,7 +734,7 @@ function renderCuratedGuideHtml(baseHtml, guide, robotsContent) {
       <ul class="fix-avoid-list">${guide.avoidTips.map(t => `<li>${escapeHtml(t)}</li>`).join("")}</ul>
     </div>
     <div class="fix-content-card">
-      <h2 class="fix-section-h2">Frequently Asked Questions (${faqs.length})</h2>
+      <h2 class="fix-section-h2">${escapeHtml(faqHeading)}</h2>
       <div class="fix-faq-list">${faqs.map(f => `<div class="fix-faq-item"><div class="fix-faq-q">${escapeHtml(f.q)}</div><div class="fix-faq-a">${escapeHtml(f.a)}</div></div>`).join("")}</div>
     </div>
     ${buildSafetyDisclaimerHtml()}
@@ -746,8 +760,8 @@ function renderCuratedCatalogEntryHtml(baseHtml, entry, robotsContent) {
   const model = entry.model || `${brand} ${group} Series`;
   const code = entry.code || "Error";
   const meaning = entry.meaning || `${code} Diagnostic Fault`;
-  const metaTitle = buildFixTitle({ brand, group, code });
-  const metaDescription = buildMetaDesc145to155({ brand, group, code, meaning });
+  const metaTitle = entry.metaTitle || buildFixTitle({ brand, group, code });
+  const metaDescription = entry.metaDescription || buildMetaDesc145to155({ brand, group, code, meaning });
 
   const causes = Array.isArray(entry.causes) && entry.causes.length
     ? entry.causes
@@ -765,7 +779,16 @@ function renderCuratedCatalogEntryHtml(baseHtml, entry, robotsContent) {
         `Restore power directly to a grounded wall socket and run a short confirmation cycle to verify ${code} stays cleared.`
       ];
   const partsTools = buildPartsAndToolsList(entry);
-  const faqs = buildFourFaqs(entry);
+  const faqs = entry.strictFaqCount && Array.isArray(entry.faqs) && entry.faqs.length
+    ? entry.faqs.slice(0, entry.strictFaqCount)
+    : buildFourFaqs(entry);
+  const faqHeading = entry.faqHeading || `Frequently Asked Questions (${faqs.length})`;
+  const quickAnswerHtml = entry.quickAnswer
+    ? `<div class="quick-answer-box" role="region" aria-label="Quick Answer">
+      <div class="quick-answer-label">Quick Answer</div>
+      <p class="quick-answer-text">${escapeHtml(entry.quickAnswer)}</p>
+    </div>`
+    : "";
   const stillNotFixed = entry.stillNotFixed || `Call a certified ${brand} service technician if error code ${code} immediately returns after completing all three steps or if breakers trip.`;
   const step3Check = entry.step3Check || `Run a 5-minute confirmation cycle under normal operating load and verify error code ${code} stays off the display.`;
 
@@ -797,6 +820,7 @@ function renderCuratedCatalogEntryHtml(baseHtml, entry, robotsContent) {
       <a href="/" style="color:var(--navy-deep); font-weight:700; text-decoration:none;" onclick="event.preventDefault(); closeRoyalModal();">Home</a> &rsaquo; <span>${escapeHtml(brand)} ${escapeHtml(group)} ${escapeHtml(code)}</span>
     </nav>
     <h1 class="fix-h1">${escapeHtml(metaTitle)}</h1>
+    ${quickAnswerHtml}
     <div class="fix-last-updated-bar">
       <span><strong>Last Updated:</strong> <time id="fixLastUpdatedDate">Dec 2026</time></span>
       <span><span class="badge-verified">Verified Official Manual Fix</span></span>
@@ -834,7 +858,7 @@ function renderCuratedCatalogEntryHtml(baseHtml, entry, robotsContent) {
       <p style="margin-bottom:6px;">${escapeHtml(stillNotFixed)}</p>
     </div>
     <div class="fix-content-card">
-      <h2 class="fix-section-h2">Frequently Asked Questions (${faqs.length})</h2>
+      <h2 class="fix-section-h2">${escapeHtml(faqHeading)}</h2>
       <div class="fix-faq-list">${faqs.map(f => `<div class="fix-faq-item"><div class="fix-faq-q">${escapeHtml(f.q)}</div><div class="fix-faq-a">${escapeHtml(f.a)}</div></div>`).join("")}</div>
     </div>
     ${buildSafetyDisclaimerHtml()}
@@ -881,8 +905,16 @@ function renderDanishHubHtml(baseHtml, hub, reqPath, robotsContent) {
 
   const modalTitleHtml = `<span translate="no" class="error-code-tag notranslate">DA</span> Hvidevare Fejlkode &amp; Fejlkoder Hvidevarer`;
 
+  const quickAnswerHtml = hub.quickAnswer
+    ? `<div class="quick-answer-box" role="region" aria-label="Hurtigt svar">
+      <div class="quick-answer-label">Hurtigt svar</div>
+      <p class="quick-answer-text">${escapeHtml(hub.quickAnswer)}</p>
+    </div>`
+    : "";
+  const faqHeading = hub.faqHeading || "Ofte Stillede Spørgsmål om Hvidevare Fejlkode";
   const fixBodyHtml = `<div style="max-width:1000px; margin:0 auto;" lang="da">
     <h1 class="fix-h1">${escapeHtml(hub.h1)}</h1>
+    ${quickAnswerHtml}
     <div class="fix-last-updated-bar">
       <span><strong>Sidst opdateret:</strong> <time id="fixLastUpdatedDate">Dec 2026</time></span>
       <span><span class="badge-verified">Verificeret Fejlfindingsguide</span></span>
@@ -909,7 +941,7 @@ function renderDanishHubHtml(baseHtml, hub, reqPath, robotsContent) {
     </div>
     ${buildCompatibleModelAsinHtml("Hvidevarer", "Hvidevare", "Bosch / Siemens / Miele / Foxsky", hub.compatibleModels, hub.partAsinCodes, "Kompatible Modelnumre & Reservedels-/ASIN-koder")}
     <div class="fix-content-card">
-      <h2 class="fix-section-h2">Ofte Stillede Spørgsmål om Hvidevare Fejlkode</h2>
+      <h2 class="fix-section-h2">${escapeHtml(faqHeading)}</h2>
       <div class="fix-faq-list">${hub.faqs.map(f => `<div class="fix-faq-item"><div class="fix-faq-q">${escapeHtml(f.q)}</div><div class="fix-faq-a">${escapeHtml(f.a)}</div></div>`).join("")}</div>
     </div>
     ${buildSafetyDisclaimerHtml()}
