@@ -1,0 +1,201 @@
+[
+  {
+    "slug": "data-corruption-check-data",
+    "platform": "sage",
+    "errorCode": "CHECK_DATA_ERRORS",
+    "title": "Sage 50 Data Corruption / Check Data Errors Found",
+    "metaTitle": "Fix Sage 50 Data Corruption / Check Data Errors",
+    "metaDescription": "Fix Sage 50 Check Data errors and warnings by taking a backup, running Fix Data safely, checking Reindex/Compress, or restoring the last clean backup.",
+    "severity": "Critical",
+    "affectedVersions": [
+      "Sage 50 Accounts (UK / US / Canada)",
+      "Sage 50 Data Service & Local/Network Shares"
+    ],
+    "rawErrorSignature": "Check Data results: X errors found, Y warnings found in your accounts data.\nExamples: 'Split total differs from header total' / 'Unallocated transaction mismatch' / 'Corrupt index file'.",
+    "rootCause": "Sage 50 data files become corrupted when a workstation crashes or loses network/Wi-Fi connectivity mid-write, antivirus software scans live `ACCDATA` files while users post transactions, Windows sleep interrupts multi-user writes, or incompatible Sage client versions open the same company dataset.",
+    "quickFixSummary": "Switch to single-user mode, take an immediate timestamped backup FIRST, run **Recovery Tools** (Reindex + Compress + Recalculate), apply Sage's **Fix Data** only for supported errors—and restore the last error-free backup if structural corruption remains.",
+    "fixSteps": [
+      {
+        "stepNumber": 1,
+        "title": "Disconnect All Users & Create a Safety Backup First",
+        "details": "Ask every user to close Sage 50 completely. Before running ANY repair tool, go to File → Backup (UNCHECK 'Check Data' during the safety backup if you just need a snapshot of the broken state to preserve work).",
+        "commandOrSnippet": "# Safety checklist before repair:\n# 1. Confirm zero other users appear in File -> Maintenance -> Check Data users list\n# 2. Save backup to a local folder (e.g., C:\\SageBackups\\pre_repair_20261219.001)\n# 3. Record exact Error codes shown in the Check Data window.",
+        "language": "text"
+      },
+      {
+        "stepNumber": 2,
+        "title": "Run Reindex, Compress & Recalculate in Recovery Tools",
+        "details": "Many index and header/split mismatches clear safely without losing transactions. Go to File → Maintenance → **Recovery Tools** → take the prompted backup → click **Reindex and Compress All** → **Recalculate Transaction History**.",
+        "commandOrSnippet": "# Sage 50 Recovery Tools order:\n# 1. Reindex and Compress All\n# 2. Recalculate Transaction History\n# 3. Recalculate Period Values\n# 4. Re-run Check Data to see if error count drops to 0.",
+        "language": "text"
+      },
+      {
+        "stepNumber": 3,
+        "title": "Run Fix Data (Or Restore Last Clean Backup If Severe)",
+        "details": "If recoverable errors remain, click **Fix** inside Check Data to inspect Sage's automated fix report. If errors are marked `'Unfixable'` (e.g., missing audit trail splits or negative corrupt headers), restore your most recent backup with **0 errors** and re-enter only transactions posted since.",
+        "commandOrSnippet": "# Print/Save the Check Data error log BEFORE restoring a backup:\n# - Click 'Fix' -> Review 'Error Report'\n# - Cross-reference missing transactions via Reports -> Audit Trail -> Transaction List.",
+        "language": "text"
+      },
+      {
+        "stepNumber": 4,
+        "title": "Exclude ACCDATA Folder From Real-Time Antivirus Scans",
+        "details": "Prevent recurring corruption by adding your Sage `ACCDATA` folder and `SBDDesktop.exe`/`sg50Svc.exe` processes to Windows Defender / EDR real-time scan exclusions, and run workstations over wired Ethernet instead of unstable Wi-Fi.",
+        "commandOrSnippet": "# Example PowerShell exclusion for Windows Defender (adjust path to your Sage data folder):\nAdd-MpPreference -ExclusionPath \"C:\\ProgramData\\Sage\\Accounts\\2026\\Company.000\\ACCDATA\"",
+        "language": "text"
+      }
+    ],
+    "preventionTips": [
+      "Always run Check Data BEFORE closing periods or running major backups, and keep daily rotating clean backups.",
+      "Exclude Sage `ACCDATA` folders from real-time antivirus and OneDrive/Dropbox cloud syncing (never sync live Sage DBs!).",
+      "Connect multi-user Sage 50 workstations over wired Gigabit Ethernet and disable Windows sleep on the Sage server."
+    ],
+    "faqs": [
+      {
+        "question": "Can I keep posting invoices if Sage Check Data shows Warnings (0 Errors)?",
+        "answer": "Warnings are advisory discrepancies (like minor rounding or old unallocated warnings) and usually don't block work, but **Errors** indicate true data integrity problems and should be resolved before period-end."
+      },
+      {
+        "question": "Should I put Sage 50 ACCDATA inside OneDrive or Dropbox?",
+        "answer": "Never! Cloud file-sync tools lock active database files mid-write and are a leading cause of severe Sage 50 corruption."
+      }
+    ],
+    "relatedSlugs": [
+      "license-sync-failed",
+      "csv-import-mapping-error"
+    ],
+    "lastUpdated": "2026-12-19"
+  },
+  {
+    "slug": "license-sync-failed",
+    "platform": "sage",
+    "errorCode": "LICENSE_SYNC_FAILED",
+    "title": "Sage License Verification / Activation Sync Failed",
+    "metaTitle": "Fix Sage License Verification & Activation Sync",
+    "metaDescription": "Fix Sage 50/100 license sync and activation failures by checking firewall ports, restarting Sage Data Service, verifying serial keys, and updating.",
+    "severity": "High",
+    "affectedVersions": [
+      "Sage 50 Accounts / Sage 50cloud",
+      "Sage 100 / Sage Data Service",
+      "Windows 10/11 & Windows Server"
+    ],
+    "rawErrorSignature": "Unable to verify your Sage licence / Subscription verification failed. Please connect to the internet or contact Sage Support (Code: 403 / Timeout).",
+    "rootCause": "Sage cannot contact its online licensing servers (`*.sage.com`) to confirm your active subscription/serial key. Frequent causes include corporate firewalls/proxies blocking HTTPS outbound traffic, outdated TLS settings (TLS 1.0/1.1 only), a stopped `Sage 50 Accounts Data Service` / `Control Service`, wrong system clock, or lapsed/updated billing account credentials.",
+    "quickFixSummary": "Verify the PC clock and HTTPS connectivity to Sage licensing endpoints, restart Sage Windows services, confirm TLS 1.2 is enabled, and refresh your licence inside Help → Update Licence / Refresh Subscription.",
+    "fixSteps": [
+      {
+        "stepNumber": 1,
+        "title": "Confirm System Date/Time & Test HTTPS Reachability",
+        "details": "Clock skew causes TLS certificate checks against Sage licensing servers to fail silently. Verify automatic time sync and test port 443 connectivity.",
+        "commandOrSnippet": "# PowerShell checks on the Sage host/workstation:\nw32tm /resync\nTest-NetConnection -ComputerName my.sage.co.uk -Port 443\nTest-NetConnection -ComputerName activation.sage.com -Port 443",
+        "language": "text"
+      },
+      {
+        "stepNumber": 2,
+        "title": "Restart Sage Data & Control Services",
+        "details": "Hung local Sage background services stop licence tokens from syncing across multi-user workstations. Restart them cleanly on the server machine (disconnect users first).",
+        "commandOrSnippet": "# Elevated PowerShell — adjust version suffix (e.g., v30 / v31) to match installed Sage version:\nGet-Service | Where-Object { $_.DisplayName -like '*Sage*' }\n# Restart the matching Data Service & Control Service:\n# Restart-Service -Name \"Sage50AccountsDataServicev30\"",
+        "language": "text"
+      },
+      {
+        "stepNumber": 3,
+        "title": "Re-Enter Serial Number / Activation Key & Force Refresh",
+        "details": "Open Sage 50 → Tools → Activation → **Upgrade Program** (or Help → About → Licence Information → **Refresh / Update Licence**). Re-confirm your exact Serial Number and Activation Key match your current subscription portal.",
+        "commandOrSnippet": "# Checklist inside Sage Customer Portal:\n# 1. Confirm subscription status is ACTIVE (no failed renewal card!)\n# 2. Verify installed Sage minor version matches your licence key\n# 3. Allowlist *.sage.com, *.sage.co.uk, *.sagedata.net in firewall/proxy.",
+        "language": "text"
+      },
+      {
+        "stepNumber": 4,
+        "title": "Enable TLS 1.2 on Older Windows Machines",
+        "details": "Sage retired legacy TLS 1.0/1.1 connections. On older Windows Server 2016/2012 or Windows 10 builds, confirm TLS 1.2 is enabled in Internet Options → Advanced and .NET Framework.",
+        "commandOrSnippet": "# PowerShell check for active TLS 1.2 support:\n[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12\nInvoke-WebRequest -Uri \"https://www.sage.com\" -UseBasicParsing -Method Head | Select-Object StatusCode",
+        "language": "text"
+      }
+    ],
+    "preventionTips": [
+      "Allowlist `*.sage.com` and `*.sage.co.uk` on outbound TCP port 443 in corporate firewalls and web proxies.",
+      "Keep Windows Time (`w32time`) synced automatically on the Sage server and every workstation.",
+      "Keep billing payment methods current in your Sage account portal before annual/monthly licence renewals."
+    ],
+    "faqs": [
+      {
+        "question": "Will my Sage data be lost if my licence fails to verify?",
+        "answer": "No—your company data stays intact on disk, though Sage switches to read-only or blocks posting until online licence verification succeeds."
+      },
+      {
+        "question": "Why does Sage work on one PC in the office but fail licence verification on another?",
+        "answer": "Usually the failing PC has outdated Windows TLS settings, a different proxy/firewall rule, clock drift, or an older Sage patch build than the server."
+      }
+    ],
+    "relatedSlugs": [
+      "data-corruption-check-data",
+      "csv-import-mapping-error"
+    ],
+    "lastUpdated": "2026-12-19"
+  },
+  {
+    "slug": "csv-import-mapping-error",
+    "platform": "sage",
+    "errorCode": "CSV_MAPPING_ERROR",
+    "title": "Sage CSV Import Failed: Invalid Field Mapping",
+    "metaTitle": "Fix Sage CSV Import Invalid Field Mapping Error",
+    "metaDescription": "Fix Sage CSV import failures by aligning required column headers, date formats, nominal codes, UTF-8 encoding without BOM, and VAT tax codes.",
+    "severity": "Medium",
+    "affectedVersions": [
+      "Sage 50 Accounts / Sage Accounting",
+      "Audit Trail Transactions / Customers / Invoices CSV"
+    ],
+    "rawErrorSignature": "Import failed — Line 2: Error in field 'Nominal Code' / 'Date' / 'Tax Code'. Invalid field mapping or mandatory field missing.\nNo records were imported.",
+    "rootCause": "Sage strictly validates CSV column mappings, data types, regional date formats (`DD/MM/YYYY` in UK vs `MM/DD/YYYY` in US), active Nominal/Account codes, valid Tax/VAT codes (e.g., `T1`/`T0`/`T9`), currency symbols inside numeric fields (`£`/`$`), and embedded commas/UTF-8 BOM markers.",
+    "quickFixSummary": "Download Sage's official sample import template for your exact record type, strip currency symbols/commas from amounts, match your regional date format and existing Nominal/Tax codes, save as clean CSV (without UTF-8 BOM), and map each header explicitly during the Import Wizard.",
+    "fixSteps": [
+      {
+        "stepNumber": 1,
+        "title": "Start From Sage's Exact Import Template & Required Fields",
+        "details": "Open File → Import → click **View import templates** (or Help → Templates) to match mandatory columns for your import type (e.g., Audit Trail Transactions require Type, Account Reference, Nominal A/C Ref, Date, Net Amount, Tax Code, Tax Amount).",
+        "commandOrSnippet": "Type,Account Reference,Nominal A/C Ref,Department Code,Date,Reference,Details,Net Amount,Tax Code,Tax Amount\nSI,ACME01,4000,0,19/12/2026,INV-2041,Monthly Support,1000.00,T1,200.00\nPI,SUPP02,7504,0,19/12/2026,BILL-88,Cloud Hosting,250.00,T1,50.00",
+        "language": "text"
+      },
+      {
+        "stepNumber": 2,
+        "title": "Clean Amounts, Dates & Embedded Commas",
+        "details": "Remove `£`, `$`, thousands separators (`1,000.00` → `1000.00`), blank trailing rows, and wrap text fields containing commas in double quotes. Confirm date order matches your Sage regional setting (`DD/MM/YYYY` UK/IN or `MM/DD/YYYY` US).",
+        "commandOrSnippet": "# Strip UTF-8 BOM and check header line cleanly (Linux/macOS/Git Bash):\nsed -i '1s/^\\xEF\\xBB\\xBF//' sage_import.csv\nhead -n 5 sage_import.csv",
+        "language": "bash"
+      },
+      {
+        "stepNumber": 3,
+        "title": "Verify Nominal Codes, Tax Codes & Account References Exist",
+        "details": "For transaction imports (`SI`/`PI`/`BR`/`BP`), every Account Reference (Customer/Supplier code), Nominal Code (`4000`), and Tax Code (`T1`) must ALREADY exist and be active inside Sage before importing.",
+        "commandOrSnippet": "# Quick pre-import checks:\n# - Transaction Type valid? (SI, SC, PI, PC, BR, BP, JD, JC)\n# - Tax Code valid? (e.g., T0, T1, T9 in Sage 50 UK)\n# - Net + Tax matches Gross cleanly with 2 decimal places",
+        "language": "text"
+      },
+      {
+        "stepNumber": 4,
+        "title": "Save & Reuse the Import Map + Test With a 2-Row Sample",
+        "details": "Always back up Sage first, import a 2-row test CSV to verify mappings land in the right accounts and VAT boxes, then save the `.map` file inside Sage's Import Wizard for future monthly uploads.",
+        "commandOrSnippet": "# In Sage 50 Import Wizard:\n# 1. File -> Backup FIRST\n# 2. Check 'First row contains headings'\n# 3. Map every red (*) mandatory field -> Click 'Save Map' before running Import!",
+        "language": "text"
+      }
+    ],
+    "preventionTips": [
+      "Always take a quick Sage backup immediately before importing bulk CSV batches.",
+      "Save verified `.map` templates so recurring payroll or e-commerce imports never drift column alignments.",
+      "Never format Net/Tax columns as Excel Currency strings with `$`/`£` symbols or thousands commas inside CSV exports."
+    ],
+    "faqs": [
+      {
+        "question": "Why does Sage reject Row 1 even when my first row is column headers?",
+        "answer": "Make sure you checked `'First row contains headings'` in the Import Wizard—and strip hidden UTF-8 BOM bytes if exported from Excel."
+      },
+      {
+        "question": "Can I undo a bad CSV import in Sage 50?",
+        "answer": "Sage does not have a single 'Undo Import' button. That is why taking a backup right before every bulk CSV import is essential."
+      }
+    ],
+    "relatedSlugs": [
+      "data-corruption-check-data",
+      "license-sync-failed"
+    ],
+    "lastUpdated": "2026-12-19"
+  }
+]

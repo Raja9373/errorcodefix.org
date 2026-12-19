@@ -1,0 +1,202 @@
+[
+  {
+    "slug": "bank-feed-disconnected",
+    "platform": "freshbooks",
+    "errorCode": "BANK_CONNECTION_ERROR",
+    "title": "FreshBooks Bank Connection Disconnected / Sync Error",
+    "metaTitle": "Fix FreshBooks Bank Feed Disconnected / Sync Err",
+    "metaDescription": "Fix FreshBooks bank connection sync errors caused by expired MFA consent, password updates, or Plaid drops—plus safe CSV gap imports.",
+    "severity": "High",
+    "affectedVersions": [
+      "FreshBooks Bank Connections (Plaid / Yodlee)",
+      "FreshBooks Expenses & Reconciliation"
+    ],
+    "rawErrorSignature": "We're having trouble connecting to your bank. Please update your bank connection credentials or re-authenticate to continue importing transactions.",
+    "rootCause": "Bank feed syncing halts when online banking passwords change, banks enforce new MFA/2FA verification or updated terms, Open Banking consent expires (typically 90 days in UK/EU), or Plaid/aggregator maintenance interrupts the institution connector.",
+    "quickFixSummary": "Open FreshBooks Settings → Bank Connections, click **Reconnect / Update Credentials** on the existing account (never delete/recreate if avoidable), accept any prompts inside your bank's web portal, and bridge any missing dates via CSV upload if needed.",
+    "fixSteps": [
+      {
+        "stepNumber": 1,
+        "title": "Log Into Your Bank Website Directly First",
+        "details": "Sign in to your bank's desktop portal and clear any pending security prompts, forced password changes, or updated Terms & Conditions that silently block aggregator connections.",
+        "commandOrSnippet": "# Quick bank portal checklist:\n# - Accept any new T&Cs or popup notices\n# - Confirm account is active (not locked for failed logins)\n# - Check Open Banking / Third-Party App permissions list FreshBooks/Plaid",
+        "language": "text"
+      },
+      {
+        "stepNumber": 2,
+        "title": "Reconnect the Existing Bank Feed in FreshBooks",
+        "details": "Go to FreshBooks → **Settings** (gear icon) → **Bank Connections**. Click the failing bank card → **Update Credentials / Reconnect** and complete MFA verification cleanly.",
+        "commandOrSnippet": "# IMPORTANT:\n# Do NOT click 'Delete Connection' unless instructed by FreshBooks Support—\n# reconnecting preserves your historical reconciliation status and avoids duplicate imports.",
+        "language": "text"
+      },
+      {
+        "stepNumber": 3,
+        "title": "Confirm No Duplicate Accounts Were Linked During MFA",
+        "details": "After re-authenticating, check the list of linked accounts under the bank connection to ensure only the intended checking/card accounts are toggled ON.",
+        "commandOrSnippet": "# Check FreshBooks -> Accounting -> Bank Reconciliation:\n# Compare FreshBooks ending balance against your bank statement for the same date.",
+        "language": "text"
+      },
+      {
+        "stepNumber": 4,
+        "title": "Import Missing Date Ranges via CSV If Outage Persists",
+        "details": "While waiting for a bank-side outage to clear, export strictly the missing date window as CSV from your bank and upload it under Expenses → More Actions → Upload Bank Statement.",
+        "commandOrSnippet": "Date,Description,Amount\n2026-12-16,Adobe Creative Cloud,-59.99\n2026-12-18,Client Deposit INV-402,2500.00",
+        "language": "text"
+      }
+    ],
+    "preventionTips": [
+      "Re-authenticate 90-day Open Banking consents proactively before month-end reconciliation.",
+      "Review Bank Reconciliation weekly so disconnected feeds are spotted within days rather than quarters.",
+      "Verify CSV upload date ranges strictly begin the day AFTER the last imported bank feed transaction to prevent duplicates."
+    ],
+    "faqs": [
+      {
+        "question": "Will reconnecting my FreshBooks bank feed import duplicate expenses?",
+        "answer": "Generally no—FreshBooks tracks transaction IDs on the existing connection. Always avoid deleting and recreating the bank connection unless necessary."
+      },
+      {
+        "question": "Why are my pending card charges not showing up in FreshBooks yet?",
+        "answer": "FreshBooks only imports finalized/posted bank transactions. Pending authorizations typically appear 1–3 business days later once settled."
+      }
+    ],
+    "relatedSlugs": [
+      "invoice-payment-declined",
+      "oauth-401-unauthorized"
+    ],
+    "lastUpdated": "2026-12-19"
+  },
+  {
+    "slug": "invoice-payment-declined",
+    "platform": "freshbooks",
+    "errorCode": "PAYMENT_DECLINED",
+    "title": "FreshBooks Invoice Online Payment Declined",
+    "metaTitle": "Fix FreshBooks Invoice Online Payment Declined",
+    "metaDescription": "Fix FreshBooks invoice online card and ACH declines by checking AVS/ZIP mismatches, Stripe/WePay payouts, bank fraud alerts, and invoice currency.",
+    "severity": "High",
+    "affectedVersions": [
+      "FreshBooks Payments (Stripe / WePay)",
+      "Credit/Debit Cards & ACH Bank Transfers",
+      "Online Invoice Checkout"
+    ],
+    "rawErrorSignature": "Your payment could not be processed — Card declined / Transaction failed. Please verify your billing details or try another payment method.",
+    "rootCause": "Most FreshBooks invoice declines come from the client's issuing bank flagging a large invoice amount, billing ZIP/postal code AVS mismatch, expired/insufficient funds card, international currency rejection, or a hold/incomplete verification on the merchant's own FreshBooks Payments (Stripe/WePay) account.",
+    "quickFixSummary": "Verify your FreshBooks Payments/Stripe account has no pending KYC/verification holds, ask the client to double-check billing ZIP/CVV and approve the bank fraud SMS, verify invoice currency matches supported checkout methods, and offer ACH/alternate card if needed.",
+    "fixSteps": [
+      {
+        "stepNumber": 1,
+        "title": "Check Merchant Payout / Verification Status First",
+        "details": "Go to FreshBooks → **Settings → Accept Online Payments** (and your linked Stripe/PayPal dashboard if used). Confirm there are no red verification banners, expired bank links, or paused payout holds blocking incoming charges.",
+        "commandOrSnippet": "# Merchant account checks:\n# - Settings -> Accept Online Payments -> Status: Active\n# - Confirm 'Online Payments' toggle is switched ON for this specific invoice!\n# - Check Stripe/WePay dashboard for pending identity/tax verification tasks.",
+        "language": "text"
+      },
+      {
+        "stepNumber": 2,
+        "title": "Ask the Client to Verify Billing ZIP/AVS & Bank Fraud Alerts",
+        "details": "High-value B2B invoices frequently trigger automated bank fraud holds or AVS postal mismatches. Confirm the exact cardholder billing postal code and ask the client to approve the SMS/app fraud prompt before retrying once.",
+        "commandOrSnippet": "# Client retry checklist:\n# 1. Card number, expiry MM/YY, CVV match physical card\n# 2. Billing ZIP/Postal code matches card statement (not shipping/company HQ!)\n# 3. Ask issuer to whitelist FreshBooks/Stripe merchant charge if repeated decline.",
+        "language": "text"
+      },
+      {
+        "stepNumber": 3,
+        "title": "Verify Invoice Currency & Payment Method Limits",
+        "details": "Certain payment methods (like ACH bank transfers) only support USD US accounts, and cards may block foreign-currency invoices. Check invoice currency matches your connected gateway's allowed settlement currencies.",
+        "commandOrSnippet": "# Edit Invoice -> Settings -> Check:\n# - Currency (USD / CAD / GBP / EUR / AUD)\n# - Accepted payment types (Credit Card, ACH/Bank Transfer, PayPal)\n# - Partial payments enabled if card has a single-transaction cap.",
+        "language": "text"
+      },
+      {
+        "stepNumber": 4,
+        "title": "Offer Partial Payment or Alternate Link on Large Invoices",
+        "details": "Corporate cards often impose daily transaction limits (e.g., $2,500–$5,000). Toggle **Allow Partial Payments** inside the invoice settings or send a fresh payment link / ACH instructions.",
+        "commandOrSnippet": "# FreshBooks Invoice -> Settings -> Accept Online Payments:\n# Check 'Allow partial payments' -> Send updated invoice link.",
+        "language": "text"
+      }
+    ],
+    "preventionTips": [
+      "Enable ACH / Bank Transfer on large B2B invoices ($2,500+) to lower decline rates and save card processing fees.",
+      "Keep FreshBooks Payments / Stripe business verification details updated whenever legal entities or bank accounts change.",
+      "Encourage clients on recurring retainers to use Auto-Bill with a corporate ACH or dedicated card."
+    ],
+    "faqs": [
+      {
+        "question": "Why does FreshBooks not show the exact bank decline reason to my client?",
+        "answer": "For privacy and card-network security, issuing banks often return generic `do_not_honor` declines. Ask the client to check their banking app/SMS alerts or call the number on the back of their card."
+      },
+      {
+        "question": "Why did my client's invoice payment suddenly fail after months of successful auto-billing?",
+        "answer": "Most commonly the stored corporate card expired, was replaced due to fraud, or hit its monthly spending limit. Send an updated card link inside FreshBooks."
+      }
+    ],
+    "relatedSlugs": [
+      "bank-feed-disconnected",
+      "oauth-401-unauthorized"
+    ],
+    "lastUpdated": "2026-12-19"
+  },
+  {
+    "slug": "oauth-401-unauthorized",
+    "platform": "freshbooks",
+    "errorCode": "401 Unauthorized",
+    "title": "FreshBooks API 401 Unauthorized (Expired Access Token)",
+    "metaTitle": "Fix FreshBooks API 401 Unauthorized Token Error",
+    "metaDescription": "Fix FreshBooks API 401 Unauthorized errors by refreshing expired OAuth 2.0 Bearer tokens, checking redirect URIs, and verifying account scopes.",
+    "severity": "Critical",
+    "affectedVersions": [
+      "FreshBooks Accounting API (api.freshbooks.com)",
+      "OAuth 2.0 Bearer Authentication",
+      "Zapier / Make / Custom Integrations"
+    ],
+    "rawErrorSignature": "HTTP/2 401 Unauthorized\n{\n  \"error\": \"unauthenticated\",\n  \"error_description\": \"This action requires authentication to continue.\"\n}",
+    "rootCause": "FreshBooks OAuth 2.0 access tokens expire after 12 hours (`43,200` seconds), and **refresh tokens rotate** when used (or get revoked when a user disconnects the app or changes passwords). Sending an expired token, failing to save the newly rotated `refresh_token`, or omitting the `Authorization: Bearer` prefix returns HTTP 401.",
+    "quickFixSummary": "Exchange your stored `refresh_token` at `POST https://api.freshbooks.com/auth/oauth/token`, atomically persist BOTH the new `access_token` and rotated `refresh_token`, verify exact `redirect_uri` match, and include `Authorization: Bearer <token>` on every API request.",
+    "fixSteps": [
+      {
+        "stepNumber": 1,
+        "title": "Exchange Your Refresh Token via POST /auth/oauth/token",
+        "details": "FreshBooks expects JSON (or form data) containing `grant_type: \"refresh_token\"`, `client_id`, `client_secret`, `refresh_token`, and the EXACT registered `redirect_uri`.",
+        "commandOrSnippet": "curl -X POST \"https://api.freshbooks.com/auth/oauth/token\" \\\n  -H \"Content-Type: application/json\" \\\n  -d '{\n    \"grant_type\": \"refresh_token\",\n    \"client_id\": \"YOUR_CLIENT_ID\",\n    \"client_secret\": \"YOUR_CLIENT_SECRET\",\n    \"refresh_token\": \"YOUR_REFRESH_TOKEN\",\n    \"redirect_uri\": \"https://app.example.com/oauth/freshbooks/callback\"\n  }'",
+        "language": "bash"
+      },
+      {
+        "stepNumber": 2,
+        "title": "Persist Rotated Refresh Tokens Atomically (Prevent Races)",
+        "details": "FreshBooks rotates refresh tokens on refresh—always store the new `refresh_token` returned in the JSON response under a lock so concurrent workers don't invalidate each other.",
+        "commandOrSnippet": "async function refreshFreshBooks(db, cfg) {\n  const res = await fetch('https://api.freshbooks.com/auth/oauth/token', {\n    method: 'POST',\n    headers: { 'Content-Type': 'application/json' },\n    body: JSON.stringify({\n      grant_type: 'refresh_token',\n      client_id: cfg.clientId,\n      client_secret: cfg.clientSecret,\n      refresh_token: cfg.refreshToken,\n      redirect_uri: cfg.redirectUri\n    })\n  });\n  if (!res.ok) throw new Error(`FreshBooks refresh failed: ${res.status} ${await res.text()}`);\n  const data = await res.json();\n  await db.saveTokens({ accessToken: data.access_token, refreshToken: data.refresh_token, expiresAt: Date.now() + data.expires_in * 1000 });\n  return data.access_token;\n}",
+        "language": "javascript"
+      },
+      {
+        "stepNumber": 3,
+        "title": "Verify Bearer Header & Confirm User Identity Endpoint",
+        "details": "Test your refreshed access token against `/auth/api/v1/users/me` to confirm it authenticates cleanly and retrieve the correct `account_id` / `business_id` for Accounting API URLs.",
+        "commandOrSnippet": "curl -sS \"https://api.freshbooks.com/auth/api/v1/users/me\" \\\n  -H \"Authorization: Bearer $FRESHBOOKS_ACCESS_TOKEN\" | jq '.response.business_memberships[] | {business_id: .business.id, account_id: .business.account_id}'",
+        "language": "bash"
+      },
+      {
+        "stepNumber": 4,
+        "title": "Check API App Scopes & Reconnect If Revoked",
+        "details": "If refresh returns `invalid_grant`, the refresh token was already rotated/lost or revoked by the user. Verify required scopes in FreshBooks Developer Portal → My Apps and re-run the browser OAuth authorization flow.",
+        "commandOrSnippet": "# Confirm exact Redirect URI matches FreshBooks Developer Portal byte-for-byte:\n# (No trailing slash mismatch, HTTPS required in production!)",
+        "language": "text"
+      }
+    ],
+    "preventionTips": [
+      "Proactively refresh FreshBooks access tokens 30 minutes before the 12-hour (`43200s`) expiration window.",
+      "Always save the newly rotated `refresh_token` in your database inside the same transaction as `access_token`.",
+      "Use a single mutex/queue for token refreshes so parallel serverless invocations never invalidate each other's refresh token."
+    ],
+    "faqs": [
+      {
+        "question": "How long do FreshBooks OAuth 2.0 access tokens last?",
+        "answer": "FreshBooks access tokens remain valid for 12 hours (43,200 seconds). Refresh tokens rotate upon use and stay valid unless superseded, lost, or revoked."
+      },
+      {
+        "question": "Why does FreshBooks require redirect_uri during a refresh_token call?",
+        "answer": "FreshBooks enforces strict `redirect_uri` verification on token exchanges—omitting it or passing a URI that differs from your Developer App settings causes refresh requests to fail."
+      }
+    ],
+    "relatedSlugs": [
+      "bank-feed-disconnected",
+      "invoice-payment-declined"
+    ],
+    "lastUpdated": "2026-12-19"
+  }
+]

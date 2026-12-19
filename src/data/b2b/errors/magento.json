@@ -1,0 +1,202 @@
+[
+  {
+    "slug": "indexer-stuck-processing",
+    "platform": "magento",
+    "errorCode": "Indexer Stuck: Processing",
+    "title": "Magento 2 Indexer Stuck in \"Processing\" State",
+    "metaTitle": "Fix Magento 2 Indexer Stuck in Processing State",
+    "metaDescription": "Fix Magento 2 indexers stuck in 'Processing' state using indexer:reset, clearing MySQL lock states, checking cron runners, and reindexing safely.",
+    "severity": "High",
+    "affectedVersions": [
+      "Magento Open Source / Adobe Commerce 2.4.x",
+      "PHP 8.1–8.3 / MySQL 8.0 / OpenSearch"
+    ],
+    "rawErrorSignature": "bin/magento indexer:status\n+----------------------------+--------------------+--------+---------------------+---------------------+\n| ID                         | Title              | Status | Update On           | Schedule Status     |\n+----------------------------+--------------------+--------+---------------------+---------------------+\n| catalog_product_price      | Product Price      | Processing | Schedule        | idle (1240 backlog) |\n+----------------------------+--------------------+--------+---------------------+---------------------+",
+    "rootCause": "A previous CLI or cron indexer run crashed, ran out of PHP memory, hit MySQL lock timeouts, or was killed mid-execution—leaving the `indexer_state.status` row stuck at `'working'` (`Processing`). While stuck, Magento skips future incremental index updates, causing stale prices, missing products, or broken search results.",
+    "quickFixSummary": "Verify no active PHP reindex process is still running, run `bin/magento indexer:reset` on the stuck indexer, execute `bin/magento indexer:reindex` with elevated PHP memory, and inspect MySQL `indexer_state` if the CLI refuses to unlock it.",
+    "fixSteps": [
+      {
+        "stepNumber": 1,
+        "title": "Confirm No Active Indexer Process Is Currently Running",
+        "details": "Never reset an indexer that is genuinely finishing a huge catalog run—check running PHP processes first to avoid corrupting partial index tables.",
+        "commandOrSnippet": "ps aux | grep -iE 'indexer|cron:run' | grep -v grep\nbin/magento indexer:status",
+        "language": "bash"
+      },
+      {
+        "stepNumber": 2,
+        "title": "Reset the Stuck Indexer & Reindex With Extra PHP Memory",
+        "details": "Reset only the stuck indexer ID (or omit the ID to reset all stuck indexers), then rerun reindexing with `-d memory_limit=2G` so PHP cannot crash mid-batch again.",
+        "commandOrSnippet": "bin/magento indexer:reset catalog_product_price\nphp -d memory_limit=2G bin/magento indexer:reindex catalog_product_price\nbin/magento cache:flush",
+        "language": "bash"
+      },
+      {
+        "stepNumber": 3,
+        "title": "Force-Clear Stuck 'working' Status in MySQL (If Reset Fails)",
+        "details": "When Magento refuses to reset or `indexer_state` remains locked after a hard kill, inspect the `indexer_state` table and reset `'working'` rows to `'invalid'` directly (back up the DB first).",
+        "commandOrSnippet": "SELECT indexer_id, status, updated FROM indexer_state;\nUPDATE indexer_state SET status = 'invalid' WHERE status = 'working';",
+        "language": "sql"
+      },
+      {
+        "stepNumber": 4,
+        "title": "Verify Update-By-Schedule Mode & OpenSearch Health",
+        "details": "Keep production indexers on `'Update by Schedule'` (not `'Update on Save'`) to prevent checkout lock contention, and confirm OpenSearch/Elasticsearch is healthy if `catalogsearch_fulltext` keeps failing.",
+        "commandOrSnippet": "bin/magento indexer:set-mode schedule\ncurl -sS http://127.0.0.1:9200/_cluster/health?pretty",
+        "language": "bash"
+      }
+    ],
+    "preventionTips": [
+      "Always run Magento indexers in `Update by Schedule` mode on production stores.",
+      "Increase PHP CLI `memory_limit` to at least `2G` for cron and manual reindexing commands.",
+      "Monitor `indexer_state` backlog counts via cron/observability alerts so stuck indexers get caught before pricing/search drift."
+    ],
+    "faqs": [
+      {
+        "question": "Is it safe to run bin/magento indexer:reset while customers are browsing?",
+        "answer": "Resetting changes the status flag from `working` to `invalid` so reindexing can start—run the actual reindex in `Update by Schedule` mode and off-peak hours for large catalogs."
+      },
+      {
+        "question": "Why does catalogsearch_fulltext stay stuck in Processing after every deploy?",
+        "answer": "Most often OpenSearch/Elasticsearch ran out of disk/heap, or PHP CLI lacked memory during fulltext indexing. Check `var/log/exception.log` and OpenSearch logs."
+      }
+    ],
+    "relatedSlugs": [
+      "cron-job-not-running",
+      "error-500-internal-server"
+    ],
+    "lastUpdated": "2026-12-19"
+  },
+  {
+    "slug": "error-500-internal-server",
+    "platform": "magento",
+    "errorCode": "HTTP 500 Internal Server Error",
+    "title": "Magento 2 500 Internal Server Error After Upgrade/Install",
+    "metaTitle": "Fix Magento 2 500 Internal Server Error (2026)",
+    "metaDescription": "Fix Magento 2 HTTP 500 errors after module install or upgrade by checking var/log, running setup:di:compile, fixing permissions, and flushing cache.",
+    "severity": "Critical",
+    "affectedVersions": [
+      "Magento Open Source / Adobe Commerce 2.4.x",
+      "Apache / Nginx + PHP-FPM 8.1–8.3",
+      "Composer Module Installs & Upgrades"
+    ],
+    "rawErrorSignature": "HTTP/1.1 500 Internal Server Error\n# In var/log/exception.log or web server error log:\nPHP Fatal error: Uncaught Error: Class \"Vendor\\Module\\...\" not found in generated/code/...",
+    "rootCause": "Magento 2 returns a generic HTTP 500 after installing extensions or upgrading when compiled DI factories (`generated/code`), database schemas (`setup:upgrade`), or static assets are stale—or when CLI commands ran as `root`, leaving `var/` and `generated/` unwritable by the web server user (`www-data`/`nginx`).",
+    "quickFixSummary": "Inspect `var/log/exception.log` and Nginx/Apache error logs for the exact fatal line, clear `generated/code` and run the full Magento deployment sequence (`setup:upgrade`, `setup:di:compile`, `setup:static-content:deploy`, `cache:flush`) as the file-owner user, and fix directory permissions.",
+    "fixSteps": [
+      {
+        "stepNumber": 1,
+        "title": "Read the Real PHP Fatal Error in Magento & Web Server Logs",
+        "details": "Production mode masks error details in browsers. Check the latest lines of `var/log/exception.log`, `var/log/system.log`, and Nginx/Apache PHP-FPM logs.",
+        "commandOrSnippet": "tail -n 50 var/log/exception.log var/log/system.log\nsudo tail -n 50 /var/log/nginx/error.log /var/log/php8.2-fpm.log",
+        "language": "bash"
+      },
+      {
+        "stepNumber": 2,
+        "title": "Run Full Magento Upgrade, DI Compile & Static Deploy",
+        "details": "Always execute `bin/magento` as your Magento filesystem user (e.g., `magento` or `www-data`)—NEVER as `root`.",
+        "commandOrSnippet": "rm -rf generated/code/* generated/metadata/* var/view_preprocessed/*\nphp -d memory_limit=2G bin/magento setup:upgrade\nphp -d memory_limit=2G bin/magento setup:di:compile\nphp -d memory_limit=2G bin/magento setup:static-content:deploy -f\nbin/magento cache:flush",
+        "language": "bash"
+      },
+      {
+        "stepNumber": 3,
+        "title": "Repair File Ownership & Permissions on Writable Folders",
+        "details": "Wrong ownership after SSH/root edits blocks PHP-FPM from writing caches, logs, or generated interceptor classes.",
+        "commandOrSnippet": "sudo chown -R www-data:www-data var pub/static pub/media generated app/etc\nfind var generated vendor pub/static pub/media app/etc -type f -exec chmod g+w {} +\nfind var generated vendor pub/static pub/media app/etc -type d -exec chmod g+ws {} +\nchmod u+x bin/magento",
+        "language": "bash"
+      },
+      {
+        "stepNumber": 4,
+        "title": "Disable a Broken Newly Installed Module & Recompile",
+        "details": "If a third-party extension introduced an incompatible PHP 8.2/8.3 signature or missing constructor argument, disable it immediately, clear `generated/`, and recompile.",
+        "commandOrSnippet": "bin/magento module:disable Vendor_BrokenModule\nrm -rf generated/code/*\nphp -d memory_limit=2G bin/magento setup:di:compile\nbin/magento cache:flush",
+        "language": "bash"
+      }
+    ],
+    "preventionTips": [
+      "Never run `composer` or `bin/magento` as `root`—always switch to the Magento filesystem owner user.",
+      "Always test extension upgrades on a staging clone matching your exact Production PHP version before deploying live.",
+      "Run `bin/magento deploy:mode:set production` with CI/CD atomic builds so half-compiled `generated/` files never serve live traffic."
+    ],
+    "faqs": [
+      {
+        "question": "Why does Magento show a blank 500 error instead of a stack trace?",
+        "answer": "In `production` deploy mode, Magento suppresses browser stack traces for security and writes details to `var/log/exception.log`, `var/report/`, or your web server PHP error log."
+      },
+      {
+        "question": "How do I read Magento var/report/<id> error files?",
+        "answer": "Run `cat var/report/<report_number>` over SSH—it contains the full JSON exception message and stack trace matching the error ID shown on the storefront."
+      }
+    ],
+    "relatedSlugs": [
+      "indexer-stuck-processing",
+      "cron-job-not-running"
+    ],
+    "lastUpdated": "2026-12-19"
+  },
+  {
+    "slug": "cron-job-not-running",
+    "platform": "magento",
+    "errorCode": "CRON_NOT_RUNNING",
+    "title": "Magento 2 Cron Job Failed or Not Running",
+    "metaTitle": "Fix Magento 2 Cron Job Failed or Not Running",
+    "metaDescription": "Fix Magento 2 cron jobs stuck or not running by installing cron:install, diagnosing cron_schedule misses, checking PHP CLI paths, and clearing locks.",
+    "severity": "High",
+    "affectedVersions": [
+      "Magento Open Source / Adobe Commerce 2.4.x",
+      "Linux Crontab & PHP CLI",
+      "cron_schedule Table"
+    ],
+    "rawErrorSignature": "One or more indexers are invalid. Make sure your Magento cron job is running.\n# Or inside cron_schedule:\nstatus = 'missed' / 'error' — Too late for the schedule.",
+    "rootCause": "Either Magento's crontab block wasn't installed under the Magento filesystem user, crontab invokes the wrong PHP binary version (e.g., PHP 7.4 instead of PHP 8.2), an old cron lock file or long-running job stalled the queue, or PHP CLI `memory_limit` caused silent crashes.",
+    "quickFixSummary": "Install Magento's managed crontab with `bin/magento cron:install` as the app user, verify `crontab -l` uses the right PHP binary path, run `bin/magento cron:run` manually to expose errors, and inspect `var/log/magento.cron.log` and `cron_schedule`.",
+    "fixSteps": [
+      {
+        "stepNumber": 1,
+        "title": "Inspect Active Crontab & PHP Binary Version",
+        "details": "Verify the crontab is registered under the Magento web user (NOT root), confirm `cron` daemon is running, and make sure the crontab calls the exact PHP 8.x binary Magento requires.",
+        "commandOrSnippet": "sudo systemctl status cron --no-pager\ncrontab -u www-data -l\nwhich php && php -v",
+        "language": "bash"
+      },
+      {
+        "stepNumber": 2,
+        "title": "Reinstall Magento Cron Entries & Run Manually",
+        "details": "Use Magento's built-in `cron:install` command to write the exact three cron entries (`default`, `index`, `consumers`) and run `cron:run` twice to verify immediate execution.",
+        "commandOrSnippet": "sudo -u www-data bin/magento cron:install --force\nsudo -u www-data php -d memory_limit=2G bin/magento cron:run\ntail -n 40 var/log/magento.cron.log var/log/cron.log",
+        "language": "bash"
+      },
+      {
+        "stepNumber": 3,
+        "title": "Inspect Missed or Stuck Jobs in cron_schedule",
+        "details": "Check MySQL `cron_schedule` to see which specific job code is throwing errors or hanging in `'running'` status and blocking subsequent jobs.",
+        "commandOrSnippet": "SELECT job_code, status, count(*) AS cnt, MAX(scheduled_at) AS last_sched\nFROM cron_schedule\nWHERE scheduled_at > NOW() - INTERVAL 1 DAY\nGROUP BY job_code, status\nORDER BY cnt DESC LIMIT 20;",
+        "language": "sql"
+      },
+      {
+        "stepNumber": 4,
+        "title": "Clear Stale Running Rows & Remove Duplicate Root Crons",
+        "details": "If a crashed job left rows permanently marked `'running'`, mark them `'error'` after verifying no PID is alive, and ensure root's crontab isn't running conflicting Magento crons creating root-owned cache files.",
+        "commandOrSnippet": "# Check root does NOT run bin/magento cron:run!\nsudo crontab -l 2>/dev/null | grep -i magento || echo 'Root crontab clean'\n# Verify file permissions in var/log/ after manual run:\nls -la var/log/magento.cron.log",
+        "language": "bash"
+      }
+    ],
+    "preventionTips": [
+      "Always register Magento cron under the web/app user—never `root`—so generated files stay writable.",
+      "Explicitly configure the full PHP 8.x binary path if your server hosts multiple PHP versions.",
+      "Monitor `cron_schedule` for `missed` or `error` spikes so order emails, sitemaps, and indexers never stall silently."
+    ],
+    "faqs": [
+      {
+        "question": "Why does Magento warn 'One or more indexers are invalid. Make sure your Magento cron job is running'?",
+        "answer": "When indexers use `Update by Schedule`, Magento depends on cron every minute to flush changelog tables. A stopped/missing cron leaves indexers permanently invalid."
+      },
+      {
+        "question": "Why do Magento cron emails and indexers stop right after a server PHP upgrade?",
+        "answer": "Old crontab lines often hardcode an outdated binary like `/usr/bin/php7.4` or `/usr/bin/php8.0`. Re-running `bin/magento cron:install --force` with the new PHP binary fixes it."
+      }
+    ],
+    "relatedSlugs": [
+      "indexer-stuck-processing",
+      "error-500-internal-server"
+    ],
+    "lastUpdated": "2026-12-19"
+  }
+]

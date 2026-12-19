@@ -1,0 +1,203 @@
+[
+  {
+    "slug": "automation-rule-loop-limit",
+    "platform": "jira",
+    "errorCode": "LOOP_DETECTED / LIMIT_EXCEEDED",
+    "title": "Jira Automation Rule Stopped: Loop Limit Exceeded",
+    "metaTitle": "Fix Jira Automation Rule Loop Limit Exceeded",
+    "metaDescription": "Fix Jira Automation 'Loop detected' and execution limit errors by adding guard conditions, disabling self-triggering, and tuning rule scope.",
+    "severity": "High",
+    "affectedVersions": [
+      "Jira Cloud / Data Center Automation",
+      "Global & Multi-Project Rules",
+      "Monthly Rule Execution Quotas"
+    ],
+    "rawErrorSignature": "Rule execution halted: Possible loop detected / Maximum automation processing items limit exceeded (max 65 related issues or 10 recursive triggers).\n\n# Audit log status: LOOP",
+    "rootCause": "Rule A edits an issue field or creates a comment/subtask that re-triggers Rule A itself—or Rule A triggers Rule B, which edits the issue and re-triggers Rule A (mutual recursion). Alternatively, a global rule runs across thousands of issues without tight JQL filters, exhausting Jira Cloud's monthly execution allowance.",
+    "quickFixSummary": "Open the rule's Audit Log to trace the repeating rule chain, uncheck 'Allow rule trigger' in Rule Details unless genuinely required, add strict Compare/JQL guard conditions (e.g., check field value isn't already set), and narrow rule scope to specific projects.",
+    "fixSteps": [
+      {
+        "stepNumber": 1,
+        "title": "Trace the Trigger Chain in Jira Automation Audit Log",
+        "details": "Open Project Settings → Automation → Audit Log and filter status by `LOOP`, `SOME ERRORS`, or `THROTTLED`. Expand the run details to see the exact issue key and whether another rule triggered it.",
+        "commandOrSnippet": "# Look inside Audit Log entry for:\n# - 'Actor' -> Automation for Jira (signals rule-to-rule chaining!)\n# - 'Status' -> LOOP or MAX_PROCESSING_ITEMS\n# - Repeating timestamps seconds apart on the same issue key",
+        "language": "text"
+      },
+      {
+        "stepNumber": 2,
+        "title": "Disable 'Check to allow other rule actions to trigger this rule'",
+        "details": "Open the rule → Rule Details → UNCHECK `'Check to allow other rule actions to trigger this rule'`. Keep this OFF by default so automation edits can never trigger cascading infinite loops.",
+        "commandOrSnippet": "# Rule Details setting:\n# [ ] Check to allow other rule actions to trigger this rule  (OFF prevents loops!)\n# Only enable when chaining two explicit rules guarded by strict state conditions.",
+        "language": "text"
+      },
+      {
+        "stepNumber": 3,
+        "title": "Add Strict Entry Conditions & Change Guards",
+        "details": "Never fire an edit action unconditionally on `Issue updated`. Always verify the trigger field actually changed AND that the target field doesn't already hold the desired value (or check `{{initiator.accountType}} != app`).",
+        "commandOrSnippet": "# Example JQL / Smart Value guard condition before editing:\nstatus != \"Waiting for Support\" AND \"Escalation Flag\" is EMPTY\n\n# Smart Value actor guard:\n{{initiator.displayName}} does not equal \"Automation for Jira\"",
+        "language": "text"
+      },
+      {
+        "stepNumber": 4,
+        "title": "Tighten Global Rule Scope & Limit Scheduled JQL",
+        "details": "Restrict Global rules to only the required projects rather than 'All projects', and cap scheduled rules with `updated >= -1h` JQL filters so you don't hit Jira Cloud's monthly execution cap.",
+        "commandOrSnippet": "# Efficient scheduled JQL (avoids scanning entire project history):\nproject = SUPPORT AND status in (\"Open\", \"In Progress\") AND updated >= -2h",
+        "language": "text"
+      }
+    ],
+    "preventionTips": [
+      "Leave `'Allow rule trigger'` disabled unless you specifically design a terminating state machine between two rules.",
+      "Scope every Jira rule to the minimum set of projects and issue types—avoid 'All projects' Global rules when unnecessary.",
+      "Enable owner email alerts on rule failure and review Jira Cloud's monthly Automation Usage dashboard weekly."
+    ],
+    "faqs": [
+      {
+        "question": "Why did my Jira rule stop with Loop Detected when I didn't enable self-triggering?",
+        "answer": "Check if a second rule updates a field that triggers your first rule, or if a Branch/Related Issues step edits >65 child/parent items in one run."
+      },
+      {
+        "question": "Do disabled/stopped rules still count against Jira Cloud's monthly automation execution limit?",
+        "answer": "Only executed rule runs count—fixing loops early prevents exhausting your entire org's monthly quota before month-end."
+      }
+    ],
+    "relatedSlugs": [
+      "workflow-transition-blocked",
+      "saml-sso-login-failed"
+    ],
+    "lastUpdated": "2026-12-19"
+  },
+  {
+    "slug": "workflow-transition-blocked",
+    "platform": "jira",
+    "errorCode": "TRANSITION_BLOCKED",
+    "title": "Jira Workflow Transition Blocked (Condition/Validator Failed)",
+    "metaTitle": "Fix Jira Workflow Transition Blocked Error (2026)",
+    "metaDescription": "Fix Jira workflow transitions blocked by hidden Conditions, Validators, or missing permissions using Permission Helper and workflow draft checks.",
+    "severity": "Medium",
+    "affectedVersions": [
+      "Jira Software & Service Management",
+      "Company-Managed & Team-Managed Projects",
+      "Jira REST API v3 (/transitions)"
+    ],
+    "rawErrorSignature": "HTTP 400 Bad Request\n{\n  \"errorMessages\": [\n    \"It seems that you have tried to perform a workflow operation (Close Issue) that is not valid for the current state of this issue.\"\n  ]\n}\n# Or Validator failure: \"Resolution / Root Cause field is required for this transition.\"",
+    "rootCause": "In Jira workflows, **Conditions** hide transitions completely (or make them unavailable via REST API), while **Validators** let the user click the transition button but block completion until fields/subtasks/permissions match. Common blockers include open subtasks, missing required fields on a hidden Transition Screen, project role mismatches, or Jira's `'Allow all statuses to transition'` toggle missing.",
+    "quickFixSummary": "Inspect the active Workflow diagram (Text mode) on the exact transition for Conditions and Validators, run **Permission Helper** for the blocked user, ensure Transition Screens expose all Validator-required fields, and test via `GET /issue/{key}/transitions`.",
+    "fixSteps": [
+      {
+        "stepNumber": 1,
+        "title": "Audit Conditions & Validators on the Exact Transition",
+        "details": "Open Project Settings → Workflows → Edit the active workflow → select the transition → click **Conditions** and **Validators** (in Text mode you can see every rule side-by-side).",
+        "commandOrSnippet": "# Common hidden blockers inside Jira Conditions / Validators:\n# - 'Only users with Resolve Issues permission'\n# - 'All subtasks must be Done before closing parent'\n# - 'Field required Validator' (field NOT placed on the Transition Screen!)\n# - 'Value field check' (e.g., Story Points > 0)",
+        "language": "text"
+      },
+      {
+        "stepNumber": 2,
+        "title": "Run Jira Permission Helper for the Blocked User",
+        "details": "If a status transition button is completely missing for one user (even when admins see it), open Jira Settings → System → **Permission Helper**, enter the exact User + Issue Key + Permission (`Transition Issues` / `Resolve Issues`), and check which Permission Scheme rule failed.",
+        "commandOrSnippet": "# Jira API check: list ONLY transitions valid for the authenticated user & issue right now:\ncurl -sS \"https://yourcompany.atlassian.net/rest/api/3/issue/PROJ-123/transitions?expand=transitions.fields\" \\\n  -u \"you@company.com:$JIRA_API_TOKEN\" | jq '.transitions[] | {id, name, to: .to.name}'",
+        "language": "bash"
+      },
+      {
+        "stepNumber": 3,
+        "title": "Add Missing Required Fields to the Transition Screen / API Payload",
+        "details": "If a Validator requires `Resolution` or a custom field, add that field to the Transition Screen for UI users AND include it inside the `fields` object for REST API/Automation transitions.",
+        "commandOrSnippet": "POST https://yourcompany.atlassian.net/rest/api/3/issue/PROJ-123/transitions\nContent-Type: application/json\n\n{\n  \"transition\": { \"id\": \"31\" },\n  \"fields\": {\n    \"resolution\": { \"name\": \"Done\" }\n  }\n}",
+        "language": "json"
+      },
+      {
+        "stepNumber": 4,
+        "title": "Publish the Workflow Draft After Editing!",
+        "details": "In company-managed Jira projects, workflow changes sit in an unpublished Draft until you explicitly click **Publish Draft** (saving a backup copy if prompted).",
+        "commandOrSnippet": "# Verify unpublished edits:\n# Project Settings -> Workflows -> Look for yellow 'There is an unpublished draft' banner\n# Click 'Publish Draft' so changes take effect immediately.",
+        "language": "text"
+      }
+    ],
+    "preventionTips": [
+      "Always pair every 'Field Required' Validator with the same field visible on the Transition Screen so users aren't stuck in a dead end.",
+      "Prefer transition IDs fetched dynamically from `GET /transitions` rather than hardcoded IDs across different workflows.",
+      "Document clear custom Validator error messages explaining exactly which field or subtask is blocking closure."
+    ],
+    "faqs": [
+      {
+        "question": "Why does an API transition fail with 'not valid for the current state' when the button shows in the UI?",
+        "answer": "Check whether the API user lacks the Condition's Project Role/Permission, or whether the workflow ID differs from the UI user's active status."
+      },
+      {
+        "question": "Can I bypass a Workflow Condition with Jira Automation?",
+        "answer": "If the rule actor is `Automation for Jira`, confirm the Automation for Jira user holds the required Project Role/Permission (`Transition Issues`, `Resolve Issues`) in the Permission Scheme."
+      }
+    ],
+    "relatedSlugs": [
+      "automation-rule-loop-limit",
+      "saml-sso-login-failed"
+    ],
+    "lastUpdated": "2026-12-19"
+  },
+  {
+    "slug": "saml-sso-login-failed",
+    "platform": "jira",
+    "errorCode": "SAML_INVALID_ASSERTION",
+    "title": "Jira SAML SSO Login Failure / Invalid Assertion",
+    "metaTitle": "Fix Jira SAML SSO Login Failed / Invalid Assertion",
+    "metaDescription": "Fix Atlassian/Jira SAML SSO login failures caused by expired IdP certs, clock skew, NameID email mismatch, or ACS URL misconfiguration.",
+    "severity": "Critical",
+    "affectedVersions": [
+      "Atlassian Guard / Access (Jira Cloud)",
+      "Jira Data Center SAML SSO",
+      "Okta / Microsoft Entra ID / Google Workspace"
+    ],
+    "rawErrorSignature": "We couldn't log you in — SAML assertion validation failed (Invalid signature / Certificate expired / NameID does not match claimed domain email).",
+    "rootCause": "The Identity Provider (Okta, Entra ID, Google Workspace, Ping) sent a SAML assertion that Jira/Atlassian rejected because: (1) the IdP X.509 signing certificate expired or rotated without updating Atlassian/Jira, (2) the ACS (Reply) URL or Entity ID didn't match identically, (3) `NameID` wasn't mapped to the user's exact verified primary email, or (4) server clock skew exceeded the assertion `NotBefore`/`NotOnOrAfter` window (Data Center).",
+    "quickFixSummary": "Keep an emergency break-glass non-SSO admin account ready, update the IdP X.509 signing certificate in Atlassian Admin (or Jira Data Center), verify exact ACS URL, Entity ID, and `NameID` email attribute mapping, and check NTP clock sync on Data Center nodes.",
+    "fixSteps": [
+      {
+        "stepNumber": 1,
+        "title": "Check IdP X.509 Signing Certificate Expiry & Rotate",
+        "details": "Expired/rotated SAML certificates are the #1 cause of sudden org-wide SSO lockouts. Compare the IdP metadata certificate expiration and fingerprint against what's pasted in Atlassian Admin → Security → Identity providers (or Jira DC → Authentication methods).",
+        "commandOrSnippet": "# Inspect X.509 certificate dates & SHA-256 fingerprint locally\nopenssl x509 -in idp_cert.pem -noout -subject -dates -fingerprint -sha256",
+        "language": "bash"
+      },
+      {
+        "stepNumber": 2,
+        "title": "Verify Exact ACS URL, Entity ID & NameID Email Mapping",
+        "details": "Even a trailing slash mismatch breaks SAML validation. Confirm your IdP sends `NameID` format `EmailAddress` containing the user's exact primary email on a verified domain—not a UPN alias or username.",
+        "commandOrSnippet": "# Common mismatch checklist (Entra ID / Okta / Google Workspace):\n# 1. ACS / Reply URL: copy character-for-character from Atlassian Admin (no trailing slash edits!)\n# 2. SP Entity ID: exact match\n# 3. NameID Format: urn:oasis:names:tc:SAML:1.1:nameid-format:emailAddress\n# 4. NameID Value: user.mail (exact verified primary email)",
+        "language": "text"
+      },
+      {
+        "stepNumber": 3,
+        "title": "Sync System Clock on Jira Data Center Nodes",
+        "details": "For self-hosted Jira Data Center, if the JVM host clock drifts even 2–3 minutes away from your IdP, SAML rejects assertions as 'not yet valid' or 'expired'. Sync with NTP immediately.",
+        "commandOrSnippet": "timedatectl status\nsudo timedatectl set-ntp on\n# Also verify Jira DC logs:\n# tail -n 100 /var/atlassian/application-data/jira/log/atlassian-jira.log | grep -i saml",
+        "language": "bash"
+      },
+      {
+        "stepNumber": 4,
+        "title": "Check Group Assignment & Use Break-Glass Admin If Locked Out",
+        "details": "Confirm the failing user is assigned to the Jira/Atlassian enterprise app inside the IdP (Entra ID/Okta), and verify you aren't enforcing SSO on your emergency break-glass admin account before testing fixes.",
+        "commandOrSnippet": "# Test in an Incognito browser window after updating cert/ACS:\n# Use browser DevTools -> Network -> SAML tracer extension (or check IdP Sign-In Logs)\n# Always keep 1 non-federated break-glass Org Admin with hardware MFA!",
+        "language": "text"
+      }
+    ],
+    "preventionTips": [
+      "Calendar-track IdP X.509 certificate expiration dates 30 days ahead so renewals never lock out the whole company.",
+      "Maintain an exempt break-glass Atlassian Org Admin login stored in your enterprise password vault with MFA.",
+      "Always verify `user.mail` matches the verified Atlassian domain email before onboarding users to SCIM/SSO."
+    ],
+    "faqs": [
+      {
+        "question": "Why did SSO suddenly break for EVERY user overnight with no changes made in Jira?",
+        "answer": "Most commonly your Identity Provider (Okta, Entra ID, or Google) auto-rotated or expired its SAML signing certificate. Upload the new IdP certificate/metadata into Atlassian/Jira immediately."
+      },
+      {
+        "question": "Why does SAML work for most employees but fail for one newly renamed user?",
+        "answer": "The user's email/UPN changed in the IdP without updating their Atlassian/Jira account email, causing a NameID mismatch against the verified domain account."
+      }
+    ],
+    "relatedSlugs": [
+      "automation-rule-loop-limit",
+      "workflow-transition-blocked"
+    ],
+    "lastUpdated": "2026-12-19"
+  }
+]

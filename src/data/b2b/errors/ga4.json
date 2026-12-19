@@ -1,0 +1,203 @@
+[
+  {
+    "slug": "not-set-dimension-error",
+    "platform": "ga4",
+    "errorCode": "(not set)",
+    "title": "GA4 \"(not set)\" Error in Reports (Session/Landing Page)",
+    "metaTitle": "Fix GA4 (not set) Error in Landing Page & Reports",
+    "metaDescription": "Fix GA4 '(not set)' values in Landing Page, Source/Medium, and Session reports by fixing missing session_start tags, UTMs, and processing delays.",
+    "severity": "Medium",
+    "affectedVersions": [
+      "Google Analytics 4 (GA4 Properties)",
+      "Google Tag (gtag.js) & GTM",
+      "BigQuery Export & Explorations"
+    ],
+    "rawErrorSignature": "GA4 Report — Landing page / Session source / medium:\n(not set) — 18.4% of sessions / events missing attribution dimension.",
+    "rootCause": "In GA4, `(not set)` means Google received an event without the expected session or parameter value. Common causes include: (1) looking at same-day data before GA4's 24–48 hour processing completes, (2) custom/Measurement Protocol events firing without `session_id` or `page_location`, (3) Consent Mode denying cookies without session pings, or (4) sessions expiring after 30 minutes of inactivity before firing an engagement event without a fresh `page_view`.",
+    "quickFixSummary": "Wait 24–48 hours before diagnosing `(not set)` on today's traffic, ensure your Google Tag loads FIRST on every page before custom events fire, include `session_id` + `engagement_time_msec` in Measurement Protocol hits, and inspect broken parameters in GA4 **DebugView**.",
+    "fixSteps": [
+      {
+        "stepNumber": 1,
+        "title": "Exclude the Last 48 Hours & Check Processing Latency",
+        "details": "GA4 session attribution (`Session source / medium`, `Landing page`, `Campaign`) takes up to 24–48 hours to process completely—intraday reports almost always show elevated `(not set)`.",
+        "commandOrSnippet": "# Diagnostic filter rule:\n# Set GA4 date range to end 2 days ago (exclude yesterday & today)\n# Compare 'Landing page + query string' (not just raw 'Page path') against 'page_view' count.",
+        "language": "text"
+      },
+      {
+        "stepNumber": 2,
+        "title": "Ensure Your Google Tag Fires BEFORE Custom Events in GTM",
+        "details": "If an event tag (scroll, button click, purchase) fires on Initialization/All Pages before the GA4 Google Tag initializes, the session lacks `session_start`/`page_view`, creating a `(not set)` landing page.",
+        "commandOrSnippet": "# GTM Trigger Ordering Fix:\n# - Fire Google Tag (Config) on Trigger: 'Initialization - All Pages'\n# - Fire custom GA4 Event tags on 'Container Loaded' / 'DOM Ready' / 'Window Loaded' or specific Data Layer events\n# - Verify in GA4 Admin -> DebugView that session_start & page_view arrive FIRST!",
+        "language": "text"
+      },
+      {
+        "stepNumber": 3,
+        "title": "Fix Measurement Protocol Events Missing `session_id`",
+        "details": "Server-side hits sent to `/mp/collect` without the visitor's real `session_id` (and `engagement_time_msec`) create orphaned sessions attributed entirely to `(not set)`.",
+        "commandOrSnippet": "{\n  \"client_id\": \"123456789.1700000000\",\n  \"events\": [{\n    \"name\": \"purchase\",\n    \"params\": {\n      \"session_id\": \"1766123456\",\n      \"engagement_time_msec\": 100,\n      \"transaction_id\": \"ORD-9012\",\n      \"currency\": \"USD\",\n      \"value\": 149.00\n    }\n  }]\n}",
+        "language": "json"
+      },
+      {
+        "stepNumber": 4,
+        "title": "Audit Auto-Tagging (Google Ads), UTMs & Custom Dimensions",
+        "details": "For `(not set)` in Paid campaigns, verify Google Ads Auto-Tagging (`gclid`) is ON and redirects do not strip query params. For custom dimensions showing `(not set)`, ensure you registered the exact parameter name under Admin → Custom definitions (it won't backfill past dates!).",
+        "commandOrSnippet": "# Verify redirects preserve UTM and gclid query parameters:\ncurl -sSI \"https://example.com/?utm_source=test&gclid=ABC123\" | grep -iE 'http/|location'",
+        "language": "bash"
+      }
+    ],
+    "preventionTips": [
+      "Always register custom GA4 event parameters in Admin → Custom definitions as soon as you deploy new event tracking.",
+      "Fire the base Google Tag on `Initialization - All Pages` so `page_view` and `session_start` always precede interaction events.",
+      "Never let HTTP→HTTPS or non-www→www redirects strip `gclid` or `utm_*` query strings."
+    ],
+    "faqs": [
+      {
+        "question": "Is a small percentage (1–3%) of (not set) in GA4 normal?",
+        "answer": "Yes—minor `(not set)` can come from ad blockers, Consent Mode declines, tab wake-ups after 30-minute session timeouts, and intraday processing. Investigate seriously when it exceeds ~5–10%."
+      },
+      {
+        "question": "Why does my brand-new custom dimension show (not set) for last month's data?",
+        "answer": "GA4 custom dimensions are NOT retroactive—they only begin populating from the day you register them in Admin → Custom definitions."
+      }
+    ],
+    "relatedSlugs": [
+      "duplicate-purchase-events",
+      "tag-not-firing-gtm"
+    ],
+    "lastUpdated": "2026-12-19"
+  },
+  {
+    "slug": "duplicate-purchase-events",
+    "platform": "ga4",
+    "errorCode": "DUPLICATE_PURCHASE",
+    "title": "GA4 Duplicate Purchase Events / Double-Counted Revenue",
+    "metaTitle": "Fix GA4 Duplicate Purchase Events & Revenue (2026)",
+    "metaDescription": "Fix GA4 double-counted revenue by passing a unique transaction_id, preventing thank-you page reloads, and removing duplicate GTM/gtag purchase tags.",
+    "severity": "Critical",
+    "affectedVersions": [
+      "GA4 Ecommerce (purchase Event)",
+      "Google Tag Manager / Shopify / WooCommerce",
+      "Server-Side GTM & Measurement Protocol"
+    ],
+    "rawErrorSignature": "GA4 Monetization → Ecommerce purchases:\nTotal revenue is ~2x Stripe/Shopify backend orders; same transaction_id appears multiple times in Explorations or DebugView.",
+    "rootCause": "Double-counted GA4 revenue happens when: (1) a `purchase` event omits a unique `transaction_id` (preventing GA4's built-in deduplication!), (2) BOTH a hardcoded/plugin tag (Shopify/WooCommerce) AND a GTM tag fire `purchase`, (3) both client-side and Measurement Protocol send different `transaction_id` formats, or (4) GA4 sends `purchase` on every reload of `/thank-you` without persisting a fired flag.",
+    "quickFixSummary": "Pass a strictly identical, non-empty **`transaction_id`** on every `purchase` event (GA4 deduplicates identical IDs automatically!), remove duplicate plugin/GTM purchase tags, and block repeat fires on thank-you page refreshes using backend/localStorage guards.",
+    "fixSteps": [
+      {
+        "stepNumber": 1,
+        "title": "Verify Duplicates & Missing `transaction_id` in GA4 Explorations",
+        "details": "Create a Free Form Exploration with Row = `Transaction ID` and Values = `Event count` (filtered to `event_name = purchase`). Any row showing Count > 1 or `(not set)` proves missing/mismatched IDs or duplicate firing.",
+        "commandOrSnippet": "# Check BigQuery export (if linked) for duplicate order IDs:\nSELECT\n  (SELECT value.string_value FROM UNNEST(event_params) WHERE key = 'transaction_id') AS tx_id,\n  COUNT(*) AS purchase_hits\nFROM `project.analytics_123456789.events_*`\nWHERE event_name = 'purchase'\nGROUP BY tx_id\nHAVING purchase_hits > 1\nORDER BY purchase_hits DESC LIMIT 20;",
+        "language": "sql"
+      },
+      {
+        "stepNumber": 2,
+        "title": "Always Send a Unique, Consistent `transaction_id`",
+        "details": "GA4 automatically deduplicates `purchase` events sharing the EXACT same `transaction_id` (trimmed string). Ensure client-side GTM and server-side Measurement Protocol use the exact same format (e.g., `\"ORD-9012\"`, not `9012` vs `\"#9012\"`).",
+        "commandOrSnippet": "window.dataLayer = window.dataLayer || [];\nwindow.dataLayer.push({ ecommerce: null }); // Clear previous ecommerce object!\nwindow.dataLayer.push({\n  event: 'purchase',\n  ecommerce: {\n    transaction_id: 'ORD-9012', // Required unique string for GA4 deduplication!\n    value: 149.00,\n    currency: 'USD',\n    items: [{ item_id: 'SKU-101', item_name: 'Pro Plan', price: 149.00, quantity: 1 }]\n  }\n});",
+        "language": "javascript"
+      },
+      {
+        "stepNumber": 3,
+        "title": "Eliminate Overlapping GTM, Plugin & Hardcoded Tags",
+        "details": "Open Chrome DevTools → Network → filter `/g/collect` → complete ONE test order. If you see TWO `en=purchase` requests, disable the redundant source (e.g., Shopify Google & YouTube app + manual GTM tag, or WooCommerce plugin + GTM4WP).",
+        "commandOrSnippet": "# DevTools Network filter check:\n# Filter: collect?v=2   (look for 'en=purchase')\n# Expect EXACTLY 1 request per completed order (check tid=G-XXXXXX matches your property!)",
+        "language": "text"
+      },
+      {
+        "stepNumber": 4,
+        "title": "Block Fires on Thank-You Page Reloads & Browser Back",
+        "details": "Guard the `dataLayer.push` on `/order-confirmation` so refreshing the page never emits a second purchase event (especially when `transaction_id` could be empty or parsed oddly).",
+        "commandOrSnippet": "const key = `ga4_purchased_${order.id}`;\nif (!localStorage.getItem(key)) {\n  window.dataLayer.push({ ecommerce: null });\n  window.dataLayer.push({ event: 'purchase', ecommerce: { transaction_id: String(order.id), value: order.total, currency: 'USD', items: order.items } });\n  localStorage.setItem(key, '1');\n}",
+        "language": "javascript"
+      }
+    ],
+    "preventionTips": [
+      "Always call `dataLayer.push({ ecommerce: null })` right before pushing a new ecommerce event in GTM.",
+      "Pick ONE source of truth for `purchase` tracking (e.g., native platform app OR GTM—never both simultaneously).",
+      "Match `transaction_id` identically between browser GA4 tags and server-side Measurement Protocol/webhooks so deduplication works automatically."
+    ],
+    "faqs": [
+      {
+        "question": "Does GA4 automatically deduplicate duplicate purchase events with the same transaction_id?",
+        "answer": "Yes—for identical `transaction_id` values received in the same user/property context (and across client + Measurement Protocol when matching), GA4 deduplicates revenue in standard reports automatically."
+      },
+      {
+        "question": "Why does revenue STILL double even after I add transaction_id?",
+        "answer": "Check whitespace, prefixes (`#1001` vs `1001`), numeric vs string differences, or firing the second event to a DIFFERENT Measurement ID or missing `session_id`."
+      }
+    ],
+    "relatedSlugs": [
+      "not-set-dimension-error",
+      "tag-not-firing-gtm"
+    ],
+    "lastUpdated": "2026-12-19"
+  },
+  {
+    "slug": "tag-not-firing-gtm",
+    "platform": "ga4",
+    "errorCode": "GTM_TAG_NOT_FIRED",
+    "title": "GA4 Tag Not Firing in Google Tag Manager (GTM)",
+    "metaTitle": "Fix GA4 Tag Not Firing in Google Tag Manager (GTM)",
+    "metaDescription": "Fix GA4 tags not firing in GTM by checking Preview/Tag Assistant triggers, Consent Mode defaults, Measurement ID typos, and CSP/ad blockers.",
+    "severity": "High",
+    "affectedVersions": [
+      "Google Tag Manager (Web & Server-Side)",
+      "GA4 Google Tag & Event Tags",
+      "Consent Mode v2 & Content Security Policy"
+    ],
+    "rawErrorSignature": "GTM Tag Assistant (Preview Mode): Tag 'GA4 - Configuration / Purchase' -> Status: Not Fired.\nGA4 Realtime / DebugView shows 0 active users.",
+    "rootCause": "The GA4 tag fails to fire because of: (1) an unpublished GTM container workspace (working only in Preview!), (2) a Trigger condition mismatch (exact event name typo, case sensitivity, missing `dataLayer` push, or exception blocking trigger), (3) Consent Mode v2 denying `analytics_storage` before user consent, (4) a typo in the `G-XXXXXXXXXX` Measurement ID, or (5) a strict Content Security Policy (CSP) / ad blocker blocking `googletagmanager.com`.",
+    "quickFixSummary": "Open GTM **Preview (Tag Assistant)**, inspect the exact blocked tag under 'Tags Not Fired' to see which red `X` trigger condition failed, verify the container is **Published** (not just saved!), check Consent Mode state and Browser Console CSP errors, and confirm the `G-` Measurement ID matches GA4.",
+    "fixSteps": [
+      {
+        "stepNumber": 1,
+        "title": "Debug the Exact Failing Trigger Condition in GTM Preview",
+        "details": "Open GTM → **Preview** → enter your URL → click the expected event in the left timeline → click your tag under **Tags Not Fired**. GTM marks every mismatched trigger rule with a red **X** (commonly casing: `Page URL` vs `purchase` vs `Purchase`).",
+        "commandOrSnippet": "# Common GTM trigger mistakes:\n# - Custom Event name is case-sensitive ('purchase' != 'Purchase')\n# - Using 'Page Path equals /thank-you' when actual URL is '/thank-you/' (use 'contains'!)\n# - Exception trigger accidentally matches the page/event.",
+        "language": "text"
+      },
+      {
+        "stepNumber": 2,
+        "title": "Verify GTM Container Snippet & Published Version",
+        "details": "Confirm BOTH GTM `<script>` (in `<head>`) and `<noscript>` snippets match your exact `GTM-XXXXXXX` Container ID, and click **Submit → Publish** inside GTM (saving changes in Workspace does NOT push them live!).",
+        "commandOrSnippet": "# Check live HTML includes the exact GTM container ID:\ncurl -sS https://example.com | grep -oE 'GTM-[A-Z0-9]+' | sort -u",
+        "language": "bash"
+      },
+      {
+        "stepNumber": 3,
+        "title": "Check Consent Mode v2 State & Browser Console CSP Errors",
+        "details": "Open Chrome DevTools → Console for `Refused to load script... Content Security Policy` errors, and check the **Consent** tab inside Tag Assistant to confirm `analytics_storage` isn't stuck permanently `denied`.",
+        "commandOrSnippet": "// Required CSP directives when hosting behind strict security headers:\n// script-src: https://www.googletagmanager.com\n// connect-src: https://*.google-analytics.com https://*.analytics.google.com https://*.googletagmanager.com\n// img-src: https://*.google-analytics.com https://*.googletagmanager.com",
+        "language": "text"
+      },
+      {
+        "stepNumber": 4,
+        "title": "Confirm `G-` Measurement ID & Test in GA4 DebugView",
+        "details": "Copy the exact `G-XXXXXXXXXX` Measurement ID from GA4 Admin → Data Streams (no trailing spaces!). While running GTM Preview, verify green hits appear inside GA4 Admin → **DebugView**.",
+        "commandOrSnippet": "# Chrome DevTools -> Network -> filter 'collect?v=2'\n# Confirm HTTP 204 response and 'tid=G-XXXXXXXXXX' matches your GA4 Web Data Stream!",
+        "language": "text"
+      }
+    ],
+    "preventionTips": [
+      "Always test GTM changes inside Preview/Tag Assistant + GA4 DebugView before clicking Submit → Publish.",
+      "Store your `G-XXXXXXXXXX` Measurement ID once in a GTM Constant Variable to prevent typos across multiple event tags.",
+      "Whitelisted CSP domains (`googletagmanager.com`, `google-analytics.com`) should be verified whenever security headers are tightened."
+    ],
+    "faqs": [
+      {
+        "question": "Why does my GA4 tag fire in GTM Preview mode but stop working on the live site?",
+        "answer": "You forgot to click **Submit → Publish** inside GTM! Preview only renders your local Draft workspace in your browser."
+      },
+      {
+        "question": "Does an ad blocker break Tag Assistant / GTM Preview testing?",
+        "answer": "Yes—disable ad blockers (uBlock/Brave Shields) on your test profile when debugging GTM, and remember real users with blockers will still suppress browser-side GA4 hits."
+      }
+    ],
+    "relatedSlugs": [
+      "not-set-dimension-error",
+      "duplicate-purchase-events"
+    ],
+    "lastUpdated": "2026-12-19"
+  }
+]

@@ -1,0 +1,202 @@
+[
+  {
+    "slug": "api-422-unprocessable-entity",
+    "platform": "bigcommerce",
+    "errorCode": "422 Unprocessable Entity",
+    "title": "BigCommerce API 422 Unprocessable Entity",
+    "metaTitle": "Fix BigCommerce API 422 Unprocessable Entity",
+    "metaDescription": "Fix BigCommerce V3 API 422 Unprocessable Entity errors by parsing the errors object, fixing duplicate SKUs, invalid categories, and variant options.",
+    "severity": "High",
+    "affectedVersions": [
+      "BigCommerce Catalog V3 & Orders V2/V3 APIs",
+      "ERP / PIM / Inventory Sync Integrations"
+    ],
+    "rawErrorSignature": "HTTP/2 422 Unprocessable Entity\n{\n  \"status\": 422,\n  \"title\": \"A product with the sku 'SKU-1042' already exists.\",\n  \"type\": \"https://developer.bigcommerce.com/api-docs/getting-started/api-status-codes\",\n  \"errors\": {\n    \"sku\": \"Duplicate SKU found\",\n    \"categories\": \"Category ID 999 does not exist.\"\n  }\n}",
+    "rootCause": "The request JSON was syntactically valid, but BigCommerce rejected its business data: duplicate product/variant `sku`, non-existent `categories` or `brand_id`, missing required fields (`name`, `type`, `price`, `weight`), exceeding variant option limits (>600 variants), or malformed URL slugs (`custom_url.url`).",
+    "quickFixSummary": "Inspect the `errors` key in the 422 JSON response (not just HTTP status), switch duplicate SKU creates to `PUT /v3/catalog/products/{id}` updates, validate category/brand IDs exist in the target store, and confirm required fields match V3 schema types.",
+    "fixSteps": [
+      {
+        "stepNumber": 1,
+        "title": "Log the Full 422 Body (`title` and `errors` Object)",
+        "details": "BigCommerce returns exact field-level diagnostics inside `body.errors`. Never swallow the response body in generic HTTP error wrappers.",
+        "commandOrSnippet": "const res = await fetch(`https://api.bigcommerce.com/stores/${STORE_HASH}/v3/catalog/products`, {\n  method: 'POST',\n  headers: { 'X-Auth-Token': TOKEN, 'Content-Type': 'application/json', Accept: 'application/json' },\n  body: JSON.stringify(payload)\n});\nif (res.status === 422) {\n  const err = await res.json();\n  console.error('BC 422 validation error:', err.title, err.errors);\n}",
+        "language": "javascript"
+      },
+      {
+        "stepNumber": 2,
+        "title": "Fix Duplicate SKU Conflicts by Updating Existing Products",
+        "details": "Before POSTing a product, query by `?sku=`—if it already exists, issue a `PUT /v3/catalog/products/{product_id}` update instead of creating a duplicate.",
+        "commandOrSnippet": "curl -sS \"https://api.bigcommerce.com/stores/$BC_STORE_HASH/v3/catalog/products?sku=SKU-1042\" \\\n  -H \"X-Auth-Token: $BC_TOKEN\" \\\n  -H \"Accept: application/json\" | jq '.data[] | {id, name, sku}'",
+        "language": "bash"
+      },
+      {
+        "stepNumber": 3,
+        "title": "Validate Referenced Category IDs, Brand IDs & Field Types",
+        "details": "Verify numeric fields (`price`, `weight`, `categories[]`) are actual JSON numbers (not quoted strings) and that every referenced category ID exists in this exact store.",
+        "commandOrSnippet": "{\n  \"name\": \"Ceramic Pour-Over Kettle\",\n  \"type\": \"physical\",\n  \"sku\": \"SKU-1042\",\n  \"price\": 49.95,\n  \"weight\": 1.4,\n  \"categories\": [23, 45]\n}",
+        "language": "json"
+      },
+      {
+        "stepNumber": 4,
+        "title": "Check Product Variant Limits & Custom URL Formatting",
+        "details": "Ensure `custom_url.url` starts and ends with `/` (e.g., `/ceramic-kettle/`), avoid duplicate product names on create, and verify variant SKU uniqueness across the entire catalog.",
+        "commandOrSnippet": "# Common BigCommerce V3 rules:\n# - Max 600 variants per product\n# - Product name must be unique across products (unless patched)\n# - custom_url.url format: \"/product-slug/\"",
+        "language": "text"
+      }
+    ],
+    "preventionTips": [
+      "Always pass `?sku=` lookups or maintain a local SKU → `product_id` map so sync jobs upsert cleanly instead of colliding.",
+      "Cast `price`, `weight`, `inventory_level`, and IDs strictly to JSON numbers before calling BigCommerce V3.",
+      "Sync category and brand lookup tables nightly when multiple ERP/PIM systems push to BigCommerce."
+    ],
+    "faqs": [
+      {
+        "question": "Why does BigCommerce return 422 even when my JSON syntax passes linting?",
+        "answer": "400 means malformed JSON syntax; 422 means valid JSON that failed BigCommerce catalog rules (duplicate SKU/name, missing required `weight`, invalid `category_id`, etc.)."
+      },
+      {
+        "question": "Can a BigCommerce product and variant share the same SKU?",
+        "answer": "No—SKUs must be unique across both base products and variants inside a store, except when the single SKU represents the product itself with no variant rows."
+      }
+    ],
+    "relatedSlugs": [
+      "webhook-delivery-failed",
+      "stencil-cli-build-error"
+    ],
+    "lastUpdated": "2026-12-19"
+  },
+  {
+    "slug": "webhook-delivery-failed",
+    "platform": "bigcommerce",
+    "errorCode": "WEBHOOK_DISABLED (Delivery Failed)",
+    "title": "BigCommerce Webhook Delivery Failed / Retries Exhausted",
+    "metaTitle": "Fix BigCommerce Webhook Delivery Failed / Retries",
+    "metaDescription": "Fix BigCommerce webhook delivery failures and disabled hooks by returning fast 200 OKs, validating TLS certs, checking payloads, and reactivating.",
+    "severity": "High",
+    "affectedVersions": [
+      "BigCommerce Webhooks API v3",
+      "store/order/* & store/product/* Scopes",
+      "Node.js / PHP / Serverless Receivers"
+    ],
+    "rawErrorSignature": "Webhook destination https://api.example.com/bc-hook failed delivery (timeout or non-2xx HTTP status).\nAfter retries over 48 hours, webhook status automatically changed to: is_active: false.",
+    "rootCause": "BigCommerce requires webhook endpoints to accept HTTPS POST requests (with valid trusted TLS certs and no redirects) and reply HTTP 2xx within ~10 seconds. After repeated timeouts or non-2xx responses over 48 hours, BigCommerce automatically **disables** the webhook (`is_active: false`), silently halting order/inventory syncs.",
+    "quickFixSummary": "Inspect `GET /v3/hooks` to identify webhooks flipped to `is_active: false`, fix the receiver's latency/TLS/5xx issue by returning HTTP 200 fast before queuing work asynchronously, and reactivate via `PUT /v3/hooks/{id}`.",
+    "fixSteps": [
+      {
+        "stepNumber": 1,
+        "title": "List All Webhooks & Identify Disabled Hooks (`is_active: false`)",
+        "details": "Query BigCommerce's V3 Hooks API to find every disabled subscription and verify the exact destination URL and event scope.",
+        "commandOrSnippet": "curl -sS \"https://api.bigcommerce.com/stores/$BC_STORE_HASH/v3/hooks\" \\\n  -H \"X-Auth-Token: $BC_TOKEN\" \\\n  -H \"Accept: application/json\" | jq '.data[] | {id, scope, destination, is_active}'",
+        "language": "bash"
+      },
+      {
+        "stepNumber": 2,
+        "title": "Return HTTP 200 Immediately & Queue Downstream API Calls",
+        "details": "BigCommerce sends minimal payloads (e.g., only `data.id`)—do NOT call back into BigCommerce Orders API synchronously before responding 200. Enqueue the job and return `200 OK` within 500ms.",
+        "commandOrSnippet": "app.post('/webhooks/bigcommerce', async (req, res) => {\n  if (req.headers['x-bc-secret'] !== process.env.BC_WEBHOOK_SECRET) {\n    return res.status(401).send('Unauthorized');\n  }\n  await orderQueue.add(req.body.scope, req.body, { jobId: `${req.body.scope}-${req.body.hash}` });\n  return res.status(200).json({ ok: true });\n});",
+        "language": "javascript"
+      },
+      {
+        "stepNumber": 3,
+        "title": "Verify Valid HTTPS TLS Chain & Zero Redirects",
+        "details": "Confirm the destination URL uses HTTPS with a complete CA certificate chain (no expired or self-signed certs), is not blocked by Cloudflare Bot Fight/WAF rules, and returns 200 directly without 301/302 redirects.",
+        "commandOrSnippet": "curl -i -sS -w '\\nTTFB:%{time_starttransfer}s HTTP:%{http_code}\\n' \\\n  -X POST \"https://api.example.com/webhooks/bigcommerce\" \\\n  -H \"Content-Type: application/json\" \\\n  -d '{\"scope\":\"store/order/created\",\"store_id\":\"123\",\"data\":{\"type\":\"order\",\"id\":101},\"hash\":\"test\"}'",
+        "language": "bash"
+      },
+      {
+        "stepNumber": 4,
+        "title": "Reactivate the Disabled Webhook via PUT /v3/hooks/{id}",
+        "details": "Once your receiver passes curl latency tests reliably, re-enable the webhook by setting `is_active: true`.",
+        "commandOrSnippet": "curl -X PUT \"https://api.bigcommerce.com/stores/$BC_STORE_HASH/v3/hooks/$HOOK_ID\" \\\n  -H \"X-Auth-Token: $BC_TOKEN\" \\\n  -H \"Content-Type: application/json\" \\\n  -d '{\"is_active\": true}'",
+        "language": "bash"
+      }
+    ],
+    "preventionTips": [
+      "Always set a custom authentication header (`headers` property on `/v3/hooks`) and verify it on your webhook endpoint.",
+      "Schedule a daily reconciliation poll for missed orders/status changes in case a webhook gets disabled temporarily.",
+      "Keep webhook receivers fast (<1s TTFB) and alert ops immediately if BigCommerce sends a webhook-disabled email."
+    ],
+    "faqs": [
+      {
+        "question": "Does BigCommerce automatically re-enable a webhook once my server comes back online?",
+        "answer": "No! After retries exhaust (~48 hours), BigCommerce flips `is_active` to `false`. You must explicitly send `PUT /v3/hooks/{id}` with `{\"is_active\": true}` to resume deliveries."
+      },
+      {
+        "question": "Why does BigCommerce only send the order ID in the webhook payload instead of full order details?",
+        "answer": "By design, BigCommerce sends lightweight event notifications (`scope`, `store_id`, `data.id`) so you fetch the latest authoritative record asynchronously from the Orders API."
+      }
+    ],
+    "relatedSlugs": [
+      "api-422-unprocessable-entity",
+      "stencil-cli-build-error"
+    ],
+    "lastUpdated": "2026-12-19"
+  },
+  {
+    "slug": "stencil-cli-build-error",
+    "platform": "bigcommerce",
+    "errorCode": "STENCIL_BUNDLE_ERROR",
+    "title": "BigCommerce Stencil CLI Build or Bundle Error",
+    "metaTitle": "Fix BigCommerce Stencil CLI Build & Bundle Errors",
+    "metaDescription": "Fix BigCommerce Stencil CLI bundle and build errors by matching supported Node.js versions via nvm, clearing node_modules, and fixing SCSS/JSON bugs.",
+    "severity": "Medium",
+    "affectedVersions": [
+      "@bigcommerce/stencil-cli v7–v8",
+      "Node.js 18 / 20 LTS (nvm)",
+      "Cornerstone & Custom Themes"
+    ],
+    "rawErrorSignature": "Error: Could not validate theme / SCSS compilation error / Webpack build failed.\nOr: node-sass / bindings error during `stencil start` or `stencil bundle`.",
+    "rootCause": "BigCommerce Stencil CLI strictly requires specific Node.js LTS versions (running Node 22+ or old Node 14/16 breaks native bindings and Webpack loaders). Other common failures include invalid `config.json`/`schema.json` syntax, malformed SCSS variables, exceeded theme bundle size limits (>50 MB zip), or missing `lang/en.json` translation keys.",
+    "quickFixSummary": "Switch to the exact Node.js LTS version required by your `@bigcommerce/stencil-cli` release using `nvm`, reinstall clean dependencies (`rm -rf node_modules && npm ci`), validate `config.json`/`schema.json`, and run `stencil bundle` to read exact SCSS/JSON errors.",
+    "fixSteps": [
+      {
+        "stepNumber": 1,
+        "title": "Switch to the Supported Node.js LTS Version via nvm",
+        "details": "Incompatible Node versions cause cryptic `ERR_OSSL_EVP_UNSUPPORTED`, native build failures, and CLI crashes. Check your installed `stencil-cli` version and match Node 18 or 20 LTS.",
+        "commandOrSnippet": "node -v\nstencil --version\nnvm install 20 && nvm use 20\nnpm install -g @bigcommerce/stencil-cli",
+        "language": "bash"
+      },
+      {
+        "stepNumber": 2,
+        "title": "Clean node_modules & Reinstall Locked Theme Packages",
+        "details": "Stale compiled packages after upgrading Node break `stencil start` and `stencil bundle`. Reinstall cleanly using `npm ci` (or `npm install`).",
+        "commandOrSnippet": "rm -rf node_modules assets/dist\nnpm ci\nstencil bundle",
+        "language": "bash"
+      },
+      {
+        "stepNumber": 3,
+        "title": "Validate Theme JSON & Language Files",
+        "details": "A single trailing comma or unescaped quote in `config.json`, `schema.json`, `schemaTranslations.json`, or `lang/en.json` immediately fails theme validation during `stencil bundle`.",
+        "commandOrSnippet": "for f in config.json schema.json schemaTranslations.json lang/en.json; do\n  [ -f \"$f\" ] && jq empty \"$f\" && echo \"OK: $f\" || echo \"ERROR: $f\"\ndone",
+        "language": "bash"
+      },
+      {
+        "stepNumber": 4,
+        "title": "Check Theme Zip Size Limit & Excluded Dev Files",
+        "details": "BigCommerce rejects theme uploads exceeding **50 MB**. Make sure large unoptimized videos, `.git/`, or backup zips are NOT sitting inside `assets/` or theme folders bundled into the zip.",
+        "commandOrSnippet": "du -sh assets/ templates/ lang/\n# Exclude extra files by checking .stencilignore or moving heavy media to WebDAV/CDN.",
+        "language": "bash"
+      }
+    ],
+    "preventionTips": [
+      "Pin the required Node.js version inside a `.nvmrc` file in the root of every Stencil theme repository.",
+      "Always run `stencil bundle` locally in CI before uploading theme zips via Web UI or `stencil push`.",
+      "Store large hero videos and raw source PSDs on a CDN/WebDAV—never inside `assets/img/`."
+    ],
+    "faqs": [
+      {
+        "question": "Why does stencil start crash with ERR_OSSL_EVP_UNSUPPORTED?",
+        "answer": "An older Webpack 4 theme is running under OpenSSL 3 (Node 17+). Upgrade Cornerstone/theme dependencies or temporarily switch via `nvm` to the exact supported Node LTS release."
+      },
+      {
+        "question": "Can I push a theme that fails stencil bundle locally?",
+        "answer": "No—`stencil push` invokes the exact same validation and bundle step, and BigCommerce rejects themes with invalid `config.json`, broken SCSS, or zips exceeding 50 MB."
+      }
+    ],
+    "relatedSlugs": [
+      "api-422-unprocessable-entity",
+      "webhook-delivery-failed"
+    ],
+    "lastUpdated": "2026-12-19"
+  }
+]

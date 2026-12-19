@@ -174,7 +174,7 @@
     "name": "Magento (Adobe Commerce)",
     "category": "E-Commerce",
     "description": "Fix Magento 2 bin/magento compilation errors, indexer lock deadlocks, static content deploy 404s, and Elasticsearch connection drops.",
-    "active": false,
+    "active": true,
     "icon": "magento",
     "badge": "Adobe Commerce",
     "docsUrl": "https://experienceleague.adobe.com/docs/commerce.html"
@@ -184,7 +184,7 @@
     "name": "BigCommerce",
     "category": "E-Commerce",
     "description": "Resolve BigCommerce V3 Catalog API 422 unprocessable entity, Stencil theme bundle compilation faults, and shipping carrier timeout drops.",
-    "active": false,
+    "active": true,
     "icon": "bigcommerce",
     "badge": "Catalog API & Stencil",
     "docsUrl": "https://developer.bigcommerce.com/docs"
@@ -194,7 +194,7 @@
     "name": "Jira (Atlassian)",
     "category": "Automation & CRM",
     "description": "Troubleshoot Jira automation rule execution limits, issue security scheme permission blocks, and workflow validator script failures.",
-    "active": false,
+    "active": true,
     "icon": "jira",
     "badge": "Atlassian & Workflows",
     "docsUrl": "https://support.atlassian.com/jira-software-cloud/"
@@ -204,7 +204,7 @@
     "name": "Sage",
     "category": "Accounting & Finance",
     "description": "Diagnose Sage 50 Accounting multi-user connection drops, company data file corruption, and payroll tax calculation update lockouts.",
-    "active": false,
+    "active": true,
     "icon": "sage",
     "badge": "Sage 50 & 100",
     "docsUrl": "https://www.sage.com/en-us/support/"
@@ -214,7 +214,7 @@
     "name": "FreshBooks",
     "category": "Accounting & Finance",
     "description": "Fix FreshBooks recurring invoice generation halts, bank reconciliation mismatch alerts, and client portal authentication drops.",
-    "active": false,
+    "active": true,
     "icon": "freshbooks",
     "badge": "Invoicing & Payroll",
     "docsUrl": "https://support.freshbooks.com/"
@@ -224,7 +224,7 @@
     "name": "Google Analytics 4 (GA4)",
     "category": "Spreadsheets & BI",
     "description": "Resolve GA4 BigQuery export schema mismatch, conversion event thresholding omissions, and measurement protocol 400 payload errors.",
-    "active": false,
+    "active": true,
     "icon": "ga4",
     "badge": "Events & BigQuery",
     "docsUrl": "https://support.google.com/analytics"
