@@ -1,0 +1,342 @@
+[
+  {
+    "slug": "error-400-invalid-json-mapping",
+    "platform": "make",
+    "errorCode": "400 DataError (Invalid JSON)",
+    "title": "Make.com 400 Bad Request (Invalid JSON Payload / Mapping)",
+    "metaTitle": "Fix Make.com 400 Bad Request Invalid JSON Mapping",
+    "metaDescription": "Fix Make.com 400 Bad Request errors caused by unescaped quotes, newlines, or null pills in JSON payloads using Create JSON and escapeJSON.",
+    "severity": "High",
+    "affectedVersions": [
+      "Make.com HTTP / Custom Webhook Modules",
+      "Make JSON → Create JSON / Parse JSON",
+      "REST API & OpenAI / Slack / CRM Modules"
+    ],
+    "rawErrorSignature": "DataError [400]: Bad Request — Invalid JSON payload / Unexpected token at position 42\nBundle validation failed for 1 parameter(s): Cannot parse JSON body.",
+    "rootCause": "Hand-typing raw JSON inside a Make.com HTTP Request body inserts unescaped double quotes (\"), line breaks (\\n), tabs, or trailing commas whenever mapped variable pills contain multi-line user text, HTML, or empty values. That produces malformed JSON that the destination API immediately rejects with HTTP 400.",
+    "quickFixSummary": "Stop hand-building raw JSON strings with mapped pills—use Make's built-in JSON → Create JSON module (with a Data Structure) to automatically escape special characters, or wrap free-text variables with the `escapeJSON()` helper.",
+    "fixSteps": [
+      {
+        "stepNumber": 1,
+        "title": "Replace Raw JSON Text With the JSON → Create JSON Module",
+        "details": "Add a 'JSON → Create JSON' module immediately before your HTTP request, define the expected Data Structure (fields + types), and map your pills there. Make serializes and escapes quotes, newlines, and unicode safely every time.",
+        "commandOrSnippet": "# Make.com scenario flow:\n# [Trigger] -> [JSON: Create JSON (with Data Structure)] -> [HTTP: Make a request]\n# In HTTP module:\n#   Body type: Raw\n#   Content type: JSON (application/json)\n#   Request content: {{2.json}}  (output pill from Create JSON)",
+        "language": "text"
+      },
+      {
+        "stepNumber": 2,
+        "title": "Escape Special Characters Inline If Using Raw Text",
+        "details": "If you must keep a raw JSON body template, wrap every dynamic string pill in Make's `escapeJSON()` or `replace()` functions so quotes and line breaks cannot break JSON syntax.",
+        "commandOrSnippet": "{\n  \"name\": \"{{escapeJSON(1.customer_name)}}\",\n  \"notes\": \"{{escapeJSON(1.message)}}\",\n  \"amount\": {{ifempty(1.amount; 0)}}\n}",
+        "language": "json"
+      },
+      {
+        "stepNumber": 3,
+        "title": "Guard Null/Empty Values on Numbers & Booleans",
+        "details": "In raw JSON templates, an empty numeric pill leaves `\"amount\": ,` which is invalid JSON. Wrap numbers in `ifempty(pill; 0)` (or `null`) and strip surrounding quotes on booleans/numbers.",
+        "commandOrSnippet": "# Common invalid raw JSON bugs:\n# BAD:  \"count\": {{1.qty}},           -> becomes \"count\": ,\n# GOOD: \"count\": {{ifempty(1.qty; 0)}},\n# BAD:  \"tags\": {{1.tags}},           -> plain comma string instead of array\n# GOOD: Use JSON: Create JSON or {{toString(split(1.tags; \",\"))}}",
+        "language": "text"
+      },
+      {
+        "stepNumber": 4,
+        "title": "Inspect the Exact Outgoing Request Input Bundle",
+        "details": "Click the speech-bubble execution inspector on the failing HTTP module → Input → Request content, copy the raw body, and validate it in a JSON linter (or jq) to spot the exact illegal character or trailing comma.",
+        "commandOrSnippet": "# Test exact body copied from Make execution inspector:\npbpaste | jq . || echo 'Invalid JSON - check the line/column reported above'",
+        "language": "bash"
+      }
+    ],
+    "preventionTips": [
+      "Always use 'JSON → Create JSON' instead of string concatenation whenever sending user-generated text or emails to an API.",
+      "Set 'Parse response: Yes' on HTTP modules so downstream steps receive structured pills safely.",
+      "Add a Filter before API calls to drop records missing required fields (e.g., email Exists) instead of burning error retries."
+    ],
+    "faqs": [
+      {
+        "question": "Why does my Make HTTP module work during testing but throw 400 in production?",
+        "answer": "Your test payload probably used plain text without quotes or line breaks, whereas a real production record contained a double quote, newline, or empty value that broke your hand-built JSON."
+      },
+      {
+        "question": "Does the JSON → Create JSON module handle nested arrays and objects?",
+        "answer": "Yes—pair an Array Aggregator targeting the Create JSON Data Structure's array schema to generate perfectly escaped nested JSON arrays."
+      }
+    ],
+    "relatedSlugs": [
+      "scenario-stopped-504-timeout",
+      "error-429-rate-limit-backoff",
+      "webhook-queue-full-or-stuck"
+    ],
+    "lastUpdated": "2026-12-19"
+  },
+  {
+    "slug": "error-429-rate-limit-backoff",
+    "platform": "make",
+    "errorCode": "429 RateLimitError",
+    "title": "Make.com 429 Rate Limit Error (Too Many Requests)",
+    "metaTitle": "Fix Make.com 429 Rate Limit Error (Too Many Calls)",
+    "metaDescription": "Fix Make.com 429 Too Many Requests errors using Break error handlers, Sleep modules, sequential processing, and reduced iterator burst rates.",
+    "severity": "High",
+    "affectedVersions": [
+      "Make.com Scenarios & Iterators",
+      "OpenAI / HubSpot / Airtable / Shopify / Google Sheets",
+      "Make Error Handlers (Break / Ignore)"
+    ],
+    "rawErrorSignature": "RateLimitError [429]: Too Many Requests. Rate limit exceeded—please slow down and retry later.\nScenario deactivated after consecutive unhandled errors.",
+    "rootCause": "An Iterator or parallel webhook burst fired dozens of sequential module calls per second against a rate-limited destination API (commonly Airtable 5 req/sec, HubSpot 10 req/sec, OpenAI TPM, or Google Sheets 60 writes/min). Without a Break error handler or pacing delay, Make retries rapidly or turns the scenario OFF.",
+    "quickFixSummary": "Attach a Break error handler (with automatic delayed retries), insert a Tools → Sleep module (1–2s) inside tight Iterator loops, switch bulk apps to batch/upsert endpoints, and enable 'Sequential processing' in Scenario Settings.",
+    "fixSteps": [
+      {
+        "stepNumber": 1,
+        "title": "Attach a 'Break' Error Handler to Retry Without Stopping the Scenario",
+        "details": "Right-click the rate-limited module → Add error handler → Directives → Break. Enable 'Automatically complete execution', set Number of attempts (e.g., 3–5), and Interval between attempts (e.g., 2–5 minutes).",
+        "commandOrSnippet": "# Make.com Break directive config:\n# - Automatically complete execution: YES\n# - Number of attempts: 4\n# - Interval between attempts: 2 (minutes)\n# NOTE: Break requires 'Allow storing of incomplete executions' = YES in Scenario Settings!",
+        "language": "text"
+      },
+      {
+        "stepNumber": 2,
+        "title": "Insert a Tools → Sleep Module Inside High-Volume Loops",
+        "details": "If an Iterator loops through 50–200 items calling Airtable, Notion, or Google Sheets, add a 'Tools → Sleep' module right before the API call (e.g., 1 second for 1 req/s, 2 seconds for strict quotas) to smooth burst traffic.",
+        "commandOrSnippet": "# Flow:\n# [Iterator] -> [Tools: Sleep (Delay = 1s)] -> [HTTP / Airtable / Sheets Module]\n# Tip: Keep total loop runtime below Make's 40-minute scenario execution timeout!",
+        "language": "text"
+      },
+      {
+        "stepNumber": 3,
+        "title": "Enable Sequential Processing & Cap Webhook Batch Size",
+        "details": "Open Scenario Settings (gear icon) → enable 'Sequential processing' so overlapping webhook executions don't slam the same API in parallel, and set 'Max number of results' on polling triggers to a reasonable batch (e.g., 10–25).",
+        "commandOrSnippet": "# Scenario Settings:\n# - Sequential processing: ON\n# - Allow storing of incomplete executions: ON\n# - Max number of cycles per run: 1 (if triggered every 5-15 mins)",
+        "language": "text"
+      },
+      {
+        "stepNumber": 4,
+        "title": "Use Bulk/Batch Endpoints Instead of Per-Row API Calls",
+        "details": "Use Array Aggregator to bundle 10–100 items together and send them to a single batch endpoint (e.g., Google Sheets 'Bulk Add Rows', HubSpot Batch Upsert, Airtable batch create up to 10 records).",
+        "commandOrSnippet": "# Instead of 100 separate API calls:\n# [Iterator] -> [Array Aggregator (Group 10)] -> [HTTP: Batch Create]\n# Reduces API call count by 90% and speeds up the scenario dramatically.",
+        "language": "text"
+      }
+    ],
+    "preventionTips": [
+      "Enable 'Allow storing of incomplete executions' on every production scenario before attaching Break handlers.",
+      "Schedule heavy batch syncs on staggered intervals (e.g., :07, :22, :37, :52) rather than :00 top-of-the-hour bursts.",
+      "Add an Email/Slack notification on the error path when repeated 429s persist so ops catches runaway loops early."
+    ],
+    "faqs": [
+      {
+        "question": "Why does Make refuse to let me add a Break error handler?",
+        "answer": "You must first open Scenario Settings (gear icon) and turn ON 'Allow storing of incomplete executions', then save the scenario."
+      },
+      {
+        "question": "Does the Tools → Sleep module consume extra Make operations?",
+        "answer": "Yes—1 operation per Sleep execution. For very large datasets (1,000+ rows), batching with an Array Aggregator is much cheaper and faster than sleeping per row."
+      }
+    ],
+    "relatedSlugs": [
+      "scenario-stopped-504-timeout",
+      "webhook-queue-full-or-stuck",
+      "error-400-invalid-json-mapping"
+    ],
+    "lastUpdated": "2026-12-19"
+  },
+  {
+    "slug": "webhook-queue-full-or-stuck",
+    "platform": "make",
+    "errorCode": "WEBHOOK_QUEUE_FULL",
+    "title": "Make.com Webhook Queue Stuck or Exceeded Limit",
+    "metaTitle": "Fix Make.com Webhook Queue Stuck or Exceeded Limit",
+    "metaDescription": "Fix Make.com webhook queues stuck on old payloads or exceeding plan limits by draining queues, fixing incomplete executions, and scheduling runs.",
+    "severity": "High",
+    "affectedVersions": [
+      "Make.com Custom Webhooks & Mailhooks",
+      "Instant Triggers & Queue Settings",
+      "Sequential Processing & Plan Quotas"
+    ],
+    "rawErrorSignature": "Warning: Webhook queue has reached its maximum size limit — new incoming webhooks are being dropped or returning HTTP 410/429.\nScenario paused with pending items in Webhook Queue.",
+    "rootCause": "Incoming webhooks piled up faster than the scenario could process them—either because the scenario was switched OFF, stuck on a failing execution under 'Sequential processing', waiting on unresolved Incomplete Executions, or exceeding the plan's maximum webhook queue size/retention limit (triggering dropped events or HTTP 410/429 back to the sender).",
+    "quickFixSummary": "Switch the scenario to 'Immediately as data arrives', resolve or clear the blocking Incomplete Execution if Sequential Processing is ON, inspect/drain the webhook queue from the Webhook icon badge, and split heavy downstream steps into a secondary scenario.",
+    "fixSteps": [
+      {
+        "stepNumber": 1,
+        "title": "Check Trigger Scheduling & Scenario Active State",
+        "details": "Confirm the scenario toggle is ON and the scheduling setting is 'Immediately as data arrives' (not 'Every 15 minutes' or 'Once'). If scheduled infrequently during bursts, queues fill rapidly.",
+        "commandOrSnippet": "# Make.com checklist:\n# 1. Bottom-left toggle: ON (Active)\n# 2. Schedule setting: Immediately as data arrives\n# 3. Click the numeric badge on the Webhook module -> View queue details",
+        "language": "text"
+      },
+      {
+        "stepNumber": 2,
+        "title": "Unblock Sequential Processing & Incomplete Executions",
+        "details": "If 'Sequential processing' is enabled and a single failed run sits in Incomplete Executions, Make blocks the ENTIRE webhook queue behind it until that execution resolves or is deleted.",
+        "commandOrSnippet": "# To unblock:\n# Open Scenario -> Incomplete Executions tab\n# 1. Fix the root error (e.g., expired token/400 mapping)\n# 2. Click 'Retry' on the oldest failing execution OR 'Delete' stale junk payloads\n# 3. Watch the queued webhooks resume draining automatically.",
+        "language": "text"
+      },
+      {
+        "stepNumber": 3,
+        "title": "Drain or Purge Backlog Cleanly (Max Results Setting)",
+        "details": "When draining a large backlog, click 'Run once' and choose 'Process existing data' (or temporarily set Max number of results per execution to 5–10 on scheduled runs) so you don't overwhelm downstream APIs.",
+        "commandOrSnippet": "# Inside Webhook Queue menu:\n# - 'Process existing' -> replays queued payloads in FIFO order\n# - 'Delete all data in queue' -> ONLY use if backlog consists of invalid test/duplicate events",
+        "language": "text"
+      },
+      {
+        "stepNumber": 4,
+        "title": "Fast-Acknowledge Senders With Webhook Response & Decouple",
+        "details": "Add a 'Webhooks → Webhook response' module early (returning HTTP 200 immediately) or route heavy tasks to a dedicated worker scenario/Data Store so the ingestion trigger never stalls.",
+        "commandOrSnippet": "# Fast webhook ingestion pattern:\n# [Custom Webhook] -> [Webhook Response: 200 OK] -> [Heavy API/AI processing]\n# Prevents senders (Shopify/Stripe/HubSpot) from retrying and multiplying queue volume!",
+        "language": "text"
+      }
+    ],
+    "preventionTips": [
+      "Always respond HTTP 200 within a few seconds using a 'Webhook response' module so upstream senders don't storm your queue with duplicate retries.",
+      "Disable 'Sequential processing' unless strict FIFO ordering is genuinely required by your business logic.",
+      "Monitor Make's Incomplete Executions folder and scenario-deactivated email alerts daily."
+    ],
+    "faqs": [
+      {
+        "question": "Why did an upstream app (Shopify/Stripe) receive HTTP 410 Gone from my Make webhook?",
+        "answer": "Make returns HTTP 410 when a custom webhook URL has been deleted or disconnected from any scenario. Recreate or reattach the webhook and update the URL at the sender."
+      },
+      {
+        "question": "Do queued webhooks vanish if my scenario turns off after an error?",
+        "answer": "Make retains queued webhooks up to your plan's queue limit and retention window—once the queue hits its max capacity, new incoming events are dropped or rejected until drained."
+      }
+    ],
+    "relatedSlugs": [
+      "error-429-rate-limit-backoff",
+      "scenario-stopped-504-timeout",
+      "oauth-connection-expired"
+    ],
+    "lastUpdated": "2026-12-19"
+  },
+  {
+    "slug": "oauth-connection-expired",
+    "platform": "make",
+    "errorCode": "ConnectionError (invalid_grant)",
+    "title": "Make.com Connection Error: OAuth Token Expired / Invalid Grant",
+    "metaTitle": "Fix Make.com OAuth Connection Expired / Grant Err",
+    "metaDescription": "Fix Make.com OAuth invalid_grant and expired token errors in Google, HubSpot, and Salesforce modules by reauthorizing scopes and Publishing apps.",
+    "severity": "Critical",
+    "affectedVersions": [
+      "Make.com Connections Manager",
+      "Google Workspace / Gmail / Sheets (Testing Mode)",
+      "HubSpot / Salesforce / QuickBooks / Xero OAuth"
+    ],
+    "rawErrorSignature": "ConnectionError: [401] Token has been expired or revoked (invalid_grant).\nThe connection used by this module needs to be reauthorized.",
+    "rootCause": "The connected SaaS platform revoked or expired Make's OAuth 2.0 refresh token. The #1 cause on custom Google Cloud apps is leaving the OAuth consent screen in 'Testing' mode (where refresh tokens forcibly expire every 7 days). Other triggers include password changes, revoked app access, org admin security policies, or changed scopes.",
+    "quickFixSummary": "Open Make → Connections → click 'Reauthorize' on the broken connection, verify the right account/scopes are granted, and—for custom Google OAuth apps—change Google Cloud OAuth Consent Screen status from 'Testing' to 'In Production'.",
+    "fixSteps": [
+      {
+        "stepNumber": 1,
+        "title": "Click 'Reauthorize' in Make Connections (Don't Create a Duplicate)",
+        "details": "Go to Make.com → Connections → locate the failing connection → click 'Verify' (or 'Reauthorize'). Reauthorizing updates the token across ALL scenarios sharing that connection instantly without remapping modules.",
+        "commandOrSnippet": "# Make.com Dashboard:\n# Left sidebar -> Connections -> Find red/warning connection\n# Click '...' -> Reauthorize -> Sign in with the ORIGINAL workspace/account owner\n# Approve ALL requested checkboxes (missing one checkbox breaks specific modules!).",
+        "language": "text"
+      },
+      {
+        "stepNumber": 2,
+        "title": "Fix Google 7-Day Expiry: Publish Your OAuth App to Production",
+        "details": "If you connected Gmail/Drive/Sheets using your own Google Cloud OAuth Client ID and it disconnects every single week, open Google Cloud Console → APIs & Services → OAuth consent screen → click 'PUBLISH APP' to move out of Testing mode.",
+        "commandOrSnippet": "# Google Cloud Console steps:\n# 1. APIs & Services -> OAuth consent screen (or Google Auth Platform -> Audience)\n# 2. Publishing status: currently 'Testing' (7-day refresh token expiry!)\n# 3. Click 'Publish App' -> 'In production'\n# 4. Reauthorize the connection ONCE inside Make.com.",
+        "language": "text"
+      },
+      {
+        "stepNumber": 3,
+        "title": "Check Service Account Password Changes & Admin Revocations",
+        "details": "For Salesforce, Microsoft 365, QuickBooks, or Slack, changing the connected user's password or toggling MFA/Conditional Access revokes OAuth tokens. Use a dedicated service account rather than an individual employee's login.",
+        "commandOrSnippet": "# Verify in target app:\n# - Salesforce: Connected App -> OAuth Usage -> Confirm not blocked\n# - Microsoft 365: Entra ID -> Enterprise Apps -> Check Conditional Access / sign-in logs\n# - Slack/HubSpot: Confirm Make app still shows Installed",
+        "language": "text"
+      },
+      {
+        "stepNumber": 4,
+        "title": "Retry Any Paused/Incomplete Executions After Reauthorizing",
+        "details": "After reauthorization succeeds, run 'Verify' (should turn green), reactivate any scenario turned OFF by the outage, and retry Incomplete Executions captured while disconnected.",
+        "commandOrSnippet": "# Post-reauth checklist:\n# 1. Connections -> Verify -> OK (green badge)\n# 2. Scenarios -> Toggle back ON\n# 3. Incomplete Executions -> Retry All failed token runs",
+        "language": "text"
+      }
+    ],
+    "preventionTips": [
+      "Switch custom Google Cloud OAuth apps from 'Testing' to 'In Production' immediately so tokens stop dying every 7 days.",
+      "Authenticate production automations with dedicated service/integration accounts rather than departing employees' personal logins.",
+      "Reuse one named Connection per platform across scenarios so reauthorizing fixes every scenario in one click."
+    ],
+    "faqs": [
+      {
+        "question": "Why does my Make.com Google Sheets/Gmail connection expire exactly every 7 days?",
+        "answer": "Google automatically expires refresh tokens after 7 days whenever the Google Cloud OAuth consent screen is left in 'Testing' status. Switching it to 'In production' removes the 7-day expiry."
+      },
+      {
+        "question": "Should I delete the broken connection and create a new one?",
+        "answer": "Prefer clicking 'Reauthorize' on the existing connection first—it repairs every scenario using that connection at once without forcing you to re-select connections in every module."
+      }
+    ],
+    "relatedSlugs": [
+      "webhook-queue-full-or-stuck",
+      "error-429-rate-limit-backoff",
+      "scenario-stopped-504-timeout"
+    ],
+    "lastUpdated": "2026-12-19"
+  },
+  {
+    "slug": "scenario-stopped-504-timeout",
+    "platform": "make",
+    "errorCode": "504 TimeoutError",
+    "title": "Make.com Scenario Stopped: 504 Gateway Timeout",
+    "metaTitle": "Fix Make.com Scenario Stopped: 504 Gateway Timeout",
+    "metaDescription": "Fix Make.com 504 Gateway Timeout and stopped scenarios using Break/Ignore error directives, webhook 200 responses, pagination, and sub-scenarios.",
+    "severity": "High",
+    "affectedVersions": [
+      "Make.com HTTP / Webhook / API Modules",
+      "Long-Running Scenarios (40-Minute Limit)",
+      "External Origin 502 / 503 / 504 Timeouts"
+    ],
+    "rawErrorSignature": "ConnectionError [504]: Gateway Timeout — Request timed out waiting for upstream server response.\nScenario execution was stopped after 3 consecutive errors.",
+    "rootCause": "Either a remote API/server failed to respond within the HTTP module's timeout limit (default 40 seconds, max 300 seconds) and returned HTTP 504/TimeoutError, OR the entire Make scenario exceeded the platform's maximum execution duration (40 minutes per run) due to massive unpaginated loops.",
+    "quickFixSummary": "Raise the HTTP module Timeout setting (up to 300s when the remote endpoint is legitimately slow), wrap flaky modules with a Break error handler so transient 504s retry safely without turning the scenario OFF, and split massive loops into smaller paginated runs.",
+    "fixSteps": [
+      {
+        "stepNumber": 1,
+        "title": "Raise the HTTP Module Timeout (Show Advanced Settings)",
+        "details": "Open the failing HTTP → Make a request module, toggle 'Show advanced settings' at the bottom, and increase Timeout from 40 seconds to 120–300 seconds if the target API legitimately needs extra processing time.",
+        "commandOrSnippet": "# HTTP module -> Show advanced settings:\n# Timeout: 120  (seconds; max allowed is 300 seconds)\n# NOTE: Make itself closes incoming webhook connections after ~40s if no Webhook Response is sent!",
+        "language": "text"
+      },
+      {
+        "stepNumber": 2,
+        "title": "Add a Break Error Handler for Transient 502/503/504 Outages",
+        "details": "Without error handling, Make automatically stops/disables a scenario after consecutive 504 timeouts. Attach a Break directive (after enabling Incomplete Executions) to retry automatically 15 minutes later.",
+        "commandOrSnippet": "# Error handler path:\n# [Failing HTTP Module] --(Error)--> [Router]\n#   Filter 1 (status == 504/502/503): [Break (Attempts: 3, Interval: 10 min)]\n#   Filter 2 (4xx client error):      [Ignore / Slack Alert]",
+        "language": "text"
+      },
+      {
+        "stepNumber": 3,
+        "title": "Break Up Massive Loops Hitting the 40-Minute Scenario Limit",
+        "details": "If processing thousands of rows hits Make's 40-minute ceiling, store a cursor/last_processed_id in a Make Data Store, cap each run to 100 items, and let the next scheduled tick resume cleanly.",
+        "commandOrSnippet": "# Pagination cursor pattern:\n# 1. [Data Store: Get Record 'sync_cursor']\n# 2. [Search / List API: Limit=100, updated_after=cursor]\n# 3. [Process batch]\n# 4. [Data Store: Update Record 'sync_cursor' = last item's timestamp]",
+        "language": "text"
+      },
+      {
+        "stepNumber": 4,
+        "title": "Diagnose Slow Upstream Endpoints Independently With curl",
+        "details": "Test the destination URL outside Make to distinguish an overloaded destination API (slow TTFB, database locks, Cloudflare 524) from a Make-side issue.",
+        "commandOrSnippet": "curl -o /dev/null -sS -w 'TTFB:%{time_starttransfer}s Total:%{time_total}s HTTP:%{http_code}\\n' \\\n  --max-time 120 \\\n  https://api.example.com/slow-endpoint",
+        "language": "bash"
+      }
+    ],
+    "preventionTips": [
+      "Always place a 'Webhooks → Webhook response' module returning 200 OK early for slow webhook-triggered scenarios.",
+      "Attach Break/Resume error handlers to every external HTTP module so one 504 hiccup never kills your entire automation.",
+      "Use idempotency keys or check-before-create lookups when retrying timed-out POST requests (the remote server may have succeeded after timeout!)."
+    ],
+    "faqs": [
+      {
+        "question": "Why did Make turn my entire scenario OFF after a few 504 errors?",
+        "answer": "By default, Make pauses a scenario after repeated unhandled errors to prevent infinite failing loops. Adding a Break or Ignore error handler prevents premature deactivation."
+      },
+      {
+        "question": "If an HTTP POST returns 504 TimeoutError in Make, did the remote server definitely fail?",
+        "answer": "Not necessarily! The remote server may still finish processing the POST and save the record—verify or use idempotent upsert endpoints before blind retries."
+      }
+    ],
+    "relatedSlugs": [
+      "error-429-rate-limit-backoff",
+      "error-400-invalid-json-mapping",
+      "webhook-queue-full-or-stuck"
+    ],
+    "lastUpdated": "2026-12-19"
+  }
+]

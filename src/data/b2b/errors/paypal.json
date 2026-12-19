@@ -1,0 +1,342 @@
+[
+  {
+    "slug": "instrument-declined",
+    "platform": "paypal",
+    "errorCode": "INSTRUMENT_DECLINED",
+    "title": "PayPal Error: INSTRUMENT_DECLINED (Funding Source Rejected)",
+    "metaTitle": "Fix PayPal INSTRUMENT_DECLINED Error (2026 Guide)",
+    "metaDescription": "Fix PayPal Orders v2 INSTRUMENT_DECLINED errors by prompting alternate funding sources, handling order restarts, and verifying AVS/3DS checks.",
+    "severity": "High",
+    "affectedVersions": [
+      "PayPal Orders API v2 (/capture)",
+      "PayPal JS SDK Smart Payment Buttons",
+      "Credit/Debit Cards & Bank Funding"
+    ],
+    "rawErrorSignature": "HTTP/1.1 422 Unprocessable Entity\n{\n  \"name\": \"UNPROCESSABLE_ENTITY\",\n  \"details\": [{\n    \"issue\": \"INSTRUMENT_DECLINED\",\n    \"description\": \"The instrument presented was either declined by the processor or bank, or it can't be used for this payment.\"\n  }],\n  \"message\": \"The requested action could not be performed, semantically incorrect, or failed business validation.\"\n}",
+    "rootCause": "The buyer's selected payment instrument (card, bank account, or PayPal Balance) was declined by their issuing bank, failed AVS/CVV/3DS verification, lacked sufficient funds, or was blocked by PayPal's risk controls during /v2/checkout/orders/{id}/capture. This is a recoverable decline—the buyer can pick a different funding source inside the same order.",
+    "quickFixSummary": "Handle INSTRUMENT_DECLINED gracefully in your PayPal JS SDK onApprove handler by returning actions.restart(), which reopens the PayPal modal so the buyer can choose another card or funding source without losing their cart.",
+    "fixSteps": [
+      {
+        "stepNumber": 1,
+        "title": "Handle INSTRUMENT_DECLINED with actions.restart() in JS SDK",
+        "details": "Do NOT show a dead-end error page on INSTRUMENT_DECLINED. Check errorDetail.issue === 'INSTRUMENT_DECLINED' inside onApprove and call actions.restart() so PayPal immediately prompts the buyer to select another funding source.",
+        "commandOrSnippet": "onApprove: async (data, actions) => {\n  const res = await fetch(`/api/orders/${data.orderID}/capture`, { method: 'POST' });\n  const orderData = await res.json();\n  const errorDetail = orderData?.details?.[0];\n\n  if (errorDetail?.issue === 'INSTRUMENT_DECLINED') {\n    return actions.restart(); // Recoverable: let buyer pick another card/bank\n  }\n  if (errorDetail) {\n    throw new Error(`${errorDetail.description} (${orderData.debug_id})`);\n  }\n  showOrderSuccess(orderData);\n}",
+        "language": "javascript"
+      },
+      {
+        "stepNumber": 2,
+        "title": "Return Structured Error Details & debug_id From Your Backend",
+        "details": "Make sure your server endpoint forwards the HTTP status and PayPal `details` array (plus `debug_id`) instead of flattening everything into a generic 500 error so the frontend can distinguish recoverable declines.",
+        "commandOrSnippet": "const captureRes = await fetch(`${PAYPAL_BASE}/v2/checkout/orders/${orderId}/capture`, {\n  method: 'POST',\n  headers: {\n    Authorization: `Bearer ${accessToken}`,\n    'Content-Type': 'application/json',\n    'PayPal-Request-Id': `capture-${orderId}`\n  }\n});\nconst body = await captureRes.json();\nreturn res.status(captureRes.status).json(body);",
+        "language": "javascript"
+      },
+      {
+        "stepNumber": 3,
+        "title": "Check Sandbox Negative Testing & Live Account Risk Triggers",
+        "details": "In Sandbox, confirm you didn't accidentally trigger PayPal negative testing headers (like PayPal-Mock-Response) or test cards flagged for insufficient funds. In Live mode, advise the buyer to confirm the charge with their card issuer.",
+        "commandOrSnippet": "# Confirm no mock header is left in staging/prod requests:\n# Remove: PayPal-Mock-Response: {\"mock_application_codes\":\"INSTRUMENT_DECLINED\"}\n# Always log body.debug_id for PayPal Merchant Support lookups.",
+        "language": "text"
+      },
+      {
+        "stepNumber": 4,
+        "title": "Handle Non-Recoverable Failures With a Clean Fallback",
+        "details": "If the buyer restarts 2–3 times and still fails, offer an alternate checkout method (Stripe/bank transfer) and log the PayPal debug_id cleanly without exposing raw API payloads to the customer.",
+        "commandOrSnippet": "// Safe customer-facing message:\n// \"Your bank declined this payment method. Please try a different card or PayPal funding source.\"",
+        "language": "text"
+      }
+    ],
+    "preventionTips": [
+      "Always include a unique PayPal-Request-Id idempotency header on /capture requests to avoid accidental double charges on retries.",
+      "Log PayPal debug_id on every non-2xx API response so Merchant Support can trace exact bank decline codes.",
+      "Avoid automatically retrying the exact same declined card in a backend loop—always prompt the buyer to switch funding sources."
+    ],
+    "faqs": [
+      {
+        "question": "Does INSTRUMENT_DECLINED mean my PayPal integration code is broken?",
+        "answer": "No—it is a normal bank/risk decline on the buyer's funding source. Proper integration handling simply calls actions.restart() so the customer can try another card or bank."
+      },
+      {
+        "question": "Can I retry capture on the same PayPal orderID after actions.restart()?",
+        "answer": "Yes—when the buyer selects a new funding source inside the restarted PayPal modal, the same orderID becomes approved again and can be captured."
+      }
+    ],
+    "relatedSlugs": [
+      "payee-account-restricted",
+      "currency-not-supported",
+      "webhook-signature-verification-failed"
+    ],
+    "lastUpdated": "2026-12-19"
+  },
+  {
+    "slug": "ipn-validation-failed",
+    "platform": "paypal",
+    "errorCode": "IPN INVALID",
+    "title": "PayPal IPN Validation Failed (INVALID Response)",
+    "metaTitle": "Fix PayPal IPN Validation Failed (INVALID Reply)",
+    "metaDescription": "Fix PayPal IPN INVALID verification failures caused by modified field order, wrong encoding, sandbox URL mixups, or missing cmd=_notify-validate.",
+    "severity": "High",
+    "affectedVersions": [
+      "PayPal Instant Payment Notification (IPN)",
+      "Sandbox (ipnpb.sandbox.paypal.com) & Live",
+      "Node.js / PHP / Python / Legacy Carts"
+    ],
+    "rawErrorSignature": "POST https://ipnpb.paypal.com/cgi-bin/webscr\nResponse Body: INVALID\n(Expected: VERIFIED)",
+    "rootCause": "When your server echoes the IPN message back to PayPal with cmd=_notify-validate to confirm authenticity, PayPal responds 'INVALID' if ANY byte was altered (re-encoded UTF-8 vs Windows-1252, reordered form fields, URL-decoded spaces/+ signs, stripped slashes), if a Sandbox IPN was verified against the Live endpoint (or vice versa), or if your endpoint sent GET instead of POST.",
+    "quickFixSummary": "Read the raw unmodified POST body string (do not re-serialize parsed JSON/req.body), prepend cmd=_notify-validate&, POST back to the matching Sandbox or Live ipnpb URL over TLS 1.2+, and consider migrating new apps to PayPal Webhooks API v1.",
+    "fixSteps": [
+      {
+        "stepNumber": 1,
+        "title": "Echo Back the EXACT Raw Request Body String",
+        "details": "Never parse IPN parameters into an object and re-stringify them—changing parameter order, decoding UTF-8 names/accents, or converting '+' to '%20' causes PayPal to reply INVALID. Capture the exact raw byte string and prepend 'cmd=_notify-validate&'.",
+        "commandOrSnippet": "app.post('/webhooks/paypal-ipn', express.raw({ type: 'application/x-www-form-urlencoded' }), async (req, res) => {\n  res.status(200).send('OK'); // Acknowledge fast to prevent retries\n  const rawBody = req.body.toString('utf8');\n  const isSandbox = rawBody.includes('test_ipn=1');\n  const verifyUrl = isSandbox\n    ? 'https://ipnpb.sandbox.paypal.com/cgi-bin/webscr'\n    : 'https://ipnpb.paypal.com/cgi-bin/webscr';\n\n  const verifyRes = await fetch(verifyUrl, {\n    method: 'POST',\n    headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'User-Agent': 'MyApp-IPN-Verifier/1.0' },\n    body: `cmd=_notify-validate&${rawBody}`\n  });\n  const result = (await verifyRes.text()).trim();\n  if (result !== 'VERIFIED') throw new Error(`IPN failed verification: ${result}`);\n});",
+        "language": "javascript"
+      },
+      {
+        "stepNumber": 2,
+        "title": "Confirm Sandbox vs Live Endpoint & Hostname",
+        "details": "Use ipnpb.sandbox.paypal.com for Sandbox IPNs (which contain test_ipn=1) and ipnpb.paypal.com for Live IPNs—never cross-verify between them or rely on legacy www.paypal.com hostnames.",
+        "commandOrSnippet": "# Correct PayPal IPN postback endpoints (HTTPS / TLS 1.2+ mandatory):\n# Live:    https://ipnpb.paypal.com/cgi-bin/webscr\n# Sandbox: https://ipnpb.sandbox.paypal.com/cgi-bin/webscr",
+        "language": "text"
+      },
+      {
+        "stepNumber": 3,
+        "title": "Check Character Encoding Settings in PayPal IPN Profile",
+        "details": "Accented customer names (é, ü, ñ) break verification if PayPal sends Windows-1252 while your server parses UTF-8. Set PayPal Account Settings → Language Encoding → More Options to UTF-8.",
+        "commandOrSnippet": "# PayPal Dashboard path:\n# Account Settings -> Website payments -> PayPal button language encoding\n# Click 'More Options' -> Set Encoding to 'UTF-8' and Save.",
+        "language": "text"
+      },
+      {
+        "stepNumber": 4,
+        "title": "Check User-Agent Header & Replay From IPN History",
+        "details": "PayPal occasionally rejects blank User-Agent headers on postback. Include a descriptive User-Agent header, then test by re-sending a message from PayPal → IPN History.",
+        "commandOrSnippet": "curl -i -X POST \"https://ipnpb.sandbox.paypal.com/cgi-bin/webscr\" \\\n  -H \"Content-Type: application/x-www-form-urlencoded\" \\\n  -H \"User-Agent: Node-IPN-Check/1.0\" \\\n  -d \"cmd=_notify-validate&test_ipn=1\"",
+        "language": "bash"
+      }
+    ],
+    "preventionTips": [
+      "Include a non-empty User-Agent header on every postback verification request.",
+      "Always verify receiver_email, mc_gross, mc_currency, and payment_status === 'Completed' AFTER receiving VERIFIED.",
+      "For new integrations, migrate from legacy IPN to PayPal REST Webhooks with cryptographic signature verification."
+    ],
+    "faqs": [
+      {
+        "question": "Why does my PayPal IPN return INVALID only when a buyer has an accented character in their address?",
+        "answer": "PayPal defaults older accounts to Windows-1252 encoding. Re-encoding those bytes as UTF-8 breaks the byte-for-byte postback match—switch PayPal Language Encoding to UTF-8."
+      },
+      {
+        "question": "Can I test IPN locally without deploying?",
+        "answer": "Yes—use a temporary HTTPS tunnel (like ngrok or Cloudflare Tunnel) pointed into the PayPal IPN Simulator, and remember to check the raw body without body-parser transformations."
+      }
+    ],
+    "relatedSlugs": [
+      "webhook-signature-verification-failed",
+      "instrument-declined",
+      "payee-account-restricted"
+    ],
+    "lastUpdated": "2026-12-19"
+  },
+  {
+    "slug": "webhook-signature-verification-failed",
+    "platform": "paypal",
+    "errorCode": "VERIFICATION_FAILURE",
+    "title": "PayPal Webhook Signature Verification Failed",
+    "metaTitle": "Fix PayPal Webhook Signature Verification Failed",
+    "metaDescription": "Fix PayPal webhook signature verification failures using verify-webhook-signature API, raw JSON body, exact Webhook ID, and transmission headers.",
+    "severity": "Critical",
+    "affectedVersions": [
+      "PayPal Notifications / Webhooks API v1",
+      "Sandbox & Live Webhook Listeners",
+      "Node.js / Python / PHP / Go"
+    ],
+    "rawErrorSignature": "POST /v1/notifications/verify-webhook-signature\n{\n  \"verification_status\": \"FAILURE\"\n}\n\n# Or missing required headers: PAYPAL-TRANSMISSION-SIG, PAYPAL-CERT-URL",
+    "rootCause": "PayPal rejected your webhook authenticity check (`verification_status: FAILURE`) because you passed a re-serialized/reformatted JSON body (whitespace or key order changed), used the wrong Webhook ID (e.g., Sandbox ID for Live or mock Simulator ID), omitted any of the 5 PAYPAL-TRANSMISSION-* headers, or mixed Sandbox and Live API credentials.",
+    "quickFixSummary": "Pass the exact parsed/raw webhook_event JSON received by your server, copy the exact Webhook ID from your PayPal Developer App (matching Sandbox vs Live), forward all 5 PayPal transmission headers unchanged, and verify against the matching environment endpoint.",
+    "fixSteps": [
+      {
+        "stepNumber": 1,
+        "title": "Verify All 5 Required PayPal Webhook Headers Exist",
+        "details": "Confirm reverse proxies (Nginx/Cloudflare/API Gateway) do not strip custom headers. PayPal sends these exact 5 headers (lowercase in Node.js HTTP).",
+        "commandOrSnippet": "const requiredHeaders = [\n  'paypal-auth-algo',\n  'paypal-cert-url',\n  'paypal-transmission-id',\n  'paypal-transmission-sig',\n  'paypal-transmission-time'\n];\nfor (const h of requiredHeaders) {\n  if (!req.headers[h]) return res.status(400).send(`Missing header: ${h}`);\n}",
+        "language": "javascript"
+      },
+      {
+        "stepNumber": 2,
+        "title": "Call PayPal's verify-webhook-signature Endpoint Correctly",
+        "details": "Pass the exact `webhook_id` from Developer Dashboard → My Apps & Credentials → Webhooks alongside the unmodified `webhook_event` payload object.",
+        "commandOrSnippet": "const verifyRes = await fetch(`${PAYPAL_BASE}/v1/notifications/verify-webhook-signature`, {\n  method: 'POST',\n  headers: {\n    Authorization: `Bearer ${accessToken}`,\n    'Content-Type': 'application/json'\n  },\n  body: JSON.stringify({\n    auth_algo: req.headers['paypal-auth-algo'],\n    cert_url: req.headers['paypal-cert-url'],\n    transmission_id: req.headers['paypal-transmission-id'],\n    transmission_sig: req.headers['paypal-transmission-sig'],\n    transmission_time: req.headers['paypal-transmission-time'],\n    webhook_id: process.env.PAYPAL_WEBHOOK_ID,\n    webhook_event: JSON.parse(rawBody)\n  })\n});\nconst { verification_status } = await verifyRes.json();\nif (verification_status !== 'SUCCESS') return res.status(401).send('Invalid signature');",
+        "language": "javascript"
+      },
+      {
+        "stepNumber": 3,
+        "title": "Check Sandbox Webhook Simulator Gotcha",
+        "details": "PayPal's Developer Dashboard 'Webhooks Simulator' generates mock events that are NOT tied to your real Webhook ID—they will ALWAYS return FAILURE against verify-webhook-signature. Always test verification with real Sandbox API actions (creating/capturing a Sandbox order).",
+        "commandOrSnippet": "# Environment check:\n# Sandbox verify URL: https://api-m.sandbox.paypal.com/v1/notifications/verify-webhook-signature\n# Live verify URL:    https://api-m.paypal.com/v1/notifications/verify-webhook-signature\n# Confirm PAYPAL_WEBHOOK_ID matches the exact app & mode!",
+        "language": "text"
+      },
+      {
+        "stepNumber": 4,
+        "title": "For Local Crypto Verification, Check CRC32 of Exact Raw Body",
+        "details": "If validating signatures locally instead of calling PayPal's verify API, compute CRC32 over the exact raw request bytes (`transmissionId|transmissionTime|webhookId|crc32(rawBody)`) and verify RSA-SHA256 using the cached cert from paypal-cert-url (verified to be under *.paypal.com).",
+        "commandOrSnippet": "# Verify payload signing string format:\n# <transmissionId>|<transmissionTime>|<webhookId>|<unsigned_crc32_of_raw_body>\n# Ensure webhookId is exact and certificate URL hostname strictly matches api.paypal.com / *.paypal.com.",
+        "language": "text"
+      }
+    ],
+    "preventionTips": [
+      "Store separate PAYPAL_WEBHOOK_ID values for Sandbox and Live in environment variables.",
+      "Always verify with real Sandbox transactions instead of the Webhooks Simulator when validating signature logic.",
+      "Process verified webhook events asynchronously via a queue so you return HTTP 200 promptly and deduplicate by event.id."
+    ],
+    "faqs": [
+      {
+        "question": "Why does PayPal's Webhooks Simulator always return verification_status: FAILURE?",
+        "answer": "Simulated events from the dashboard are mock payloads with no matching registered webhook signature. Trigger a real Sandbox order/capture to test genuine signature verification."
+      },
+      {
+        "question": "Do I need express.raw() if I call PayPal's /verify-webhook-signature API?",
+        "answer": "Yes—preserving the raw body prevents middleware from stripping keys, coercing float precision (e.g., 10.00 -> 10), or mutating unicode escaping before verification."
+      }
+    ],
+    "relatedSlugs": [
+      "ipn-validation-failed",
+      "instrument-declined",
+      "currency-not-supported"
+    ],
+    "lastUpdated": "2026-12-19"
+  },
+  {
+    "slug": "payee-account-restricted",
+    "platform": "paypal",
+    "errorCode": "PAYEE_ACCOUNT_RESTRICTED",
+    "title": "PayPal Error: PAYEE_ACCOUNT_RESTRICTED",
+    "metaTitle": "Fix PayPal PAYEE_ACCOUNT_RESTRICTED Error (2026)",
+    "metaDescription": "Fix PayPal PAYEE_ACCOUNT_RESTRICTED errors on Checkout and Orders v2 by resolving account holds, KYC verification, email confirmation, and limits.",
+    "severity": "Critical",
+    "affectedVersions": [
+      "PayPal Orders API v2 & Checkout",
+      "PayPal Commerce Platform / Marketplaces",
+      "Live & Sandbox Merchant Accounts"
+    ],
+    "rawErrorSignature": "HTTP/1.1 422 Unprocessable Entity\n{\n  \"name\": \"UNPROCESSABLE_ENTITY\",\n  \"details\": [{\n    \"issue\": \"PAYEE_ACCOUNT_RESTRICTED\",\n    \"description\": \"The merchant account is restricted.\"\n  }]\n}",
+    "rootCause": "The receiving merchant PayPal account (`payee`) is temporarily restricted from accepting payments due to incomplete KYC/identity verification, an unconfirmed primary email address, an open Compliance/Resolution Center limitation, missing bank confirmation, or (in marketplaces) a seller who hasn't completed Partner Onboarding. In Sandbox, test Business accounts created with non-US countries occasionally have default compliance flags.",
+    "quickFixSummary": "Sign into the receiving PayPal account's Resolution Center and Account Settings to resolve all open verification/KYC holds and confirm the primary email. For multi-party marketplaces, confirm seller onboarding status via Merchant Integrations API.",
+    "fixSteps": [
+      {
+        "stepNumber": 1,
+        "title": "Check PayPal Resolution Center & Business Verification Tasks",
+        "details": "Log into the receiving Live PayPal Business account → Resolution Center → Account Limitations. Complete any pending business document uploads, beneficial owner KYC, tax ID/SSN verification, or phone confirmation.",
+        "commandOrSnippet": "# PayPal Dashboard checklist:\n# 1. Notifications bell -> Clear all red action items\n# 2. Resolution Center -> Resolve any 'Account Limited' cases\n# 3. Account Settings -> Email -> Confirm primary email address\n# 4. Business Profile -> Verify Legal Name & Tax ID match documents",
+        "language": "text"
+      },
+      {
+        "stepNumber": 2,
+        "title": "Check Seller Onboarding Status (PayPal Commerce Platform / Marketplaces)",
+        "details": "If you pass a custom `purchase_units[].payee.merchant_id` on behalf of a third-party vendor, verify their account actually has `payments_receivable: true` and `primary_email_confirmed: true`.",
+        "commandOrSnippet": "curl -sS \"https://api-m.paypal.com/v1/customer/partners/$PARTNER_ID/merchant-integrations/$SELLER_MERCHANT_ID\" \\\n  -H \"Authorization: Bearer $ACCESS_TOKEN\" | jq '{payments_receivable, primary_email_confirmed, oauth_integrations}'",
+        "language": "bash"
+      },
+      {
+        "stepNumber": 3,
+        "title": "Verify Sandbox vs Live Credentials and Payee Email",
+        "details": "Ensure you are not passing a Live `merchant_id` or `email_address` against Sandbox credentials (or vice versa). In Sandbox, confirm the test merchant account exists in Developer Dashboard → Testing Tools → Sandbox Accounts.",
+        "commandOrSnippet": "# Verify active API credentials match your intended environment:\n# Sandbox: api-m.sandbox.paypal.com\n# Live:    api-m.paypal.com\n# Omit purchase_units[].payee if charging your own API app's merchant account.",
+        "language": "text"
+      },
+      {
+        "stepNumber": 4,
+        "title": "Disable Checkout for Unverified Marketplace Sellers",
+        "details": "Block buyers from initiating PayPal checkout for any vendor whose `payments_receivable` flag is false, and display a clear 'Complete PayPal onboarding to accept payments' prompt inside the vendor dashboard.",
+        "commandOrSnippet": "if (!seller.payments_receivable || !seller.primary_email_confirmed) {\n  throw new Error('Seller PayPal account is not yet eligible to receive payments.');\n}",
+        "language": "javascript"
+      }
+    ],
+    "preventionTips": [
+      "Subscribe to MERCHANT.ONBOARDING.COMPLETED and CUSTOMER.ACCOUNT-LIMITATION.* webhooks for early warning on marketplace sellers.",
+      "Keep legal business info, tax IDs, and bank accounts up to date before scaling transaction volume.",
+      "Log debug_id on 422 PAYEE_ACCOUNT_RESTRICTED responses—PayPal Merchant Support requires it to explain hidden compliance holds."
+    ],
+    "faqs": [
+      {
+        "question": "Can I fix PAYEE_ACCOUNT_RESTRICTED through an API call or code change?",
+        "answer": "No—it is an account-level compliance or verification hold on the receiving PayPal account. The account owner must clear the restriction inside PayPal's Resolution Center or contact PayPal Support."
+      },
+      {
+        "question": "Why does PAYEE_ACCOUNT_RESTRICTED occur right after going live?",
+        "answer": "Most commonly the live Business account email isn't confirmed yet, KYC documents are still pending review, or the live Client ID belongs to a restricted merchant account."
+      }
+    ],
+    "relatedSlugs": [
+      "instrument-declined",
+      "currency-not-supported",
+      "ipn-validation-failed"
+    ],
+    "lastUpdated": "2026-12-19"
+  },
+  {
+    "slug": "currency-not-supported",
+    "platform": "paypal",
+    "errorCode": "CURRENCY_NOT_SUPPORTED",
+    "title": "PayPal Error: CURRENCY_NOT_SUPPORTED / Mismatch",
+    "metaTitle": "Fix PayPal CURRENCY_NOT_SUPPORTED Error (2026)",
+    "metaDescription": "Fix PayPal CURRENCY_NOT_SUPPORTED and currency mismatch errors by validating ISO-4217 codes, matching SDK intent currency, and decimal formatting.",
+    "severity": "Medium",
+    "affectedVersions": [
+      "PayPal Orders API v2 & JS SDK",
+      "PayPal Supported ISO-4217 Currencies",
+      "Zero-Decimal Currencies (JPY, HUF, TWD)"
+    ],
+    "rawErrorSignature": "HTTP/1.1 422 Unprocessable Entity\n{\n  \"name\": \"UNPROCESSABLE_ENTITY\",\n  \"details\": [{\n    \"issue\": \"CURRENCY_NOT_SUPPORTED\",\n    \"description\": \"Currency code is not currently supported. Please refer https://developer.paypal.com/docs/api/reference/currency-codes/ for list of supported currency codes.\"\n  }]\n}",
+    "rootCause": "Your checkout sent an unsupported ISO-4217 currency code (e.g., INR for cross-border merchant flows, NGN, KES, PKR), a lowercase code ('usd' instead of 'USD'), mismatched currency between the JS SDK script tag (`&currency=EUR`) and the Orders v2 server payload (`currency_code: 'USD'`), or decimals on a zero-decimal currency like JPY.",
+    "quickFixSummary": "Validate currency codes against PayPal's supported ISO-4217 list in uppercase, match the JS SDK `&currency=` parameter identically with `purchase_units[].amount.currency_code`, and strip decimals for zero-decimal currencies (JPY, HUF, TWD).",
+    "fixSteps": [
+      {
+        "stepNumber": 1,
+        "title": "Use Supported Uppercase ISO-4217 Currency Codes",
+        "details": "PayPal supports ~25 major currencies (USD, EUR, GBP, CAD, AUD, JPY, SGD, HKD, NZD, CHF, SEK, NOK, DKK, PLN, MXN, BRL*, etc.—note domestic-only limits on INR/MYR/BRL). Always normalize to uppercase 3-letter ISO codes.",
+        "commandOrSnippet": "const PAYPAL_SUPPORTED = new Set([\n  'USD','EUR','GBP','CAD','AUD','JPY','SGD','HKD','NZD','CHF',\n  'SEK','NOK','DKK','PLN','CZK','HUF','ILS','MXN','PHP','TWD','THB','MYR','BRL'\n]);\nfunction normalizeCurrency(code) {\n  const upper = String(code || 'USD').trim().toUpperCase();\n  return PAYPAL_SUPPORTED.has(upper) ? upper : 'USD'; // Convert amount before fallback!\n}",
+        "language": "javascript"
+      },
+      {
+        "stepNumber": 2,
+        "title": "Match JS SDK Script Currency With Server Order Payload",
+        "details": "If the frontend loads `https://www.paypal.com/sdk/js?client-id=XYZ&currency=EUR` but your backend creates the order in `USD`, PayPal rejects checkout with a currency mismatch error. Reload the SDK dynamically whenever a user switches currencies.",
+        "commandOrSnippet": "<!-- Frontend SDK must match backend purchase_units[0].amount.currency_code -->\n<script src=\"https://www.paypal.com/sdk/js?client-id=YOUR_CLIENT_ID&currency=USD\"></script>",
+        "language": "text"
+      },
+      {
+        "stepNumber": 3,
+        "title": "Format Zero-Decimal Currencies Without Cents (JPY, HUF, TWD)",
+        "details": "Currencies like JPY, HUF, and TWD do NOT allow decimals in PayPal Orders v2—sending `\"value\": \"1500.00\"` triggers DECIMAL_PRECISION errors. Format integer strings for zero-decimal currencies and `.toFixed(2)` for standard currencies.",
+        "commandOrSnippet": "const ZERO_DECIMAL = new Set(['JPY', 'HUF', 'TWD']);\nexport function formatPayPalAmount(amount, currency) {\n  const code = currency.toUpperCase();\n  return {\n    currency_code: code,\n    value: ZERO_DECIMAL.has(code) ? String(Math.round(amount)) : Number(amount).toFixed(2)\n  };\n}",
+        "language": "javascript"
+      },
+      {
+        "stepNumber": 4,
+        "title": "Ensure Every Breakdown Field Uses the Identical Currency Code",
+        "details": "Inside `purchase_units[].amount.breakdown` (item_total, shipping, tax_total, discount) and `items[].unit_amount`, every single object must share the exact same `currency_code`.",
+        "commandOrSnippet": "{\n  \"intent\": \"CAPTURE\",\n  \"purchase_units\": [{\n    \"amount\": {\n      \"currency_code\": \"USD\",\n      \"value\": \"110.00\",\n      \"breakdown\": {\n        \"item_total\": { \"currency_code\": \"USD\", \"value\": \"100.00\" },\n        \"shipping\": { \"currency_code\": \"USD\", \"value\": \"10.00\" }\n      }\n    }\n  }]\n}",
+        "language": "json"
+      }
+    ],
+    "preventionTips": [
+      "Always pass both currency conversion and display prices together if falling back from an unsupported local currency to USD.",
+      "Keep a single source of truth for currency formatting across storefront, JS SDK loader, and Orders v2 API.",
+      "Enable currency holding balances in your PayPal Business Wallet if accepting multi-currency payments to avoid surprise auto-conversion failures."
+    ],
+    "faqs": [
+      {
+        "question": "Why does INR throw CURRENCY_NOT_SUPPORTED on international PayPal orders?",
+        "answer": "PayPal restricts INR to domestic regulations and discontinued domestic India processing; cross-border Indian merchants receive payments in supported foreign currencies like USD, EUR, or GBP."
+      },
+      {
+        "question": "Does PayPal automatically convert unsupported currencies sent via API?",
+        "answer": "No—you must convert the amount in your own backend to a supported ISO-4217 currency before calling /v2/checkout/orders."
+      }
+    ],
+    "relatedSlugs": [
+      "instrument-declined",
+      "payee-account-restricted",
+      "webhook-signature-verification-failed"
+    ],
+    "lastUpdated": "2026-12-19"
+  }
+]

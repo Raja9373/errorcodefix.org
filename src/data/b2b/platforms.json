@@ -54,7 +54,7 @@
     "name": "Make (Integromat)",
     "category": "Automation & CRM",
     "description": "Troubleshoot Make scenario execution halts, DataError 400 validation drops, ConnectionError rate locks, and router filter deadlocks.",
-    "active": false,
+    "active": true,
     "icon": "make",
     "badge": "Scenarios & Routers",
     "docsUrl": "https://www.make.com/en/help"
@@ -124,7 +124,7 @@
     "name": "Xero",
     "category": "Accounting & Finance",
     "description": "Troubleshoot Xero API bank feed synchronization timeouts, invoice locked period lockouts, and multi-currency exchange rounding conflicts.",
-    "active": false,
+    "active": true,
     "icon": "xero",
     "badge": "Cloud Accounting",
     "docsUrl": "https://central.xero.com/"
@@ -134,7 +134,7 @@
     "name": "PayPal",
     "category": "Cloud & Payment Gateways",
     "description": "Diagnose PayPal IPN handshake drops, REST API capture order expired, instrument declined, and webhook verification failures.",
-    "active": false,
+    "active": true,
     "icon": "paypal",
     "badge": "Checkout & IPN",
     "docsUrl": "https://developer.paypal.com/docs"

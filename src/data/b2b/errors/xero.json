@@ -1,0 +1,341 @@
+[
+  {
+    "slug": "oauth-401-unauthorized-token-expired",
+    "platform": "xero",
+    "errorCode": "401 Unauthorized (TokenExpired)",
+    "title": "Xero API 401 Unauthorized (OAuth 2.0 Token Expired)",
+    "metaTitle": "Fix Xero API 401 Unauthorized (OAuth 2.0 Expired)",
+    "metaDescription": "Fix Xero API 401 TokenExpired and Unauthorized errors by rotating OAuth 2.0 refresh tokens, verifying Xero-Tenant-Id headers, and renewing scopes.",
+    "severity": "Critical",
+    "affectedVersions": [
+      "Xero Accounting API 2.0",
+      "Xero OAuth 2.0 (PKCE & Auth Code)",
+      "Xero Node / Python / .NET SDKs"
+    ],
+    "rawErrorSignature": "HTTP/1.1 401 Unauthorized\nWWW-Authenticate: Bearer realm=\"Xero\", error=\"invalid_token\"\n\n{\n  \"Type\": null,\n  \"Title\": \"Unauthorized\",\n  \"Status\": 401,\n  \"Detail\": \"AuthenticationUnsuccessful\"\n}",
+    "rootCause": "Xero OAuth 2.0 access tokens expire every 30 minutes, and refresh tokens rotate on EVERY single exchange (invalidating the previous refresh token immediately). Sending an expired access token, failing to persist the newly rotated refresh token, omitting the offline_access scope, or sending a disconnected Xero-Tenant-Id header triggers HTTP 401 Unauthorized.",
+    "quickFixSummary": "Persist both the new access_token and rotated refresh_token atomically on every refresh (under a distributed lock), include the offline_access scope, verify Xero-Tenant-Id matches /connections, and re-authorize if the 60-day unused refresh window lapsed.",
+    "fixSteps": [
+      {
+        "stepNumber": 1,
+        "title": "Refresh the Access Token Using Basic Auth (Client ID + Secret)",
+        "details": "Send a form-encoded POST request to identity.xero.com/connect/token. Immediately overwrite BOTH stored access_token and refresh_token in your database—Xero rotates the refresh token on every call.",
+        "commandOrSnippet": "curl -X POST \"https://identity.xero.com/connect/token\" \\\n  -H \"Content-Type: application/x-www-form-urlencoded\" \\\n  -u \"$XERO_CLIENT_ID:$XERO_CLIENT_SECRET\" \\\n  -d \"grant_type=refresh_token\" \\\n  -d \"refresh_token=$XERO_REFRESH_TOKEN\"",
+        "language": "bash"
+      },
+      {
+        "stepNumber": 2,
+        "title": "Prevent Concurrent Refresh Token Races with a Lock",
+        "details": "If two workers call refresh at the exact same millisecond, the first succeeds and rotates the refresh token—causing the second worker's old refresh token to return invalid_grant permanently. Serialize refreshes per org using a mutex or Redis lock.",
+        "commandOrSnippet": "async function refreshXeroTokenOnce(orgId, db, clientId, clientSecret) {\n  return db.withLock(`xero-refresh:${orgId}`, async () => {\n    const row = await db.getXeroAuth(orgId);\n    if (Date.now() < row.expiresAt - 120_000) return row.accessToken;\n    const basic = Buffer.from(`${clientId}:${clientSecret}`).toString('base64');\n    const res = await fetch('https://identity.xero.com/connect/token', {\n      method: 'POST',\n      headers: { Authorization: `Basic ${basic}`, 'Content-Type': 'application/x-www-form-urlencoded' },\n      body: new URLSearchParams({ grant_type: 'refresh_token', refresh_token: row.refreshToken })\n    });\n    if (!res.ok) throw new Error(`Xero refresh failed (${res.status}): ${await res.text()}`);\n    const tokens = await res.json();\n    await db.saveXeroAuth(orgId, {\n      accessToken: tokens.access_token,\n      refreshToken: tokens.refresh_token, // MUST persist rotated token!\n      expiresAt: Date.now() + tokens.expires_in * 1000\n    });\n    return tokens.access_token;\n  });\n}",
+        "language": "javascript"
+      },
+      {
+        "stepNumber": 3,
+        "title": "Verify the Connected Xero-Tenant-Id Header",
+        "details": "Even with a valid access token, omitting or mismatching Xero-Tenant-Id (or using a tenant that disconnected your app) returns 401/403. Re-query /connections to confirm active tenants.",
+        "commandOrSnippet": "curl -sS \"https://api.xero.com/connections\" \\\n  -H \"Authorization: Bearer $XERO_ACCESS_TOKEN\" | jq '.[].{tenantId, tenantName, tenantType}'",
+        "language": "bash"
+      },
+      {
+        "stepNumber": 4,
+        "title": "Confirm offline_access & Accounting Scopes",
+        "details": "Without the offline_access scope in your initial authorize URL, Xero never issues a refresh_token—leaving your app broken 30 minutes later. Also check unused refresh tokens don't sit idle beyond 60 days.",
+        "commandOrSnippet": "# Minimum recommended scope string during OAuth authorize:\n# offline_access accounting.transactions accounting.contacts accounting.settings.read\n# Never pass granular scopes omitted from your Xero Developer App configuration.",
+        "language": "text"
+      }
+    ],
+    "preventionTips": [
+      "Always persist the rotated refresh_token returned from every Xero token exchange inside an atomic transaction.",
+      "Keep refresh tokens alive on low-traffic orgs with a lightweight scheduled /connections refresh job every 30 days (before the 60-day expiry).",
+      "Alert admins immediately on invalid_grant so they can reconnect the Xero organization instead of silently dropping invoices."
+    ],
+    "faqs": [
+      {
+        "question": "How long do Xero OAuth 2.0 access tokens and refresh tokens last?",
+        "answer": "Access tokens expire in 30 minutes (1,800 seconds). Unused refresh tokens expire after 60 days, and each refresh token exchange rotates to a brand-new refresh token."
+      },
+      {
+        "question": "Why did my Xero refresh token suddenly return invalid_grant?",
+        "answer": "Common causes are failing to save the rotated refresh_token after a prior refresh, two concurrent servers racing on the same token, or a user revoking the app inside Xero Connected Apps."
+      }
+    ],
+    "relatedSlugs": [
+      "api-429-rate-limit-exceeded",
+      "invoice-validation-error-400",
+      "tracking-category-mismatch"
+    ],
+    "lastUpdated": "2026-12-19"
+  },
+  {
+    "slug": "api-429-rate-limit-exceeded",
+    "platform": "xero",
+    "errorCode": "429 Too Many Requests",
+    "title": "Xero API 429 Too Many Requests (Minute/Day Limit Exceeded)",
+    "metaTitle": "Fix Xero API 429 Rate Limit Exceeded (2026 Guide)",
+    "metaDescription": "Fix Xero API 429 minute (60/min), daily (5,000/day), and concurrent call limits using Retry-After headers, batch POSTs, and Modified-Since syncs.",
+    "severity": "High",
+    "affectedVersions": [
+      "Xero Accounting API 2.0",
+      "Per-Tenant Minute, Daily & App-Minute Limits",
+      "Webhooks & Bulk Sync Integrations"
+    ],
+    "rawErrorSignature": "HTTP/1.1 429 Too Many Requests\nRetry-After: 42\nX-Rate-Limit-Problem: minute\nX-MinLimit-Remaining: 0\nX-DayLimit-Remaining: 4120",
+    "rootCause": "Xero enforces strict per-tenant limits: 5 concurrent calls, 60 calls per minute, and 5,000 calls per rolling 24-hour day (plus an app-wide 10,000/min limit). Full-table polling without If-Modified-Since or creating invoices one-by-one exhausts these caps quickly.",
+    "quickFixSummary": "Read the X-Rate-Limit-Problem and Retry-After headers to pause accurately, batch up to ~50 invoices/contacts per POST/PUT request, add If-Modified-Since on incremental GETs, and enforce a max concurrency of 3–4 requests per Xero tenant.",
+    "fixSteps": [
+      {
+        "stepNumber": 1,
+        "title": "Inspect X-Rate-Limit-Problem & Quota Headers",
+        "details": "Xero explicitly tells you which cap tripped (concurrent, minute, day, or appminute) and exactly how many seconds to sleep in Retry-After.",
+        "commandOrSnippet": "curl -sSI \"https://api.xero.com/api.xro/2.0/Invoices?page=1\" \\\n  -H \"Authorization: Bearer $XERO_ACCESS_TOKEN\" \\\n  -H \"Xero-Tenant-Id: $XERO_TENANT_ID\" \\\n  | grep -iE 'http/|retry-after|x-rate-limit|x-minlimit|x-daylimit|x-appminlimit'",
+        "language": "bash"
+      },
+      {
+        "stepNumber": 2,
+        "title": "Use If-Modified-Since & Paging on GET Syncs",
+        "details": "Never re-download every invoice on every sync tick. Send If-Modified-Since to pull strictly changed records and include page=1 to receive 100 records per response (including LineItems).",
+        "commandOrSnippet": "curl -sS \"https://api.xero.com/api.xro/2.0/Invoices?page=1\" \\\n  -H \"Authorization: Bearer $XERO_ACCESS_TOKEN\" \\\n  -H \"Xero-Tenant-Id: $XERO_TENANT_ID\" \\\n  -H \"If-Modified-Since: 2026-12-18T00:00:00Z\"",
+        "language": "bash"
+      },
+      {
+        "stepNumber": 3,
+        "title": "Batch Up to 50 Invoices or Contacts per Request",
+        "details": "Combine multiple Invoice or Contact objects into one POST/PUT payload with summarizeErrors=false so you burn 1 API call instead of 50 while still receiving item-level validation results.",
+        "commandOrSnippet": "POST https://api.xero.com/api.xro/2.0/Invoices?summarizeErrors=false\nAuthorization: Bearer $XERO_ACCESS_TOKEN\nXero-Tenant-Id: $XERO_TENANT_ID\nContent-Type: application/json\n\n{\n  \"Invoices\": [\n    { \"Type\": \"ACCREC\", \"Contact\": { \"Name\": \"Acme Co\" }, \"LineItems\": [{ \"Description\": \"Retainer\", \"Quantity\": 1, \"UnitAmount\": 500, \"AccountCode\": \"200\" }] },\n    { \"Type\": \"ACCREC\", \"Contact\": { \"Name\": \"Beta LLC\" }, \"LineItems\": [{ \"Description\": \"Setup\", \"Quantity\": 1, \"UnitAmount\": 750, \"AccountCode\": \"200\" }] }\n  ]\n}",
+        "language": "json"
+      },
+      {
+        "stepNumber": 4,
+        "title": "Honor Retry-After & Cap Per-Tenant Concurrency",
+        "details": "Keep concurrent HTTP calls per Xero tenant under 5 (use 2–3 safely) and sleep for Retry-After seconds whenever HTTP 429 occurs.",
+        "commandOrSnippet": "export async function xeroFetchWithRetry(url, options, maxRetries = 4) {\n  for (let i = 0; i < maxRetries; i++) {\n    const res = await fetch(url, options);\n    if (res.status !== 429) return res;\n    const problem = res.headers.get('x-rate-limit-problem');\n    if (problem === 'day') throw new Error('Xero daily 5,000-call quota exhausted');\n    const waitSec = Number(res.headers.get('retry-after')) || 2 ** i * 2;\n    await new Promise((r) => setTimeout(r, (waitSec + 1) * 1000));\n  }\n  throw new Error('Xero API 429 persisted after retries');\n}",
+        "language": "javascript"
+      }
+    ],
+    "preventionTips": [
+      "Subscribe to Xero Webhooks (INVOICE / CONTACT events) instead of polling every minute.",
+      "Stop immediately and alert admins when X-Rate-Limit-Problem equals 'day' rather than burning retries.",
+      "Use ?page=1 with ?where= filters when querying Invoices so Xero returns complete LineItems in bulk."
+    ],
+    "faqs": [
+      {
+        "question": "Can I request a higher daily API limit from Xero?",
+        "answer": "Xero's standard 5,000 calls/day per organization is a firm cap for most apps. Batching payloads, using Webhooks, and passing If-Modified-Since usually eliminates 90%+ of excess usage."
+      },
+      {
+        "question": "Why am I hitting 429 with X-DayLimit-Remaining still showing 4,500?",
+        "answer": "You tripped either the 60 calls/minute cap or the 5 concurrent in-flight calls limit. Check X-Rate-Limit-Problem in the HTTP response headers to confirm which rule fired."
+      }
+    ],
+    "relatedSlugs": [
+      "oauth-401-unauthorized-token-expired",
+      "invoice-validation-error-400",
+      "tracking-category-mismatch"
+    ],
+    "lastUpdated": "2026-12-19"
+  },
+  {
+    "slug": "bank-feed-disconnected-error",
+    "platform": "xero",
+    "errorCode": "BANK_FEED_DISCONNECTED",
+    "title": "Xero Bank Feed Disconnected or Pending Error",
+    "metaTitle": "Fix Xero Bank Feed Disconnected / Pending Error",
+    "metaDescription": "Fix Xero bank feed disconnected, MFA consent expired, or stuck pending transactions by renewing Open Banking links and importing CSV statements.",
+    "severity": "High",
+    "affectedVersions": [
+      "Xero Direct Feeds & Open Banking (UK/EU/AU/NZ/US)",
+      "Yodlee & Plaid Bank Feeds",
+      "Xero Bank Reconciliation"
+    ],
+    "rawErrorSignature": "Bank feed status: Error — We're unable to import your bank transactions. Please renew your consent / re-authenticate your bank connection (Last imported >48 hours ago).",
+    "rootCause": "Bank feeds drop most commonly because Open Banking consent expired (every 90 days in UK/EU), the user changed their online banking password or MFA device, the bank performed maintenance/security prompts, or Yodlee/Plaid screen-scraping stopped matching login questions.",
+    "quickFixSummary": "Re-authenticate the bank connection under Accounting → Bank Accounts → Manage Account → Renew/Refresh Feed, clear pending bank portal prompts, and temporarily import missing date ranges via OFX/QIF/CSV without creating duplicate lines.",
+    "fixSteps": [
+      {
+        "stepNumber": 1,
+        "title": "Check Xero Bank Feed Status Page Before Reconnecting",
+        "details": "Never delete and recreate a bank feed during a known bank outage—deleting can drop history or duplicate statement lines. Confirm whether your bank has an active Open Banking/Yodlee incident on status.xero.com.",
+        "commandOrSnippet": "# In Xero Dashboard:\n# 1. Go to Accounting -> Bank accounts\n# 2. Check the alert banner on the affected account card\n# 3. Open Manage Account -> Update / Refresh bank feed / Renew consent",
+        "language": "text"
+      },
+      {
+        "stepNumber": 2,
+        "title": "Log Directly Into Your Bank Portal & Complete MFA/Prompts",
+        "details": "Sign in to your bank's web portal manually. Banks pause third-party feeds when new terms & conditions, expired passwords, locked accounts, or forced 2FA prompts require interactive confirmation.",
+        "commandOrSnippet": "# Checklist inside your bank's online portal:\n# - Accept any new T&Cs / security notices\n# - Confirm account numbers / IBAN / Sort Code haven't changed\n# - Verify third-party Open Banking access lists Xero as Active",
+        "language": "text"
+      },
+      {
+        "stepNumber": 3,
+        "title": "Renew the Feed Consent Inside Xero (Do Not Add a Duplicate Account)",
+        "details": "In Xero, click 'Reconnect' or 'Renew consent' on the existing bank account rather than creating a brand-new bank account. Select the exact matching account and start date to preserve reconciliation continuity.",
+        "commandOrSnippet": "# If feed switches from Yodlee -> Direct Feed:\n# Confirm the 'Import from' start date = Day AFTER your last imported statement line\n# Check Bank Statements tab after refresh to ensure zero overlapping dates.",
+        "language": "text"
+      },
+      {
+        "stepNumber": 4,
+        "title": "Bridge Any Missing Gap with a Manual CSV/OFX Import",
+        "details": "While waiting for bank feed recovery, export missing dates only in OFX/QIF/CSV format from your bank and import via Manage Account → Import a Statement. Verify dates and sign conventions (+/-) before clicking Import.",
+        "commandOrSnippet": "*Date,*Amount,Payee,Description,Reference\n2026-12-17,-245.50,AWS Cloud,Hosting invoice,INV-9021\n2026-12-18,1800.00,Acme Corp,Retainer payment,REF-4410",
+        "language": "text"
+      }
+    ],
+    "preventionTips": [
+      "Calendar-remind finance owners before 90-day Open Banking consent renewals expire.",
+      "Prefer official Direct Feeds (OAuth/API) over legacy Yodlee credential-scraping feeds whenever your bank supports them.",
+      "Compare Xero's Statement Balance vs actual bank balance weekly so gaps get caught within days instead of month-end close."
+    ],
+    "faqs": [
+      {
+        "question": "Will reconnecting a disconnected Xero bank feed create duplicate transactions?",
+        "answer": "Usually no—if you renew/refresh the EXISTING account feed rather than creating a new account. Always review the Bank Statements tab for overlap if you manually imported a CSV gap."
+      },
+      {
+        "question": "Why are today's pending card charges missing from Xero?",
+        "answer": "Most Xero bank feeds only import cleared/posted transactions (typically once per day). Pending authorizations generally appear once settled by the bank."
+      }
+    ],
+    "relatedSlugs": [
+      "oauth-401-unauthorized-token-expired",
+      "invoice-validation-error-400"
+    ],
+    "lastUpdated": "2026-12-19"
+  },
+  {
+    "slug": "tracking-category-mismatch",
+    "platform": "xero",
+    "errorCode": "INVALID_TRACKING_OR_ACCOUNT",
+    "title": "Xero Error: Invalid Tracking Category or Account Code",
+    "metaTitle": "Fix Xero Invalid Tracking Category / Account Code",
+    "metaDescription": "Fix Xero API invalid Tracking Category, archived AccountCode, and option mismatch errors on invoices and bills using GET /Accounts and /Tracking.",
+    "severity": "Medium",
+    "affectedVersions": [
+      "Xero Accounting API 2.0",
+      "Invoices, Bills, Bank Transactions & Journals",
+      "Chart of Accounts & Tracking Categories"
+    ],
+    "rawErrorSignature": "HTTP/1.1 400 Bad Request\n{\n  \"ErrorNumber\": 10,\n  \"Type\": \"ValidationException\",\n  \"Message\": \"A validation exception occurred\",\n  \"Elements\": [{\n    \"ValidationErrors\": [\n      { \"Message\": \"Account code '4001' is not a valid code for this document.\" },\n      { \"Message\": \"Tracking Category 'Region' option 'APAC' is not valid or has been archived.\" }\n    ]\n  }]\n}",
+    "rootCause": "An invoice, bill, or journal line item referenced an AccountCode that does not exist, was archived, is a system account (like Accounts Receivable/Bank), or has an invalid Tracking Category Name/Option (case-sensitive mismatch, archived option, or exceeding Xero's limit of 2 active Tracking Categories).",
+    "quickFixSummary": "Query GET /Accounts and GET /TrackingCategories to fetch live active codes and exact Name/Option casing, ensure AccountCode allows the target document type (e.g., REVENUE for ACCREC, EXPENSE for ACCPAY), and remove archived values.",
+    "fixSteps": [
+      {
+        "stepNumber": 1,
+        "title": "Fetch Live Active Accounts & Verify Account Type",
+        "details": "Query /Accounts and confirm Status is ACTIVE and Type fits the document (e.g., SALES/REVENUE for customer invoices, EXPENSE/DIRECTCOSTS for supplier bills). System accounts cannot be posted directly on invoice lines.",
+        "commandOrSnippet": "curl -sS \"https://api.xero.com/api.xro/2.0/Accounts?where=Status%3D%3D%22ACTIVE%22\" \\\n  -H \"Authorization: Bearer $XERO_ACCESS_TOKEN\" \\\n  -H \"Xero-Tenant-Id: $XERO_TENANT_ID\" | jq '.Accounts[] | {Code, Name, Type, Status}'",
+        "language": "bash"
+      },
+      {
+        "stepNumber": 2,
+        "title": "Query Live Tracking Categories & Exact Option Names",
+        "details": "Xero allows at most 2 active Tracking Categories per organization (each up to 100 active options). Confirm exact spelling and case for both Name and Option, and verify Status is ACTIVE.",
+        "commandOrSnippet": "curl -sS \"https://api.xero.com/api.xro/2.0/TrackingCategories\" \\\n  -H \"Authorization: Bearer $XERO_ACCESS_TOKEN\" \\\n  -H \"Xero-Tenant-Id: $XERO_TENANT_ID\" | jq '.TrackingCategories[] | {Name, Status, Options: [.Options[] | select(.Status==\"ACTIVE\") | .Name]}'",
+        "language": "bash"
+      },
+      {
+        "stepNumber": 3,
+        "title": "Send Exact Tracking Array Format on Each LineItem",
+        "details": "Attach tracking inside each LineItem using exact 'Name' and 'Option' keys (or TrackingCategoryID/TrackingOptionID GUIDs to survive category renames cleanly).",
+        "commandOrSnippet": "{\n  \"Type\": \"ACCREC\",\n  \"Contact\": { \"Name\": \"Acme Corp\" },\n  \"LineItems\": [\n    {\n      \"Description\": \"Enterprise Subscription\",\n      \"Quantity\": 1,\n      \"UnitAmount\": 1200.00,\n      \"AccountCode\": \"200\",\n      \"Tracking\": [\n        { \"Name\": \"Region\", \"Option\": \"North America\" },\n        { \"Name\": \"Department\", \"Option\": \"SaaS\" }\n      ]\n    }\n  ]\n}",
+        "language": "json"
+      },
+      {
+        "stepNumber": 4,
+        "title": "Restore Archived Account/Option or Refresh Local Mapping Cache",
+        "details": "If finance renamed or archived a category/account in Xero UI, either unarchive it in Accounting → Advanced → Tracking Categories (or Chart of Accounts) or sync your app's cached mapping table.",
+        "commandOrSnippet": "# Cache invalidation best practice:\n# Sync /Accounts and /TrackingCategories nightly and on ValidationException\n# Prefer storing AccountID / TrackingOptionID GUIDs when available.",
+        "language": "text"
+      }
+    ],
+    "preventionTips": [
+      "Refresh local AccountCode and TrackingCategory caches whenever a user reconfigures Chart of Accounts or on ValidationException errors.",
+      "Do not hardcode '200' or '400' account codes across multiple Xero orgs—every tenant can customize its Chart of Accounts.",
+      "Verify TaxType matches the org's country edition (e.g., OUTPUT2 for UK, GST on Income for AU, OUTPUT/TAX001 for US)."
+    ],
+    "faqs": [
+      {
+        "question": "Can I create more than 2 active Tracking Categories in Xero?",
+        "answer": "No—Xero supports a maximum of 2 active Tracking Categories per organization, each with up to 100 active options."
+      },
+      {
+        "question": "Why does AccountCode '610' (Accounts Receivable) fail on an invoice line item?",
+        "answer": "Xero reserves Accounts Receivable, Accounts Payable, Retained Earnings, and Historical Adjustment as system accounts that cannot be referenced directly on invoice line items."
+      }
+    ],
+    "relatedSlugs": [
+      "invoice-validation-error-400",
+      "api-429-rate-limit-exceeded",
+      "oauth-401-unauthorized-token-expired"
+    ],
+    "lastUpdated": "2026-12-19"
+  },
+  {
+    "slug": "invoice-validation-error-400",
+    "platform": "xero",
+    "errorCode": "400 ValidationException",
+    "title": "Xero API 400 Validation Error: Invoice Totals Do Not Match",
+    "metaTitle": "Fix Xero API 400 Invoice Totals Do Not Match",
+    "metaDescription": "Fix Xero API 400 ValidationException when invoice line totals, rounding, TaxType, or LineAmountTypes fail reconciliation on POST /Invoices.",
+    "severity": "High",
+    "affectedVersions": [
+      "Xero Accounting API 2.0",
+      "POST/PUT /Invoices & /CreditNotes",
+      "Tax Exclusive / Inclusive Rounding"
+    ],
+    "rawErrorSignature": "HTTP/1.1 400 Bad Request\n{\n  \"ErrorNumber\": 10,\n  \"Type\": \"ValidationException\",\n  \"Message\": \"A validation exception occurred\",\n  \"Elements\": [{\n    \"ValidationErrors\": [\n      { \"Message\": \"The invoice total (119.99) does not equal the sum of the line amounts plus tax (120.00).\" }\n    ]\n  }]\n}",
+    "rootCause": "Xero recalculates every line item amount (Quantity × UnitAmount × (1 - DiscountRate)) and tax independently using its own 2-decimal/4-decimal rounding rules. When an integration passes explicit SubTotal, TotalTax, Total, or LineAmount values that differ by even $0.01 from Xero's internal math—or mixes Exclusive vs Inclusive LineAmountTypes—Xero rejects the invoice with HTTP 400.",
+    "quickFixSummary": "Omit calculated header totals (SubTotal, TotalTax, Total) and let Xero compute them automatically—or pass LineAmountTypes explicitly (Exclusive/Inclusive/NoTax) and add a $0.01 rounding adjustment line item if exact external parity is required.",
+    "fixSteps": [
+      {
+        "stepNumber": 1,
+        "title": "Let Xero Calculate Totals (Omit SubTotal, TotalTax, Total)",
+        "details": "Only send Quantity, UnitAmount, DiscountRate, AccountCode, and TaxType per line item unless you are strictly reconciling an external POS/Stripe tax total. Omitting LineAmount/Total lets Xero compute exact internal consistency.",
+        "commandOrSnippet": "{\n  \"Type\": \"ACCREC\",\n  \"Contact\": { \"ContactID\": \"00000000-0000-0000-0000-000000000000\" },\n  \"Date\": \"2026-12-19\",\n  \"DueDate\": \"2027-01-18\",\n  \"LineAmountTypes\": \"Exclusive\",\n  \"Status\": \"DRAFT\",\n  \"LineItems\": [\n    {\n      \"Description\": \"Annual SaaS License\",\n      \"Quantity\": 3,\n      \"UnitAmount\": 33.3333,\n      \"AccountCode\": \"200\",\n      \"TaxType\": \"OUTPUT\"\n    }\n  ]\n}",
+        "language": "json"
+      },
+      {
+        "stepNumber": 2,
+        "title": "Use ?unitdp=4 Query Parameter When Passing Sub-Cent Prices",
+        "details": "By default Xero rounds UnitAmount to 2 decimal places, which magnifies rounding errors on high quantities (e.g., 1,000 × $0.1234). Append ?unitdp=4 to preserve 4 decimal places on UnitAmount.",
+        "commandOrSnippet": "POST https://api.xero.com/api.xro/2.0/Invoices?unitdp=4\nAuthorization: Bearer $XERO_ACCESS_TOKEN\nXero-Tenant-Id: $XERO_TENANT_ID",
+        "language": "text"
+      },
+      {
+        "stepNumber": 3,
+        "title": "Align LineAmountTypes With Source System (Exclusive vs Inclusive)",
+        "details": "Verify whether your e-commerce/billing system stores prices tax-exclusive ('Exclusive'), tax-inclusive ('Inclusive'), or tax-free ('NoTax'). Mixing these causes instant tax total discrepancies.",
+        "commandOrSnippet": "// Check mismatch before posting:\n// Stripe / Shopify Tax-Exclusive -> LineAmountTypes: \"Exclusive\"\n// UK / AU / EU Retail VAT-Included -> LineAmountTypes: \"Inclusive\"\n// External tax-engine final tax amount -> add ?unitdp=4 + Rounding line if delta != 0",
+        "language": "javascript"
+      },
+      {
+        "stepNumber": 4,
+        "title": "Add a Rounding Adjustment Line Only When Exact External Total Is Mandatory",
+        "details": "If an invoice from Stripe/Shopify/POS differs by ±$0.01 due to per-invoice vs per-line tax rounding, append a dedicated tax-free Rounding line item mapped to a Rounding/Adjustment account.",
+        "commandOrSnippet": "{\n  \"Description\": \"Rounding adjustment\",\n  \"Quantity\": 1,\n  \"UnitAmount\": -0.01,\n  \"AccountCode\": \"860\",\n  \"TaxType\": \"NONE\"\n}",
+        "language": "json"
+      }
+    ],
+    "preventionTips": [
+      "Always pass ?unitdp=4 when syncing metered usage, wholesale unit pricing, or high-quantity SKUs.",
+      "Send LineAmountTypes explicitly on every invoice payload instead of relying on tenant defaults.",
+      "Use ?summarizeErrors=false during batch posts so one bad invoice doesn't hide valid records or obscure the exact ValidationError."
+    ],
+    "faqs": [
+      {
+        "question": "Why does Xero reject an invoice when UnitAmount × Quantity matches my app to the penny?",
+        "answer": "Check tax rounding and discounts: Xero computes tax per line item (not on the grand subtotal), so multiple taxable lines can round differently by $0.01 compared to invoice-level tax math."
+      },
+      {
+        "question": "Can I override Xero's TaxAmount on a line item?",
+        "answer": "You can pass an explicit TaxAmount on a LineItem only when overriding tax for exact parity—be sure Total/SubTotal reconcile cleanly with the overridden value."
+      }
+    ],
+    "relatedSlugs": [
+      "tracking-category-mismatch",
+      "oauth-401-unauthorized-token-expired",
+      "api-429-rate-limit-exceeded"
+    ],
+    "lastUpdated": "2026-12-19"
+  }
+]
