@@ -3777,10 +3777,23 @@
   <url><loc>https://www.errorcodefix.org/b2b/zapier/zap-filter-stopped-no-match</loc><lastmod>2026-12-19</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>
   <url><loc>https://www.errorcodefix.org/b2b/zapier/zap-looping-infinite-trigger</loc><lastmod>2026-12-19</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>
   <url><loc>https://www.errorcodefix.org/b2b/zapier/auth-expired-token-revoked</loc><lastmod>2026-12-19</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>
-  <url><loc>https://www.errorcodefix.org/b2b/excel</loc><lastmod>2026-12-18</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>
-  <url><loc>https://www.errorcodefix.org/b2b/excel/spill-error</loc><lastmod>2026-12-18</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>
-  <url><loc>https://www.errorcodefix.org/b2b/excel/calc-error</loc><lastmod>2026-12-18</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>
-  <url><loc>https://www.errorcodefix.org/b2b/excel/vlookup-na-error</loc><lastmod>2026-12-18</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://www.errorcodefix.org/b2b/excel</loc><lastmod>2026-12-19</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://www.errorcodefix.org/b2b/excel/spill-error</loc><lastmod>2026-12-19</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://www.errorcodefix.org/b2b/excel/calc-error</loc><lastmod>2026-12-19</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://www.errorcodefix.org/b2b/excel/ref-error-invalid-cell</loc><lastmod>2026-12-19</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://www.errorcodefix.org/b2b/excel/vlookup-na-error</loc><lastmod>2026-12-19</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://www.errorcodefix.org/b2b/excel/value-error-wrong-data-type</loc><lastmod>2026-12-19</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://www.errorcodefix.org/b2b/excel/name-error-unrecognized-function</loc><lastmod>2026-12-19</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://www.errorcodefix.org/b2b/excel/div-0-error-division-by-zero</loc><lastmod>2026-12-19</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://www.errorcodefix.org/b2b/excel/circular-reference-warning</loc><lastmod>2026-12-19</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://www.errorcodefix.org/b2b/excel/power-query-expression-error</loc><lastmod>2026-12-19</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://www.errorcodefix.org/b2b/excel/pivot-table-field-name-not-valid</loc><lastmod>2026-12-19</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://www.errorcodefix.org/b2b/google-sheets</loc><lastmod>2026-12-19</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://www.errorcodefix.org/b2b/google-sheets/importrange-ref-permission-error</loc><lastmod>2026-12-19</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://www.errorcodefix.org/b2b/google-sheets/array-result-not-expanded</loc><lastmod>2026-12-19</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://www.errorcodefix.org/b2b/google-sheets/formula-parse-error</loc><lastmod>2026-12-19</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://www.errorcodefix.org/b2b/google-sheets/apps-script-exceeded-max-execution-time</loc><lastmod>2026-12-19</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://www.errorcodefix.org/b2b/google-sheets/service-invoked-too-many-times</loc><lastmod>2026-12-19</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>
   <url><loc>https://www.errorcodefix.org/b2b/aws</loc><lastmod>2026-12-18</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>
   <url><loc>https://www.errorcodefix.org/b2b/aws/s3-signature-does-not-match</loc><lastmod>2026-12-18</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>
   <url><loc>https://www.errorcodefix.org/b2b/aws/api-gateway-504-timeout</loc><lastmod>2026-12-18</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>

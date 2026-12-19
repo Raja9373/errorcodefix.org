@@ -1,0 +1,337 @@
+[
+  {
+    "slug": "importrange-ref-permission-error",
+    "platform": "google-sheets",
+    "errorCode": "#REF! IMPORTRANGE",
+    "title": "Google Sheets #REF!: You Need to Connect These Sheets",
+    "metaTitle": "Google Sheets IMPORTRANGE #REF! Fix — Allow Access",
+    "metaDescription": "Fix Google Sheets IMPORTRANGE #REF! 'You need to connect these sheets'. Grant Allow Access, fix nested IFERROR blocks, and verify sheet permissions.",
+    "severity": "High",
+    "affectedVersions": [
+      "Google Sheets (Web & Workspace)",
+      "Cross-Spreadsheet IMPORTRANGE Formulas"
+    ],
+    "rawErrorSignature": "#REF! — You need to connect these sheets. Allow access. (IMPORTRANGE permission denied or internal error).",
+    "rootCause": "The destination spreadsheet has not been granted explicit one-time access to pull data from the source spreadsheet URL, the formula is wrapped inside `IFERROR()` hiding the 'Allow access' prompt, or the user lacks Viewer access to the source file.",
+    "quickFixSummary": "Hover over the bare `#REF!` cell and click 'Allow access', temporarily unwrap `IFERROR()` if the button is hidden, confirm Viewer permissions on the source sheet, and verify exact tab/range spelling.",
+    "fixSteps": [
+      {
+        "stepNumber": 1,
+        "title": "Hover Over the Cell and Click 'Allow Access'",
+        "details": "Select the cell displaying `#REF!`. Hover your mouse cursor over the red corner indicator until the popup appears, then click the blue **Allow access** button to establish the permanent spreadsheet link.",
+        "commandOrSnippet": "=IMPORTRANGE(\"https://docs.google.com/spreadsheets/d/SOURCE_SPREADSHEET_ID\", \"Sales!A1:F100\")",
+        "language": "excel"
+      },
+      {
+        "stepNumber": 2,
+        "title": "Temporarily Remove IFERROR() or QUERY() Wrapper",
+        "details": "Wrapping `IMPORTRANGE` inside `QUERY()` or `IFERROR()` on first setup hides the 'Allow access' button. Put the bare `=IMPORTRANGE(...)` alone in a temporary cell, click Allow access, then delete the helper cell.",
+        "commandOrSnippet": "// Step A: put standalone in Z1 -> click Allow access:\n=IMPORTRANGE(\"SOURCE_SPREADSHEET_ID\", \"Sales!A1:A2\")\n\n// Step B: now QUERY wrapper works cleanly:\n=QUERY(IMPORTRANGE(\"SOURCE_SPREADSHEET_ID\", \"Sales!A1:F100\"), \"SELECT Col1, Col3 WHERE Col2 = 'Paid'\", 1)",
+        "language": "excel"
+      },
+      {
+        "stepNumber": 3,
+        "title": "Verify Source File Share Permissions & Exact Tab Name",
+        "details": "Confirm the Google account clicking 'Allow access' has at least Viewer access on the source spreadsheet. Double-check the exact worksheet tab name (wrap spaces in single quotes: `'Q4 Sales'!A1:F100`).",
+        "commandOrSnippet": "=IMPORTRANGE(\"SOURCE_SPREADSHEET_ID\", \"'Q4 Sales'!A1:F100\")",
+        "language": "excel"
+      },
+      {
+        "stepNumber": 4,
+        "title": "Stay Under the 10M-Cell & 50-Call Performance Limit",
+        "details": "Avoid pulling entire unbounded columns (`A:Z`) across huge workbooks, which triggers `IMPORTRANGE internal error`. Scope exact rows (`A1:F5000`) and consolidate multiple IMPORTRANGE formulas into a single import tab.",
+        "commandOrSnippet": "// Pull once into 'RawImport' tab, then reference locally:\n=IMPORTRANGE(\"SOURCE_SPREADSHEET_ID\", \"Data!A1:H2000\")",
+        "language": "excel"
+      }
+    ],
+    "preventionTips": [
+      "Always pull each external spreadsheet once into a dedicated hidden staging tab (`RawImport`), then run all VLOOKUP/QUERY formulas locally.",
+      "Do not copy destination spreadsheets without immediately re-clicking 'Allow access' on the new copy.",
+      "Use spreadsheet ID strings instead of full URLs to keep formulas shorter and less error-prone."
+    ],
+    "faqs": [
+      {
+        "question": "Why did my IMPORTRANGE stop working with #REF! after copying the sheet?",
+        "answer": "Every duplicated Google Sheet gets a fresh file ID and requires clicking 'Allow access' again to authorize external sheet connections."
+      },
+      {
+        "question": "Can Workspace admins block IMPORTRANGE completely?",
+        "answer": "Yes—strict Data Loss Prevention (DLP) or external sharing policies can block linking spreadsheets owned outside your company domain."
+      }
+    ],
+    "relatedSlugs": [
+      "array-result-not-expanded",
+      "formula-parse-error",
+      "service-invoked-too-many-times"
+    ],
+    "lastUpdated": "2026-12-19"
+  },
+  {
+    "slug": "array-result-not-expanded",
+    "platform": "google-sheets",
+    "errorCode": "#REF! Not Expanded",
+    "title": "Google Sheets #REF!: Array Result Was Not Expanded Fix",
+    "metaTitle": "Google Sheets Array Result Not Expanded — #REF! Fix",
+    "metaDescription": "Fix Google Sheets #REF! 'Array result was not expanded because it would overwrite data'. Clear blocking cells, spaces, and fix QUERY/ARRAYFORMULA.",
+    "severity": "Medium",
+    "affectedVersions": [
+      "Google Sheets (Web & Mobile)",
+      "ARRAYFORMULA / FILTER / QUERY / IMPORTRANGE"
+    ],
+    "rawErrorSignature": "#REF! — Array result was not expanded because it would overwrite data in B14.",
+    "rootCause": "A multi-row or multi-column formula (`ARRAYFORMULA`, `FILTER`, `UNIQUE`, `QUERY`, `SPLIT`, `IMPORTRANGE`) tried to spill output into cells already containing data, formulas, checkboxes, or invisible space characters.",
+    "quickFixSummary": "Read the exact blocking cell coordinate printed inside the error message (e.g., `B14`), clear that cell (or the range beneath), or limit the array formula range with `ARRAY_CONSTRAIN`.",
+    "fixSteps": [
+      {
+        "stepNumber": 1,
+        "title": "Jump Directly to the Blocking Cell Cited in the Error",
+        "details": "Hover over the `#REF!` cell to read the exact cell coordinate (e.g., `would overwrite data in B14`). Click the Name Box top-left, type `B14`, press Enter, and hit Delete.",
+        "commandOrSnippet": "Name Box (top-left) -> B14 -> Enter -> Delete",
+        "language": "text"
+      },
+      {
+        "stepNumber": 2,
+        "title": "Clear Hidden Spaces, Checkboxes, or Old Formulas",
+        "details": "A cell containing a space `' '`, empty formula `=\"\"`, or unchecked checkbox (`FALSE`) blocks expansion even if it appears blank. Select the full output range below the formula and press Delete (keep headers intact).",
+        "commandOrSnippet": "Select B2:B1000 -> Press Delete (clears values, keeps borders/colors)",
+        "language": "text"
+      },
+      {
+        "stepNumber": 3,
+        "title": "Limit Unbounded Ranges Inside ARRAYFORMULA",
+        "details": "Writing `=ARRAYFORMULA(A2:A*B2:B)` spills all the way to the bottom of the sheet. Use `IF(A2:A=\"\",, ...)` or `ARRAY_CONSTRAIN()` so trailing blank rows don't collide with footer summaries.",
+        "commandOrSnippet": "=ARRAYFORMULA(IF(LEN(A2:A)=0, \"\", A2:A * B2:B))",
+        "language": "excel"
+      },
+      {
+        "stepNumber": 4,
+        "title": "Check Repeat Errors After Deleting One Cell",
+        "details": "Google Sheets only names the FIRST blocking cell it hits. If `#REF!` shifts to a lower coordinate (`B27`), clear all cells across the expected output height instead of one at a time.",
+        "commandOrSnippet": "=ARRAY_CONSTRAIN(QUERY(Raw!A1:D500, \"SELECT *\", 1), 100, 4)",
+        "language": "excel"
+      }
+    ],
+    "preventionTips": [
+      "Always leave dedicated blank buffer columns/rows beneath dynamic QUERY, FILTER, or IMPORTRANGE outputs.",
+      "Do not manually type notes or subtotals inside columns owned by an ARRAYFORMULA header.",
+      "Protect dynamic formula output columns (Data > Protect sheets and ranges) so teammates don't overwrite them accidentally."
+    ],
+    "faqs": [
+      {
+        "question": "Why does an unchecked Google Sheets checkbox trigger 'Array result was not expanded'?",
+        "answer": "Unchecked checkboxes store the boolean value `FALSE`—Google Sheets considers them non-empty cells and refuses to overwrite them."
+      },
+      {
+        "question": "Is Google Sheets 'Array result was not expanded' the same as Excel #SPILL!?",
+        "answer": "Yes—they are exact functional equivalents caused by data sitting inside the dynamic output spill range."
+      }
+    ],
+    "relatedSlugs": [
+      "importrange-ref-permission-error",
+      "formula-parse-error",
+      "apps-script-exceeded-max-execution-time"
+    ],
+    "lastUpdated": "2026-12-19"
+  },
+  {
+    "slug": "formula-parse-error",
+    "platform": "google-sheets",
+    "errorCode": "#ERROR!",
+    "title": "Google Sheets #ERROR! Formula Parse Error Fix Guide",
+    "metaTitle": "Google Sheets #ERROR! Formula Parse Error Fix",
+    "metaDescription": "Fix Google Sheets #ERROR! formula parse errors. Resolve comma vs semicolon locale rules, missing parentheses, smart quotes, and unescaped text.",
+    "severity": "Medium",
+    "affectedVersions": [
+      "Google Sheets (All Locales)",
+      "Imported Excel Formulas"
+    ],
+    "rawErrorSignature": "#ERROR! — Formula parse error. (Syntax error parsing expression).",
+    "rootCause": "Google Sheets cannot tokenize the formula syntax—most frequently because of regional argument separator conflicts (`,` vs `;` in European/Latin American locales), unmatched parentheses/quotes, curly quotes pasted from blogs, or stray `=`/`+` symbols.",
+    "quickFixSummary": "Switch commas `,` to semicolons `;` (or vice versa) matching your Spreadsheet Locale, replace curly quotes with straight ASCII `\"`, balance every parenthesis, and escape leading `+` phone strings.",
+    "fixSteps": [
+      {
+        "stepNumber": 1,
+        "title": "Check Locale Separator (Comma `,` vs Semicolon `;`)",
+        "details": "Open File > Settings > General > Locale. Countries using commas as decimal separators (Germany, France, Brazil, Spain) strictly require `;` between formula arguments instead of `,`.",
+        "commandOrSnippet": "// US / UK / India Locale (comma):\n=IF(A2>10, \"High\", \"Low\")\n\n// DE / FR / ES / BR Locale (semicolon):\n=IF(A2>10; \"High\"; \"Low\")",
+        "language": "excel"
+      },
+      {
+        "stepNumber": 2,
+        "title": "Replace Curly Quotes & Balance Parentheses",
+        "details": "Smart quotes (`“ ”`) copied from Slack/Chat/websites break parsing immediately. Replace them with straight `\"` quotes and count colored matching parentheses inside the formula bar.",
+        "commandOrSnippet": "// Wrong:\n=COUNTIF(A2:A50, “Paid”)\n// Fixed:\n=COUNTIF(A2:A50, \"Paid\")",
+        "language": "excel"
+      },
+      {
+        "stepNumber": 3,
+        "title": "Escape Leading '+' Phone Numbers & Mathematical Text",
+        "details": "Entering `+1-555-0199` or `+44 7700 900123` triggers `#ERROR!` because Google Sheets parses leading `+` as an invalid formula. Prefix with an apostrophe (`'`) or format the column as Plain Text.",
+        "commandOrSnippet": "'+1-555-0199",
+        "language": "text"
+      },
+      {
+        "stepNumber": 4,
+        "title": "Verify Valid Inline Array Braces (`{}`)",
+        "details": "When stacking ranges horizontally or vertically with curly braces, use `,` (or `\\` in semicolon locales) for side-by-side columns and `;` for vertical row stacking—and ensure dimensions match identically.",
+        "commandOrSnippet": "// Stack vertically (must have same column count):\n={A2:C50; E2:G50}",
+        "language": "excel"
+      }
+    ],
+    "preventionTips": [
+      "Standardize shared team sheets on a single explicit Locale under File > Settings before collaborating globally.",
+      "Pre-format phone/SKU/ID columns as Plain Text (`Format > Number > Plain text`) before importing CRM CSVs.",
+      "Type formulas directly inside the Sheets formula bar to take advantage of live color-coded argument highlighting."
+    ],
+    "faqs": [
+      {
+        "question": "Why does a valid formula copied from a US tutorial break with #ERROR! in my sheet?",
+        "answer": "Your spreadsheet Locale (e.g., Germany, Italy, or Brazil) uses `;` as the formula argument separator instead of `,`. Switch separators or change Locale."
+      },
+      {
+        "question": "Does Zapier writing a phone number starting with + cause #ERROR!?",
+        "answer": "Yes! Escape leading `+`, `=`, `-`, or `@` characters with a leading single apostrophe (`'`) before writing via Zapier or API."
+      }
+    ],
+    "relatedSlugs": [
+      "importrange-ref-permission-error",
+      "array-result-not-expanded",
+      "service-invoked-too-many-times"
+    ],
+    "lastUpdated": "2026-12-19"
+  },
+  {
+    "slug": "apps-script-exceeded-max-execution-time",
+    "platform": "google-sheets",
+    "errorCode": "6-Min Timeout",
+    "title": "Google Apps Script: Exceeded Maximum Execution Time Fix",
+    "metaTitle": "Apps Script Exceeded Max Execution Time — Fix",
+    "metaDescription": "Fix Google Apps Script 'Exceeded maximum execution time' (6-minute limit). Batch getValues/setValues, cache lookups, and checkpoint with triggers.",
+    "severity": "High",
+    "affectedVersions": [
+      "Google Apps Script (V8 Runtime)",
+      "Google Sheets Custom Functions & Triggers"
+    ],
+    "rawErrorSignature": "Exceeded maximum execution time (Script timed out after 360 seconds on consumer/Workspace accounts; 30 seconds on custom sheet functions).",
+    "rootCause": "Calling `getValue()`/`setValue()` inside loops triggers thousands of slow RPC round-trips to Google Sheets servers, blowing past the hard 6-minute (360s) execution limit (or 30-second cap for custom spreadsheet functions).",
+    "quickFixSummary": "Read and write the entire sheet ONCE using batch `getValues()`/`setValues()`, remove `SpreadsheetApp.flush()` inside loops, and split huge jobs across resumable time-driven triggers using `PropertiesService`.",
+    "fixSteps": [
+      {
+        "stepNumber": 1,
+        "title": "Replace Cell-by-Cell Loops With Batch getValues() / setValues()",
+        "details": "Batching turns 5,000 slow server RPC calls (taking minutes) into 2 calls (taking under 1 second).",
+        "commandOrSnippet": "function processOrdersFast() {\n  const sheet = SpreadsheetApp.getActive().getSheetByName('Orders');\n  const range = sheet.getRange(2, 1, sheet.getLastRow() - 1, 4);\n  const rows = range.getValues(); // 1 single READ\n\n  for (let i = 0; i < rows.length; i++) {\n    const qty = Number(rows[i][1]) || 0;\n    const price = Number(rows[i][2]) || 0;\n    rows[i][3] = qty * price;\n  }\n\n  range.setValues(rows); // 1 single WRITE\n}",
+        "language": "javascript"
+      },
+      {
+        "stepNumber": 2,
+        "title": "Checkpoint Large Jobs & Resume via Time-Based Trigger",
+        "details": "If external API calls or thousands of emails genuinely require > 5 minutes, stop gracefully at 4.5 minutes, save the cursor index in `PropertiesService`, and schedule a 1-minute continuation trigger.",
+        "commandOrSnippet": "const MAX_MS = 270000; // 4.5 minutes safety stop\nfunction runChunkedJob() {\n  const start = Date.now();\n  const props = PropertiesService.getScriptProperties();\n  let idx = Number(props.getProperty('CURSOR') || 0);\n  const items = getPendingItems();\n\n  while (idx < items.length) {\n    if (Date.now() - start > MAX_MS) {\n      props.setProperty('CURSOR', String(idx));\n      ScriptApp.newTrigger('runChunkedJob').timeBased().after(60 * 1000).create();\n      return;\n    }\n    processSingleItem(items[idx]);\n    idx++;\n  }\n  props.deleteProperty('CURSOR');\n}",
+        "language": "javascript"
+      },
+      {
+        "stepNumber": 3,
+        "title": "Use UrlFetchApp.fetchAll() for Multiple API Calls",
+        "details": "Parallelize independent HTTP calls using `UrlFetchApp.fetchAll(requests)` instead of awaiting sequential `UrlFetchApp.fetch()` inside a loop.",
+        "commandOrSnippet": "const responses = UrlFetchApp.fetchAll(urls.map(url => ({ url, muteHttpExceptions: true })));",
+        "language": "javascript"
+      },
+      {
+        "stepNumber": 4,
+        "title": "Cache Repeated Lookups With CacheService",
+        "details": "Store static API responses or reference tables inside `CacheService.getScriptCache()` (up to 6 hours TTL) so repeated runs avoid slow external fetches.",
+        "commandOrSnippet": "const cache = CacheService.getScriptCache();\nconst cached = cache.get('exchange_rates');",
+        "language": "javascript"
+      }
+    ],
+    "preventionTips": [
+      "Never call `getRange()`, `getValue()`, `setValue()`, or `SpreadsheetApp.flush()` inside a `for` loop.",
+      "Delete temporary continuation triggers created dynamically so you don't exceed the 20-trigger-per-script quota.",
+      "Move jobs exceeding 10+ minutes of sustained work to Cloud Functions, Cloud Run, or Node.js cron workers."
+    ],
+    "faqs": [
+      {
+        "question": "Can I increase the 6-minute execution limit on Google Workspace?",
+        "answer": "No. All standard consumer and Google Workspace accounts enforce a hard 6-minute cap per Apps Script execution (custom sheet functions cap at 30 seconds)."
+      },
+      {
+        "question": "Why does my script time out faster as a custom formula `=MYFUNC()`?",
+        "answer": "Custom formulas run with a strict 30-second timeout limit—use menu buttons or time-driven triggers for heavy processing."
+      }
+    ],
+    "relatedSlugs": [
+      "service-invoked-too-many-times",
+      "importrange-ref-permission-error",
+      "array-result-not-expanded"
+    ],
+    "lastUpdated": "2026-12-19"
+  },
+  {
+    "slug": "service-invoked-too-many-times",
+    "platform": "google-sheets",
+    "errorCode": "Quota Exceeded",
+    "title": "Google Sheets: Service Invoked Too Many Times for One Day",
+    "metaTitle": "Apps Script Service Invoked Too Many Times — Fix",
+    "metaDescription": "Fix 'Service invoked too many times for one day' in Google Sheets & Apps Script. Stay under MailApp, UrlFetchApp, and Sheet API daily quotas.",
+    "severity": "High",
+    "affectedVersions": [
+      "Google Sheets & Google Apps Script",
+      "Consumer Gmail vs Google Workspace Quotas"
+    ],
+    "rawErrorSignature": "Exception: Service invoked too many times for one day: email (or urlfetch / gmail / properties).",
+    "rootCause": "Your Google Apps Script exceeded Google's rolling 24-hour quota for a specific service—most commonly `UrlFetchApp` (20k/day free, 100k/day Workspace), `MailApp` emails (100/day free, 1,500/day Workspace), or volatile custom functions recalculating on every edit.",
+    "quickFixSummary": "Identify the exact exhausted service from the error text, cache external `UrlFetchApp` calls with `CacheService`, stop custom functions from calling APIs on every row, and wait for the 24-hour rolling reset.",
+    "fixSteps": [
+      {
+        "stepNumber": 1,
+        "title": "Check Remaining Email & Quota Usage Immediately",
+        "details": "Log `MailApp.getRemainingDailyQuota()` and audit which trigger or custom cell formula is firing excessively inside Apps Script > Executions.",
+        "commandOrSnippet": "function checkDailyQuota() {\n  Logger.log('Remaining email recipients today: ' + MailApp.getRemainingDailyQuota());\n}",
+        "language": "javascript"
+      },
+      {
+        "stepNumber": 2,
+        "title": "Cache UrlFetchApp Results With CacheService",
+        "details": "Custom functions calling external APIs recalc whenever sheets open or rows change. Cache results aggressively (up to 6 hours) so 500 rows share 1 fetch instead of 500 fetches.",
+        "commandOrSnippet": "function cachedFetchJson(url, ttlSeconds = 3600) {\n  const cache = CacheService.getScriptCache();\n  const key = 'url_' + Utilities.base64Encode(Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, url));\n  const hit = cache.get(key);\n  if (hit) return JSON.parse(hit);\n\n  const text = UrlFetchApp.fetch(url).getContentText();\n  cache.put(key, text, ttlSeconds);\n  return JSON.parse(text);\n}",
+        "language": "javascript"
+      },
+      {
+        "stepNumber": 3,
+        "title": "Convert Volatile Custom Cell Functions to Batch Triggers",
+        "details": "Never put `=FETCH_API(A2)` down 1,000 rows. Replace cell formulas with one scheduled hourly trigger that fetches data in a single batch and pastes static values via `setValues()`.",
+        "commandOrSnippet": "Apps Script > Triggers > Add Trigger > Time-driven > Hour timer (Every 1 hour)",
+        "language": "text"
+      },
+      {
+        "stepNumber": 4,
+        "title": "Check Duplicate Triggers & Pause Loops",
+        "details": "Multiple accidentally created time-based triggers firing every 1 minute burn 1,440+ runs per day per trigger. Open Apps Script > Triggers and delete redundant entries.",
+        "commandOrSnippet": "function listAndAuditTriggers() {\n  ScriptApp.getProjectTriggers().forEach(t => Logger.log(t.getHandlerFunction() + ' | ' + t.getEventType()));\n}",
+        "language": "javascript"
+      }
+    ],
+    "preventionTips": [
+      "Use transactional email APIs (SendGrid, Postmark, Amazon SES) instead of `MailApp` when sending over 100 emails/day.",
+      "Store fetched API prices/metrics as static values on a schedule instead of live custom functions in every row.",
+      "Upgrade from a free `@gmail.com` account to Google Workspace if hitting 20k `UrlFetchApp` or 100 email/day caps."
+    ],
+    "faqs": [
+      {
+        "question": "When does 'Service invoked too many times for one day' reset?",
+        "answer": "Google resets Apps Script quotas on a rolling 24-hour window tied to when the calls occurred—not strictly midnight in your local timezone."
+      },
+      {
+        "question": "Why did I hit the quota immediately when I didn't send any emails?",
+        "answer": "Another Apps Script project or trigger sharing the exact same Google account draws from the same account-wide daily service quota."
+      }
+    ],
+    "relatedSlugs": [
+      "apps-script-exceeded-max-execution-time",
+      "importrange-ref-permission-error",
+      "formula-parse-error"
+    ],
+    "lastUpdated": "2026-12-19"
+  }
+]

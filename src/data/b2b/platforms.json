@@ -74,7 +74,7 @@
     "name": "Google Sheets",
     "category": "Spreadsheets & BI",
     "description": "Resolve IMPORTRANGE permissions revoked, Apps Script quota exceeded exceptions, array formula mismatches, and pivot table query stalls.",
-    "active": false,
+    "active": true,
     "icon": "sheets",
     "badge": "IMPORTRANGE & Apps Script",
     "docsUrl": "https://support.google.com/docs"

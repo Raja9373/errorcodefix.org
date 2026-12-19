@@ -3,9 +3,9 @@
     "slug": "spill-error",
     "platform": "excel",
     "errorCode": "#SPILL!",
-    "title": "Excel #SPILL! Error: Dynamic Array Formula Collision",
-    "metaTitle": "Excel #SPILL! Error Fix (2026) — Array Formula Guide",
-    "metaDescription": "Fix Excel #SPILL! error. Clear blocking cells in the spill range, remove merged cells, and fix unbounded table column references.",
+    "title": "Excel #SPILL! Error: Dynamic Array Blocked Fix Guide",
+    "metaTitle": "Excel #SPILL! Error Fix — Dynamic Array Blocked",
+    "metaDescription": "Fix Excel #SPILL! errors in FILTER, UNIQUE, SORT, and XLOOKUP. Clear blocking cells, unmerge ranges, and fix Table/whole-column collisions.",
     "severity": "Medium",
     "affectedVersions": [
       "Microsoft Excel 365 (Windows & Mac)",
@@ -13,137 +13,666 @@
       "Excel for the Web"
     ],
     "rawErrorSignature": "#SPILL! — Spill range isn't blank. Clear the obstacle or change the formula's destination.",
-    "rootCause": "A dynamic array formula (such as FILTER, UNIQUE, SORT, XLOOKUP, or SEQUENCE) returned multiple values, but one or more cells in the calculated output range already contain text, numbers, formatting, spaces, or merged cells.",
-    "quickFixSummary": "Click the warning indicator tag, choose 'Select Obstructing Cells', clear or move the blocking data, and ensure the spill area contains zero merged cells.",
+    "rootCause": "A dynamic array formula (FILTER, UNIQUE, SORT, XLOOKUP, SEQUENCE) tried to expand into multiple adjacent cells, but at least one target cell contains text, numbers, invisible spaces, merged cells, or sits inside a structured Excel Table.",
+    "quickFixSummary": "Click the yellow warning icon > 'Select Obstructing Cells', clear obstructing values or spaces, unmerge cells in the output path, and move spilling formulas outside structured Tables.",
     "fixSteps": [
       {
         "stepNumber": 1,
-        "title": "Select and Clear Obstructing Cells",
-        "details": "Click on the cell displaying #SPILL!. A dashed floating border will highlight the intended spill range. Click the yellow warning icon and choose 'Select Obstructing Cells'. Press the Delete key to clear invisible characters or values.",
-        "commandOrSnippet": "=FILTER(A2:C100, B2:B100=\"Active\", \"No records\")",
+        "title": "Select and Delete Obstructing Cells in Spill Range",
+        "details": "Click the #SPILL! cell to reveal the dashed blue spill outline. Click the warning dropdown next to the cell > Select Obstructing Cells, then press Delete to remove hidden spaces or stray data.",
+        "commandOrSnippet": "=FILTER(A2:C100, B2:B100=\"Active\", \"No active records\")",
         "language": "excel"
       },
       {
         "stepNumber": 2,
-        "title": "Unmerge Cells Across the Target Range",
-        "details": "Dynamic array formulas cannot spill into merged cells. Select the output column, go to Home > Alignment, and click 'Merge & Center' to unmerge any merged headings or rows."
+        "title": "Unmerge Any Merged Cells Along the Spill Path",
+        "details": "Dynamic arrays cannot spill across merged cells. Select the output area, navigate to Home > Alignment, and click Merge & Center to unmerge all colliding headers or rows.",
+        "commandOrSnippet": "Home > Alignment > Unmerge Cells",
+        "language": "text"
       },
       {
         "stepNumber": 3,
-        "title": "Avoid Spilling Inside an Excel Table (ListObject)",
-        "details": "Excel structured Tables (Insert > Table) do not support spilling formulas. Convert the table back to a regular range via Table Design > Convert to Range, or place the dynamic formula outside the table grid."
+        "title": "Move Dynamic Formulas Outside Excel Tables (ListObjects)",
+        "details": "Excel structured Tables (Insert > Table) prohibit spilling array formulas. Either convert the Table back to a normal range (Table Design > Convert to Range) or relocate the dynamic formula outside the table.",
+        "commandOrSnippet": "Table Design > Convert to Range",
+        "language": "text"
+      },
+      {
+        "stepNumber": 4,
+        "title": "Fix Unbounded Whole-Column Lookups",
+        "details": "Old formulas like =VLOOKUP(A:A, D:E, 2, FALSE) attempt to spill across all 1,048,576 rows and overflow the sheet edge. Scope the lookup value strictly to a single cell (A2) or exact row bounds (A2:A500).",
+        "commandOrSnippet": "// Avoid:\n=VLOOKUP(A:A, D:E, 2, FALSE)\n// Fix (single cell or bounded range):\n=XLOOKUP(A2, D2:D500, E2:E500, \"Not found\")",
+        "language": "excel"
       }
     ],
     "preventionTips": [
-      "Always leave sufficient blank rows beneath dynamic FILTER or UNIQUE formulas.",
-      "Use the implicit intersection operator (@) if you intended to return only a single scalar value: =@A:A.",
-      "Never place summary footer rows immediately below dynamic array formulas."
+      "Reserve dedicated blank output columns or helper tabs beneath dynamic FILTER, UNIQUE, or SORT reports.",
+      "Use the implicit intersection operator (@) whenever you explicitly want a single scalar return instead of an array spill.",
+      "Never place static Total/Summary rows directly underneath variable-length spilling tables."
     ],
     "faqs": [
       {
-        "question": "Why does #SPILL! appear even when adjacent cells look completely empty?",
-        "answer": "A cell may contain an invisible space character (' ') or an empty string ('') returned by an earlier copy-paste. Using 'Select Obstructing Cells' immediately targets the offending cell."
+        "question": "Why does #SPILL! appear even though every cell below looks completely blank?",
+        "answer": "Usually an invisible space character (' '), non-breaking space, or empty string ('') occupies a target cell. Click 'Select Obstructing Cells' and press Delete."
       },
       {
-        "question": "Can #SPILL! happen with entire column references?",
-        "answer": "Yes. Formulas like =VLOOKUP(A:A, D:E, 2, FALSE) attempt to calculate 1,048,576 rows, exceeding sheet boundaries and triggering #SPILL!."
+        "question": "Can I wrap #SPILL! inside IFERROR?",
+        "answer": "IFERROR will mask the error visually, but the formula still will not output results until the blocking cell or table constraint is removed."
+      },
+      {
+        "question": "Do older Excel 2016/2019 versions show #SPILL!?",
+        "answer": "No—dynamic array spilling requires Excel 365, Excel 2021/2024, or Excel for the Web."
       }
     ],
     "relatedSlugs": [
       "calc-error",
-      "vlookup-na-error"
+      "vlookup-na-error",
+      "ref-error-invalid-cell"
     ],
-    "lastUpdated": "2026-12-18"
+    "lastUpdated": "2026-12-19"
   },
   {
     "slug": "calc-error",
     "platform": "excel",
     "errorCode": "#CALC!",
-    "title": "Excel #CALC! Error: Calculation Engine Overflow",
-    "metaTitle": "Excel #CALC! Error Fix (2026) — Calculation Guide",
-    "metaDescription": "Fix Excel #CALC! error. Resolve empty array returns in FILTER, nested array limitations, and unsupported lambda recursion overflows.",
+    "title": "Excel #CALC! Error: Empty Array / Calculation Failed Fix",
+    "metaTitle": "Excel #CALC! Error Fix — Empty & Nested Arrays",
+    "metaDescription": "Fix Excel #CALC! errors in FILTER, MAP, BYROW, and LAMBDA. Handle empty array results, nested array limits, and formula recursion safely.",
     "severity": "Medium",
     "affectedVersions": [
-      "Microsoft Excel 365",
-      "Excel 2021 / 2024"
+      "Microsoft Excel 365 (Windows & Mac)",
+      "Excel 2021 / 2024",
+      "Excel for the Web"
     ],
-    "rawErrorSignature": "#CALC! — Calculation error: Empty array returned or nested arrays not supported.",
-    "rootCause": "The formula encountered a calculation error that Excel's calculation engine cannot resolve, such as a FILTER formula where no records matched and the optional [if_empty] argument was omitted, or an array containing another nested array.",
-    "quickFixSummary": "Provide the third fallback argument in FILTER formulas: =FILTER(range, criteria, \"No matches found\"), and wrap LAMBDA/MAP functions in scalar conversions.",
+    "rawErrorSignature": "#CALC! — Calculation error: Empty array returned or nested arrays are not supported.",
+    "rootCause": "Excel's calculation engine encountered an unsupported array state—most commonly a FILTER formula matching zero rows without an [if_empty] fallback argument, or a MAP/BYROW/LAMBDA expression attempting to return an array inside another array.",
+    "quickFixSummary": "Pass a default third argument in FILTER (`\"No matches\"`), flatten nested arrays using TEXTJOIN/HSTACK/REDUCE, and verify LAMBDA helper functions return scalar outputs.",
     "fixSteps": [
       {
         "stepNumber": 1,
-        "title": "Supply Fallback [if_empty] in FILTER",
-        "details": "When filtering a dataset where criteria evaluate to all FALSE, FILTER throws #CALC! if the 3rd argument is omitted.",
-        "commandOrSnippet": "# Before: =FILTER(A2:D50, B2:B50=\"Closed\") -> Throws #CALC! if 0 rows\n# After:  =FILTER(A2:D50, B2:B50=\"Closed\", \"No matching records\")",
+        "title": "Add the Optional [if_empty] Argument to FILTER",
+        "details": "When no rows satisfy FILTER criteria, omitting the 3rd argument returns an empty array and triggers #CALC!. Supply a clean fallback text or 0.",
+        "commandOrSnippet": "// Triggers #CALC! when 0 rows match:\n=FILTER(A2:D100, B2:B100=\"Closed\")\n\n// Fixed with fallback:\n=FILTER(A2:D100, B2:B100=\"Closed\", \"No matching rows\")",
         "language": "excel"
       },
       {
         "stepNumber": 2,
-        "title": "Avoid Nested Arrays in MAP and BYROW",
-        "details": "Excel cannot return an array of arrays. Ensure custom LAMBDA functions passed to MAP, BYROW, or BYCOL return a single scalar value per iteration."
+        "title": "Flatten Nested Arrays Inside MAP / BYROW / BYCOL",
+        "details": "Excel 2D grids cannot store arrays inside array cells. Convert each inner row result to a single scalar (SUM, COUNT, or TEXTJOIN) instead of returning a raw multi-cell array.",
+        "commandOrSnippet": "// Avoid returning an array per row:\n=BYROW(A2:C10, LAMBDA(r, FILTER(r, r>0)))\n\n// Return a scalar per row:\n=BYROW(A2:C10, LAMBDA(r, TEXTJOIN(\", \", TRUE, IF(r>0, r, \"\"))))",
+        "language": "excel"
+      },
+      {
+        "stepNumber": 3,
+        "title": "Guard Python/LAMBDA Parameter Mismatches",
+        "details": "When using custom LAMBDA functions, verify every declared argument is supplied when calling the function and confirm recursion terminates via a base condition to avoid stack overflow #CALC! errors.",
+        "commandOrSnippet": "=IF(COUNTA(A2:A50)=0, \"Empty input\", UNIQUE(A2:A50))",
+        "language": "excel"
+      },
+      {
+        "stepNumber": 4,
+        "title": "Verify Workbook Compatibility With Dynamic Array Engine",
+        "details": "Check if a legacy .xls file or Compatibility Mode blocks new array engine formulas. Save as modern .xlsx (File > Save As > Excel Workbook .xlsx) and force full recalculation with Ctrl+Alt+F9.",
+        "commandOrSnippet": "Ctrl + Alt + F9  (Force full workbook dependency recalculation)",
+        "language": "text"
       }
     ],
     "preventionTips": [
-      "Always include defensive defaults in search and filter formulas.",
-      "Use IFERROR or ISCALC checks when processing dynamic external Power Query feeds."
+      "Always include the 3rd [if_empty] argument on every production FILTER formula.",
+      "Wrap dynamic helper pipelines with defensive empty-source checks before chaining SORT or UNIQUE.",
+      "Use REDUCE + VSTACK when intentionally stacking variable-length arrays row-by-row."
     ],
     "faqs": [
       {
-        "question": "What does 'Nested arrays not supported' mean in Excel?",
-        "answer": "Excel dynamic arrays must be 2D grids of scalar numbers or text. You cannot place an array inside a cell of another array."
+        "question": "What does 'Nested arrays are not supported' mean in Excel?",
+        "answer": "Every element of an Excel dynamic array must be a single value (number, text, boolean, or error)—not another array object."
+      },
+      {
+        "question": "Can SORT or UNIQUE cause #CALC! when feeding from FILTER?",
+        "answer": "Yes—if FILTER returns #CALC! on 0 matches, downstream SORT/UNIQUE inherits it unless you provide FILTER's [if_empty] fallback."
       }
     ],
     "relatedSlugs": [
       "spill-error",
+      "name-error-unrecognized-function",
       "vlookup-na-error"
     ],
-    "lastUpdated": "2026-12-18"
+    "lastUpdated": "2026-12-19"
+  },
+  {
+    "slug": "ref-error-invalid-cell",
+    "platform": "excel",
+    "errorCode": "#REF!",
+    "title": "Excel #REF! Error: Invalid Cell Reference Fix Guide",
+    "metaTitle": "Excel #REF! Error Fix — Invalid Cell Reference",
+    "metaDescription": "Fix Excel #REF! invalid cell reference errors after deleting rows, columns, or tabs. Restore broken formulas, INDEX offsets, and closed links.",
+    "severity": "High",
+    "affectedVersions": [
+      "Microsoft Excel 365 / 2019–2024",
+      "Excel for Mac & Web"
+    ],
+    "rawErrorSignature": "#REF! — Formula refers to a cell that is not valid (deleted row/column, removed worksheet, or broken external workbook link).",
+    "rootCause": "A cell, row, column, or worksheet referenced by a formula was deleted or overwritten, an INDEX/OFFSET formula asked for a row/column outside its array bounds, or a link to a closed external workbook broke.",
+    "quickFixSummary": "Press Ctrl+Z immediately if recently deleted, use Find & Replace for `#REF!` to audit broken formulas, fix out-of-bounds VLOOKUP/INDEX indices, and repair external links via Data > Workbook Links.",
+    "fixSteps": [
+      {
+        "stepNumber": 1,
+        "title": "Locate Every #REF! Formula Across the Workbook",
+        "details": "Press Ctrl+F, click Options, set Within = Workbook and Look in = Formulas, search for `#REF!`, and click Find All to generate a complete list of broken cells.",
+        "commandOrSnippet": "Ctrl + F -> Find what: #REF! | Within: Workbook | Look in: Formulas",
+        "language": "text"
+      },
+      {
+        "stepNumber": 2,
+        "title": "Fix Out-of-Bounds VLOOKUP col_index_num or INDEX Arguments",
+        "details": "If VLOOKUP specifies column 4 inside a 3-column range (A:C), Excel throws #REF! even without deleting anything. Expand the range or switch to XLOOKUP so column insertions never shift offsets.",
+        "commandOrSnippet": "// Broken (only 3 cols A:C, asks for col 4):\n=VLOOKUP(A2, A2:C50, 4, FALSE)\n\n// Safe replacement:\n=XLOOKUP(A2, A2:A50, D2:D50, \"Not found\")",
+        "language": "excel"
+      },
+      {
+        "stepNumber": 3,
+        "title": "Repair Broken External Workbook References",
+        "details": "When referencing a closed workbook using INDIRECT, Excel displays #REF! because INDIRECT cannot read closed files. Replace INDIRECT with direct cell links or Power Query data connections.",
+        "commandOrSnippet": "Data > Queries & Connections > Workbook Links -> Change Source / Update Values",
+        "language": "text"
+      },
+      {
+        "stepNumber": 4,
+        "title": "Restore Deleted Tabs From Version History",
+        "details": "If an entire tab or row block was deleted and saved, open File > Info > Version History (OneDrive/SharePoint) to recover the intact formula before re-saving.",
+        "commandOrSnippet": "File > Info > Version History -> Compare & Restore prior version",
+        "language": "text"
+      }
+    ],
+    "preventionTips": [
+      "Prefer Excel Tables (`Table1[Sales]`) and XLOOKUP over brittle VLOOKUP column numbers (`3`, `4`).",
+      "Always clear cells (`Delete`) rather than deleting entire rows/columns when downstream summary tabs reference them.",
+      "Store shared financial models on OneDrive/SharePoint so Version History protects against accidental deletions."
+    ],
+    "faqs": [
+      {
+        "question": "Why does #REF! appear inside INDIRECT formulas when the other file is closed?",
+        "answer": "INDIRECT is a volatile function that strictly requires the target external workbook to be open simultaneously in Excel. Use Power Query instead for closed files."
+      },
+      {
+        "question": "Can IFERROR fix a #REF! error safely?",
+        "answer": "Avoid masking #REF! with IFERROR—hiding broken structural references silently corrupts financial totals instead of fixing the deleted source."
+      }
+    ],
+    "relatedSlugs": [
+      "vlookup-na-error",
+      "pivot-table-field-name-not-valid",
+      "power-query-expression-error"
+    ],
+    "lastUpdated": "2026-12-19"
   },
   {
     "slug": "vlookup-na-error",
     "platform": "excel",
     "errorCode": "#N/A",
-    "title": "Excel #N/A Error: VLOOKUP & XLOOKUP Match Failure",
-    "metaTitle": "Excel #N/A VLOOKUP Error Fix (2026) — Match Guide",
-    "metaDescription": "Fix Excel #N/A in VLOOKUP and XLOOKUP formulas. Resolve leading/trailing space mismatches, text vs number formats, and col_index offsets.",
-    "severity": "Low",
+    "title": "Excel #N/A Error in VLOOKUP, XLOOKUP & INDEX-MATCH",
+    "metaTitle": "Excel #N/A Error Fix — VLOOKUP / XLOOKUP Guide",
+    "metaDescription": "Fix Excel #N/A errors in VLOOKUP, XLOOKUP, and INDEX-MATCH. Clean trailing spaces, fix text-vs-number mismatches, and add safe not-found fallbacks.",
+    "severity": "Medium",
     "affectedVersions": [
-      "All Excel Editions (2010–2026, 365, Web)"
+      "Microsoft Excel 365 / 2016–2024",
+      "Excel for Mac & Web"
     ],
     "rawErrorSignature": "#N/A — Value Not Available. A value is not available to the formula or function.",
-    "rootCause": "The lookup value does not exist in the leftmost column of the table_array, or there is a data type mismatch (e.g., number stored as text '1001' vs numeric 1001), or hidden leading/trailing whitespace causes exact match comparison to fail.",
-    "quickFixSummary": "Wrap lookup values in TRIM() and CLEAN(), coerce numeric formatting using VALUE(), or upgrade legacy VLOOKUP to modern XLOOKUP with built-in [if_not_found] handling.",
+    "rootCause": "The lookup key does not exist in the search column, hidden leading/trailing/non-breaking spaces (CHAR 160) prevent exact matches, lookup keys mix text ('1001') and numbers (1001), or VLOOKUP omitted FALSE/0.",
+    "quickFixSummary": "Clean hidden spaces with TRIM/SUBSTITUTE(CHAR(160)), coerce text/number formats identically, always pass FALSE/0 for exact match in VLOOKUP, or upgrade to XLOOKUP with a built-in fallback.",
     "fixSteps": [
       {
         "stepNumber": 1,
-        "title": "Upgrade to XLOOKUP with Built-in Fallback",
-        "details": "XLOOKUP defaults to exact match and eliminates column offset counting errors.",
-        "commandOrSnippet": "# Replace fragile VLOOKUP:\n=VLOOKUP(A2, D:F, 3, FALSE)\n\n# With resilient XLOOKUP:\n=XLOOKUP(TRIM(A2), TRIM(D:D), F:F, \"Not Found\")",
+        "title": "Upgrade to XLOOKUP With Built-In Not-Found Fallback",
+        "details": "XLOOKUP defaults to exact match, searches left or right, and lets you supply a friendly fallback without wrapping in IFERROR.",
+        "commandOrSnippet": "// Replace VLOOKUP:\n=VLOOKUP(A2, D2:F500, 3, FALSE)\n\n// Resilient XLOOKUP:\n=XLOOKUP(TRIM(A2), TRIM(D2:D500), F2:F500, \"Not Found\")",
         "language": "excel"
       },
       {
         "stepNumber": 2,
-        "title": "Coerce Text to Numbers with Double Unary (--)",
-        "details": "If the lookup key is stored as text while the database table contains numbers, coerce the data type.",
-        "commandOrSnippet": "=XLOOKUP(--A2, D:D, F:F, \"Not Found\")",
+        "title": "Strip Hidden Spaces & Non-Breaking Spaces (CHAR 160)",
+        "details": "Web and CRM exports often embed ASCII 160 non-breaking spaces that regular TRIM() ignores. Combine SUBSTITUTE + TRIM + CLEAN to normalize keys.",
+        "commandOrSnippet": "=XLOOKUP(TRIM(CLEAN(SUBSTITUTE(A2, CHAR(160), \" \"))), TRIM(CLEAN(SUBSTITUTE(D2:D500, CHAR(160), \" \"))), F2:F500, \"Not Found\")",
+        "language": "excel"
+      },
+      {
+        "stepNumber": 3,
+        "title": "Resolve Number-Stored-as-Text Mismatches",
+        "details": "If one column stores IDs as text `'1042` and the other as integer `1042`, exact match returns #N/A. Convert via double unary `--` or Data > Text to Columns > Finish.",
+        "commandOrSnippet": "// Coerce text key to number:\n=XLOOKUP(--A2, D2:D500, F2:F500, \"Not Found\")\n// Or coerce numeric key to text:\n=XLOOKUP(A2&\"\", D2:D500&\"\", F2:F500, \"Not Found\")",
+        "language": "excel"
+      },
+      {
+        "stepNumber": 4,
+        "title": "Check VLOOKUP Exact Match Flag (FALSE / 0)",
+        "details": "Omitting the 4th argument of VLOOKUP defaults to TRUE (approximate match), causing unpredictable #N/A results on unsorted lists. Always specify FALSE (or 0).",
+        "commandOrSnippet": "=IFNA(VLOOKUP(A2, D2:F500, 3, FALSE), \"Missing SKU\")",
         "language": "excel"
       }
     ],
     "preventionTips": [
-      "Run Data > Text to Columns to clean whole columns of numbers accidentally imported as text from CSV exports.",
-      "Use TRIM on imported database keys to remove non-breaking spaces (ASCII 160)."
+      "Use IFNA() rather than IFERROR() around lookups so legitimate #REF! or #VALUE! bugs remain visible.",
+      "Normalize imported CSV key columns inside Power Query (Trim + Text/Whole Number data type) before loading to sheets.",
+      "Keep lookup key columns formatted identically across source and target tabs."
     ],
     "faqs": [
       {
-        "question": "Why did VLOOKUP return #N/A after I sorted the table?",
-        "answer": "If the 4th argument [range_lookup] was omitted or set to TRUE, VLOOKUP performs an approximate match requiring strict ascending sorting. Always use FALSE or 0 for exact matches."
+        "question": "Why does =A2=D2 say FALSE even though both cells look identical?",
+        "answer": "Hidden spaces, CHAR(160), or a text-vs-number type mismatch make Excel treat them as unequal. Check `=LEN(A2)` vs `=LEN(D2)` and `=ISNUMBER(A2)` vs `=ISNUMBER(D2)`."
+      },
+      {
+        "question": "Why does INDEX-MATCH fail with #N/A when copying down?",
+        "answer": "Relative ranges shifted down because `$` locks were omitted. Lock lookup ranges absolutely: `=INDEX($F$2:$F$500, MATCH(A2, $D$2:$D$500, 0))`."
       }
     ],
     "relatedSlugs": [
-      "spill-error",
-      "calc-error"
+      "ref-error-invalid-cell",
+      "value-error-wrong-data-type",
+      "spill-error"
     ],
-    "lastUpdated": "2026-12-18"
+    "lastUpdated": "2026-12-19"
+  },
+  {
+    "slug": "value-error-wrong-data-type",
+    "platform": "excel",
+    "errorCode": "#VALUE!",
+    "title": "Excel #VALUE! Error: Spaces, Text Numbers & Type Mismatch",
+    "metaTitle": "Excel #VALUE! Error Fix — Data Type & Spaces",
+    "metaDescription": "Fix Excel #VALUE! errors caused by text in math formulas, hidden spaces, date format mismatches, and SUMIF closed external workbook issues.",
+    "severity": "Medium",
+    "affectedVersions": [
+      "Microsoft Excel 365 / 2016–2024",
+      "Excel for Mac & Web"
+    ],
+    "rawErrorSignature": "#VALUE! — A value used in the formula is of the wrong data type.",
+    "rootCause": "An arithmetic operator (+, -, *, /) received a text string or invisible space (' '), a formula tried calculating text-formatted dates across US/UK locales, or SUMIF/COUNTIF referenced a closed external workbook.",
+    "quickFixSummary": "Replace `+` math with `SUM()` to ignore text cells, strip hidden spaces with `TRIM()`, coerce text numbers with `VALUE()`, and replace closed-link `SUMIF` with `SUMPRODUCT` or Power Query.",
+    "fixSteps": [
+      {
+        "stepNumber": 1,
+        "title": "Use SUM() / PRODUCT() Instead of Raw + / - Operators",
+        "details": "Adding `=A2+B2+C2` crashes with #VALUE! if even one cell contains `' '` or `'N/A'`. `=SUM(A2:C2)` safely skips text strings.",
+        "commandOrSnippet": "// Crashes on text or space in B2:\n=A2+B2+C2\n// Safely skips non-numeric text:\n=SUM(A2:C2)",
+        "language": "excel"
+      },
+      {
+        "stepNumber": 2,
+        "title": "Clean Hidden Spaces & Convert Text-Formatted Numbers",
+        "details": "Currency exports or stray spaces prevent math evaluation. Check with `=ISNUMBER(A2)` and strip non-breaking spaces + convert using VALUE() or Find & Replace.",
+        "commandOrSnippet": "=VALUE(TRIM(SUBSTITUTE(A2, CHAR(160), \" \")))",
+        "language": "excel"
+      },
+      {
+        "stepNumber": 3,
+        "title": "Standardize Date Strings Across Regional Locales",
+        "details": "Subtracting text dates like `\"31/12/2026\"` on a US-locale workbook fails with #VALUE!. Parse explicitly with `DATEVALUE()` or construct true Excel dates via `DATE(year, month, day)`.",
+        "commandOrSnippet": "=DATE(RIGHT(A2,4), MID(A2,4,2), LEFT(A2,2))",
+        "language": "excel"
+      },
+      {
+        "stepNumber": 4,
+        "title": "Replace SUMIF/COUNTIF on Closed Workbooks",
+        "details": "SUMIF, SUMIFS, COUNTIF, and COUNTIFS return #VALUE! when pointing to a closed external workbook. Use `SUMPRODUCT` or import the table cleanly with Power Query.",
+        "commandOrSnippet": "// Works even when external workbook is closed:\n=SUMPRODUCT(('C:\\Reports\\[Sales.xlsx]Data'!$A$2:$A$500=\"West\")*('C:\\Reports\\[Sales.xlsx]Data'!$B$2:$B$500))",
+        "language": "excel"
+      }
+    ],
+    "preventionTips": [
+      "Return numeric `0` instead of `\" \"` (a space) in IF formulas feeding downstream totals.",
+      "Always format source columns explicitly as Number, Date (ISO YYYY-MM-DD), or Currency inside Power Query.",
+      "Use Formulas > Evaluate Formula to step through complex expressions and pinpoint the exact offending cell."
+    ],
+    "faqs": [
+      {
+        "question": "Why does a cell that looks completely empty trigger #VALUE!?",
+        "answer": "It almost certainly holds a space character (`' '`) or empty text string (`''`) from a previous formula like `=IF(A1>0, A1, \"\")`. Use `=LEN(cell)` to spot hidden characters."
+      },
+      {
+        "question": "How do I find which cell inside a big formula caused #VALUE!?",
+        "answer": "Select the cell, open Formulas > Evaluate Formula, and click Evaluate repeatedly until the exact cell reference turns into `#VALUE!`."
+      }
+    ],
+    "relatedSlugs": [
+      "div-0-error-division-by-zero",
+      "vlookup-na-error",
+      "name-error-unrecognized-function"
+    ],
+    "lastUpdated": "2026-12-19"
+  },
+  {
+    "slug": "name-error-unrecognized-function",
+    "platform": "excel",
+    "errorCode": "#NAME?",
+    "title": "Excel #NAME? Error: Unrecognized Function / Missing Quotes",
+    "metaTitle": "Excel #NAME? Error Fix — Function & Quotes Guide",
+    "metaDescription": "Fix Excel #NAME? errors caused by misspelled functions, missing quotes around text, XLOOKUP/FILTER version gaps, or missing named ranges.",
+    "severity": "Medium",
+    "affectedVersions": [
+      "Microsoft Excel 365 / 2016–2024",
+      "Excel for Mac & Web"
+    ],
+    "rawErrorSignature": "#NAME? — The formula contains unrecognized text (misspelled function name, unquoted string, deleted Named Range, or unsupported Excel 365 function).",
+    "rootCause": "Excel could not recognize a function name (typo like VLOKUP, or newer function like XLOOKUP/TEXTSPLIT opened in Excel 2016/2019), a literal text string lacks double quotes, or a Named Range was deleted/misspelled.",
+    "quickFixSummary": "Verify exact function spelling, wrap literal text values in straight double quotes (`\"Active\"`), check Name Manager for deleted named ranges, and replace Excel 365 functions when sharing with older Excel versions.",
+    "fixSteps": [
+      {
+        "stepNumber": 1,
+        "title": "Check Function Spelling & Straight Double Quotes",
+        "details": "Misspelled formulas (`=AVERG(...)` or `=IF(A1=Yes, 1, 0)`) and curly smart quotes (`“ ”`) copied from web pages trigger #NAME? immediately. Use straight ASCII double quotes (`\" \"`).",
+        "commandOrSnippet": "// Wrong (unquoted text / curly quotes):\n=IF(A2=Active, “Yes”, “No”)\n// Fixed:\n=IF(A2=\"Active\", \"Yes\", \"No\")",
+        "language": "excel"
+      },
+      {
+        "stepNumber": 2,
+        "title": "Verify Excel Version Support (XLOOKUP / FILTER / TEXTSPLIT)",
+        "details": "Opening a workbook containing Excel 365 functions inside Excel 2016/2019 displays `_xlfn.XLOOKUP` and #NAME?. Replace with backwards-compatible INDEX-MATCH if external recipients use older Excel.",
+        "commandOrSnippet": "// Universal compatibility replacement for XLOOKUP:\n=IFERROR(INDEX($C$2:$C$500, MATCH(A2, $A$2:$A$500, 0)), \"Not found\")",
+        "language": "excel"
+      },
+      {
+        "stepNumber": 3,
+        "title": "Audit Broken Named Ranges in Name Manager",
+        "details": "Press Ctrl+F3 to open Formulas > Name Manager. Verify every named range referenced inside the formula still exists and points to valid cells without errors.",
+        "commandOrSnippet": "Ctrl + F3 -> Name Manager -> Inspect 'Refers To' & spelling",
+        "language": "text"
+      },
+      {
+        "stepNumber": 4,
+        "title": "Fix Missing Colon Range Operators or Sheet Name Quotes",
+        "details": "Forgetting the colon in `=SUM(A1A10)` or omitting single quotes around sheet names containing spaces (`'Q1 Sales'!A1`) produces #NAME?. Fix syntax cleanly.",
+        "commandOrSnippet": "=SUM('Q1 Sales'!A1:A10)",
+        "language": "excel"
+      }
+    ],
+    "preventionTips": [
+      "Accept Excel's formula autocomplete popup with Tab instead of typing long function names manually.",
+      "Save shared templates using classic INDEX-MATCH/SUMIFS if clients run legacy perpetual Excel licenses.",
+      "Avoid copy-pasting formulas straight from Word/PDF docs that insert smart curly quotes."
+    ],
+    "faqs": [
+      {
+        "question": "Why does `_xlfn.` appear automatically before my function name?",
+        "answer": "Excel adds the `_xlfn.` prefix whenever a workbook uses a newer function (like XLOOKUP, LET, or IFS) not supported by the installed Excel version."
+      },
+      {
+        "question": "Why do Excel formulas return #NAME? on localized Spanish/German Excel?",
+        "answer": "Typing English formula names directly into the UI on non-English Excel installations fails; use the localized function name or save via formula bar/Power Query."
+      }
+    ],
+    "relatedSlugs": [
+      "calc-error",
+      "value-error-wrong-data-type",
+      "vlookup-na-error"
+    ],
+    "lastUpdated": "2026-12-19"
+  },
+  {
+    "slug": "div-0-error-division-by-zero",
+    "platform": "excel",
+    "errorCode": "#DIV/0!",
+    "title": "Excel #DIV/0! Error: Division by Zero or Blank Cells Fix",
+    "metaTitle": "Excel #DIV/0! Error Fix — Division by Zero Guide",
+    "metaDescription": "Fix Excel #DIV/0! errors in percentages, margins, and AVERAGEIF formulas. Guard zero/blank denominators with IF, IFERROR, and safe fallbacks.",
+    "severity": "Low",
+    "affectedVersions": [
+      "Microsoft Excel 365 / 2016–2024",
+      "Excel for Mac & Web"
+    ],
+    "rawErrorSignature": "#DIV/0! — Formula attempted to divide a number by zero (0) or an empty cell.",
+    "rootCause": "The denominator evaluates to 0, blank, or empty string—commonly occurring in gross margin (`profit/revenue`), YoY growth formulas, or AVERAGEIF/AVERAGEIFS when zero rows match the criteria.",
+    "quickFixSummary": "Check the denominator explicitly with `=IF(B2=0, 0, A2/B2)` or wrap with `IFERROR(A2/B2, \"\")` so dashboards stay clean without hiding unrelated formula bugs.",
+    "fixSteps": [
+      {
+        "stepNumber": 1,
+        "title": "Guard Denominators Explicitly With IF()",
+        "details": "Explicitly testing `B2=0` is cleaner than blanket `IFERROR()` because it leaves genuine `#REF!` or `#NAME?` bugs visible while gracefully returning 0 or blank on zero volume.",
+        "commandOrSnippet": "// Gross margin formula safe against zero revenue:\n=IF(N(B2)=0, 0, (B2-A2)/B2)",
+        "language": "excel"
+      },
+      {
+        "stepNumber": 2,
+        "title": "Handle Empty AVERAGEIF / AVERAGEIFS Ranges",
+        "details": "AVERAGEIF returns #DIV/0! whenever zero cells match your filter criteria. Wrap strictly with `IFERROR(..., \"\")` or `0`.",
+        "commandOrSnippet": "=IFERROR(AVERAGEIFS(C2:C500, A2:A500, \"North\"), 0)",
+        "language": "excel"
+      },
+      {
+        "stepNumber": 3,
+        "title": "Use IFERROR() for Clean Presentation Dashboards",
+        "details": "When preparing client-facing tables or Pivot calculated fields, return blank `\"\"` or `\"N/A\"` instead of `#DIV/0!` so charts don't break or plot ugly zero spikes.",
+        "commandOrSnippet": "=IFERROR(A2/B2, NA())  // Use NA() in Excel charts to omit empty points cleanly",
+        "language": "excel"
+      },
+      {
+        "stepNumber": 4,
+        "title": "Fix Text-Formatted Numbers Inside PivotTables & Formulas",
+        "details": "Confirm denominator cells are actually numeric (`=ISNUMBER(B2)`) and not formatted as text, which `AVERAGE()` treats as zero count and returns `#DIV/0!`.",
+        "commandOrSnippet": "=IF(COUNT(B2:B100)=0, 0, AVERAGE(B2:B100))",
+        "language": "excel"
+      }
+    ],
+    "preventionTips": [
+      "Return `0` or `\"\"` rather than `\"0\"` (text zero) in guarded division formulas so downstream SUMs continue working.",
+      "Prefer explicit `IF(denom=0, ...)` checks in core financial models so broken references still surface clearly.",
+      "Use `NA()` instead of `0` when feeding line charts so missing periods don't plunge artificially to zero."
+    ],
+    "faqs": [
+      {
+        "question": "Why does =SUM(A1:A10) break with #DIV/0! if only one cell has an error?",
+        "answer": "Excel propagates errors up through dependent SUM/AVERAGE cells. Wrap source ratio cells or use `=AGGREGATE(9, 6, A1:A10)` to sum while ignoring error cells."
+      },
+      {
+        "question": "Does a PivotTable have a built-in setting to hide #DIV/0!?",
+        "answer": "Yes: right-click the PivotTable > PivotTable Options > Layout & Format > check 'For error values show' and enter blank or 0."
+      }
+    ],
+    "relatedSlugs": [
+      "value-error-wrong-data-type",
+      "pivot-table-field-name-not-valid",
+      "vlookup-na-error"
+    ],
+    "lastUpdated": "2026-12-19"
+  },
+  {
+    "slug": "circular-reference-warning",
+    "platform": "excel",
+    "errorCode": "Circular Reference",
+    "title": "Excel Circular Reference Warning & Loop Fix Guide",
+    "metaTitle": "Excel Circular Reference Warning Fix — Break Loop",
+    "metaDescription": "Fix Excel Circular Reference Warning popups. Find hidden self-referencing cells, fix SUM ranges, and manage intentional iterative calculations.",
+    "severity": "High",
+    "affectedVersions": [
+      "Microsoft Excel 365 / 2016–2024",
+      "Excel for Mac & Web"
+    ],
+    "rawErrorSignature": "There are one or more circular references where a formula refers to its own cell either directly or indirectly. This might cause them to calculate incorrectly.",
+    "rootCause": "A formula directly references its own cell (e.g., `=SUM(A1:A10)` placed inside `A10`) or participates in an indirect dependency loop (`A1 -> B1 -> C1 -> A1`), preventing deterministic calculation.",
+    "quickFixSummary": "Use Formulas > Error Checking > Circular References to jump directly to the looping cell, tighten overlapping SUM ranges, or intentionally enable Iterative Calculation only for financial balance loops.",
+    "fixSteps": [
+      {
+        "stepNumber": 1,
+        "title": "Pinpoint the Exact Looping Cell via Error Checking",
+        "details": "Open the Formulas tab > Error Checking dropdown > hover over 'Circular References'. Click the listed cell address (or read the bottom-left Excel status bar) to jump straight to the loop.",
+        "commandOrSnippet": "Formulas > Error Checking > Circular References -> Click cell address",
+        "language": "text"
+      },
+      {
+        "stepNumber": 2,
+        "title": "Use Trace Precedents & Dependents for Indirect Loops",
+        "details": "When cell A1 feeds B1 which feeds C1 back to A1, click Formulas > Trace Precedents and Trace Dependents to visualize the blue arrows forming the closed cycle.",
+        "commandOrSnippet": "Formulas > Trace Precedents / Trace Dependents -> Remove Arrows when fixed",
+        "language": "text"
+      },
+      {
+        "stepNumber": 3,
+        "title": "Exclude the Total Cell From Its Own SUM Range",
+        "details": "Most circular references are accidental off-by-one totals where the subtotal cell includes itself. Adjust the range end row strictly above the total cell.",
+        "commandOrSnippet": "// Circular if placed inside cell B10:\n=SUM(B2:B10)\n// Fixed:\n=SUM(B2:B9)",
+        "language": "excel"
+      },
+      {
+        "stepNumber": 4,
+        "title": "Enable Iterative Calculation ONLY for Intentional Financial Loops",
+        "details": "If modeling an intentional interest/cash sweep circularity, go to File > Options > Formulas > check 'Enable iterative calculation' (Max Iterations: 100, Max Change: 0.001). Never turn this on merely to silence accidental loops.",
+        "commandOrSnippet": "File > Options > Formulas > Enable iterative calculation (Max Iterations: 100, Max Change: 0.001)",
+        "language": "text"
+      }
+    ],
+    "preventionTips": [
+      "Put summary total rows at the top of sheets using bounded ranges (`=SUM(B3:B500)`) instead of bottom self-overlapping ranges.",
+      "Always inspect the status bar bottom-left corner—if it displays 'Circular References: ...', fix it before sharing reports.",
+      "Avoid turning on Iterative Calculation globally across models unless strictly required and documented."
+    ],
+    "faqs": [
+      {
+        "question": "Why does a circular reference cell show 0 even when there are numbers above it?",
+        "answer": "With Iterative Calculation turned OFF, Excel halts evaluation of the circular chain and outputs 0 rather than risking an infinite loop."
+      },
+      {
+        "question": "If the Circular References menu is greyed out, where is the loop hiding?",
+        "answer": "A circular reference exists on a different worksheet tab or inside a hidden sheet. Check the Excel status bar or unhide tabs to inspect each one."
+      }
+    ],
+    "relatedSlugs": [
+      "calc-error",
+      "ref-error-invalid-cell",
+      "value-error-wrong-data-type"
+    ],
+    "lastUpdated": "2026-12-19"
+  },
+  {
+    "slug": "power-query-expression-error",
+    "platform": "excel",
+    "errorCode": "Expression.Error",
+    "title": "Excel Power Query Expression.Error: Column Wasn't Found",
+    "metaTitle": "Excel Power Query Expression.Error Fix — Column",
+    "metaDescription": "Fix Excel Power Query 'Expression.Error: The column of the table wasn't found'. Repair renamed headers, Changed Type steps, and add safe M code.",
+    "severity": "High",
+    "affectedVersions": [
+      "Excel Power Query (Microsoft 365 / 2016–2024)",
+      "Power BI Desktop (M Language)"
+    ],
+    "rawErrorSignature": "Expression.Error: The column 'Sales Amount' of the table wasn't found. Details: Sales Amount",
+    "rootCause": "An upstream CSV/database/Excel export renamed, deleted, or added extra spaces to a column header that a later Power Query step (commonly auto-generated `Changed Type`, `Removed Columns`, or `Expanded` steps) hardcoded by exact name.",
+    "quickFixSummary": "Inspect Applied Steps to find the first failing step, verify the renamed header in the Source preview, replace rigid hardcoded column lists with `MissingField.Ignore`, and remove redundant auto `Changed Type` steps.",
+    "fixSteps": [
+      {
+        "stepNumber": 1,
+        "title": "Locate the Exact Failing Step in Power Query Editor",
+        "details": "Open Data > Queries & Connections > double-click the failing query. Click through Applied Steps from top to bottom and inspect the exact step where `Expression.Error` first appears—look closely for trailing spaces or capitalization changes.",
+        "commandOrSnippet": "Data > Queries & Connections > Edit -> Walk Applied Steps top-to-bottom",
+        "language": "text"
+      },
+      {
+        "stepNumber": 2,
+        "title": "Update Renamed Column References in M Code (Advanced Editor)",
+        "details": "Open Home > Advanced Editor and update the old column string inside `Table.TransformColumnTypes` or `Table.SelectColumns` to match the new incoming header name.",
+        "commandOrSnippet": "// Add MissingField.Ignore so optional dropped columns never crash refresh:\nTable.SelectColumns(Source, {\"OrderID\", \"Customer\", \"Sales Amount\"}, MissingField.Ignore)",
+        "language": "text"
+      },
+      {
+        "stepNumber": 3,
+        "title": "Guard Auto-Generated Changed Type Steps Against Schema Drift",
+        "details": "Power Query automatically hardcodes every column into a `Changed Type` step on import. Add `MissingField.Ignore` or apply types only to the exact columns you actually load.",
+        "commandOrSnippet": "Table.TransformColumnTypes(\n    Source,\n    {{\"OrderID\", Int64.Type}, {\"Revenue\", type number}},\n    \"en-US\"\n)",
+        "language": "text"
+      },
+      {
+        "stepNumber": 4,
+        "title": "Trim Incoming Header Whitespace Dynamically",
+        "details": "If upstream CSV vendors randomly insert trailing spaces in headers (`\"Amount \"`), normalize all column names dynamically right after the Source step.",
+        "commandOrSnippet": "Table.TransformColumnNames(Source, Text.Trim)",
+        "language": "text"
+      }
+    ],
+    "preventionTips": [
+      "Turn off automatic Type Detection in Power Query Options (Data Load > Type Detection: Never) for volatile CSV imports.",
+      "Always use `Table.TransformColumnNames(Source, Text.Trim)` when ingesting manually maintained spreadsheets.",
+      "Use `MissingField.Ignore` or `MissingField.UseNull` in `Table.SelectColumns` / `Table.RemoveColumns` so unused column removals don't halt refresh."
+    ],
+    "faqs": [
+      {
+        "question": "Why did Power Query break when someone only added a brand-new column to the CSV?",
+        "answer": "Usually because an auto-generated `Changed Type` or hardcoded `Reorder Columns` step expected the previous exact column set, or `Csv.Document` had a fixed `Columns=X` count parameter."
+      },
+      {
+        "question": "How do I fix `Columns=12` hardcoding in CSV imports?",
+        "answer": "Open the `Source` step formula bar and delete the `Columns=12,` argument inside `Csv.Document(...)` so Power Query dynamically reads any column count."
+      }
+    ],
+    "relatedSlugs": [
+      "pivot-table-field-name-not-valid",
+      "ref-error-invalid-cell",
+      "vlookup-na-error"
+    ],
+    "lastUpdated": "2026-12-19"
+  },
+  {
+    "slug": "pivot-table-field-name-not-valid",
+    "platform": "excel",
+    "errorCode": "Field Name Not Valid",
+    "title": "Excel PivotTable Error: Field Name Is Not Valid Fix",
+    "metaTitle": "Excel PivotTable Field Name Not Valid — Fix Guide",
+    "metaDescription": "Fix 'The PivotTable field name is not valid' in Excel. Fill blank header cells, unmerge row 1 headers, and remove stray empty columns cleanly.",
+    "severity": "Medium",
+    "affectedVersions": [
+      "Microsoft Excel 365 / 2016–2024",
+      "Excel for Mac & Web"
+    ],
+    "rawErrorSignature": "The PivotTable field name is not valid. To create a PivotTable report, you must use data that is organized as a list with labeled columns.",
+    "rootCause": "Excel found at least one blank header cell in the top row of the PivotTable source range, merged cells inside the header row, hidden blank columns, or a corrupted PivotTable range pointing past real data columns.",
+    "quickFixSummary": "Inspect row 1 across the entire selected source range (including hidden columns), add a unique label to every empty header, unmerge header cells, and convert source data into an Excel Table (`Ctrl+T`).",
+    "fixSteps": [
+      {
+        "stepNumber": 1,
+        "title": "Fill Every Blank Header Cell in Row 1 (Check Hidden Columns)",
+        "details": "Unhide all columns inside your source sheet (`Ctrl+A` > right-click column letters > Unhide). Check the very top row of the selected PivotTable range—every single column included in the range MUST have a non-empty text header.",
+        "commandOrSnippet": "Ctrl + A -> Unhide Columns -> Check Row 1 for any blank cell",
+        "language": "text"
+      },
+      {
+        "stepNumber": 2,
+        "title": "Unmerge Cells in the Header Row",
+        "details": "Merged column headers cause Excel to treat the second spanned cell as blank. Select row 1, click Home > Merge & Center to unmerge, and give each column a unique descriptive label.",
+        "commandOrSnippet": "Select Header Row -> Home > Alignment > Unmerge Cells",
+        "language": "text"
+      },
+      {
+        "stepNumber": 3,
+        "title": "Verify Source Range Bounds & Convert to Excel Table",
+        "details": "If creating a PivotTable from an old range spanning extra empty columns (e.g., `A1:Z500` when data ends at column `K`), select inside your real data, press `Ctrl+T` to convert to a Table, and build the PivotTable from `Table1`.",
+        "commandOrSnippet": "PivotTable Analyze > Change Data Source -> Set strictly to Table1 (e.g. A1:K500)",
+        "language": "text"
+      },
+      {
+        "stepNumber": 4,
+        "title": "Delete Stray Characters in Empty Far-Right Columns",
+        "details": "A stray space or dot in cell `AA1` makes Excel expand automatic selection across empty blank header columns `L–Z`. Delete empty unused columns cleanly and refresh.",
+        "commandOrSnippet": "Ctrl + Shift + End -> Verify last used column matches actual data",
+        "language": "text"
+      }
+    ],
+    "preventionTips": [
+      "Always format raw datasets as structured Excel Tables (`Ctrl+T`)—Excel auto-names blank headers and keeps PivotTable ranges dynamically synced.",
+      "Keep one single flat header row with zero merged cells or decorative sub-headers above PivotTable sources.",
+      "Refresh PivotTables (`Alt+F5`) after importing new rows via Power Query or CSV."
+    ],
+    "faqs": [
+      {
+        "question": "Why does the error pop up when I click Refresh on an existing PivotTable?",
+        "answer": "Someone deleted a column header name, renamed a table header, or inserted a blank column inside the source data range since the last refresh."
+      },
+      {
+        "question": "Can duplicate column headers trigger 'Field name is not valid'?",
+        "answer": "Usually Excel appends `2` automatically to duplicates on standard ranges, though merged or blank headers always fail immediately."
+      }
+    ],
+    "relatedSlugs": [
+      "power-query-expression-error",
+      "ref-error-invalid-cell",
+      "div-0-error-division-by-zero"
+    ],
+    "lastUpdated": "2026-12-19"
   }
 ]
