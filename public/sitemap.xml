@@ -3794,8 +3794,24 @@
   <url><loc>https://www.errorcodefix.org/b2b/google-sheets/formula-parse-error</loc><lastmod>2026-12-19</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>
   <url><loc>https://www.errorcodefix.org/b2b/google-sheets/apps-script-exceeded-max-execution-time</loc><lastmod>2026-12-19</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>
   <url><loc>https://www.errorcodefix.org/b2b/google-sheets/service-invoked-too-many-times</loc><lastmod>2026-12-19</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>
-  <url><loc>https://www.errorcodefix.org/b2b/aws</loc><lastmod>2026-12-18</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://www.errorcodefix.org/b2b/aws</loc><lastmod>2026-12-19</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>
   <url><loc>https://www.errorcodefix.org/b2b/aws/s3-signature-does-not-match</loc><lastmod>2026-12-18</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>
   <url><loc>https://www.errorcodefix.org/b2b/aws/api-gateway-504-timeout</loc><lastmod>2026-12-18</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>
   <url><loc>https://www.errorcodefix.org/b2b/aws/dynamodb-provisioned-throughput-exceeded</loc><lastmod>2026-12-18</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://www.errorcodefix.org/b2b/aws/s3-access-denied-403</loc><lastmod>2026-12-19</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://www.errorcodefix.org/b2b/aws/lambda-task-timed-out</loc><lastmod>2026-12-19</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://www.errorcodefix.org/b2b/aws/alb-502-bad-gateway</loc><lastmod>2026-12-19</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://www.errorcodefix.org/b2b/aws/no-credentials-error</loc><lastmod>2026-12-19</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://www.errorcodefix.org/b2b/aws/throttling-exception-rate-exceeded</loc><lastmod>2026-12-19</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://www.errorcodefix.org/b2b/aws/cloudformation-rollback-complete</loc><lastmod>2026-12-19</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://www.errorcodefix.org/b2b/aws/iam-unauthorized-operation</loc><lastmod>2026-12-19</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://www.errorcodefix.org/b2b/aws/s3-cors-policy-blocked</loc><lastmod>2026-12-19</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://www.errorcodefix.org/b2b/cloudflare</loc><lastmod>2026-12-19</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://www.errorcodefix.org/b2b/cloudflare/error-520-unknown-error</loc><lastmod>2026-12-19</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://www.errorcodefix.org/b2b/cloudflare/error-521-web-server-down</loc><lastmod>2026-12-19</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://www.errorcodefix.org/b2b/cloudflare/error-522-connection-timed-out</loc><lastmod>2026-12-19</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://www.errorcodefix.org/b2b/cloudflare/error-524-a-timeout-occurred</loc><lastmod>2026-12-19</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://www.errorcodefix.org/b2b/cloudflare/error-525-ssl-handshake-failed</loc><lastmod>2026-12-19</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://www.errorcodefix.org/b2b/cloudflare/error-526-invalid-ssl-certificate</loc><lastmod>2026-12-19</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://www.errorcodefix.org/b2b/cloudflare/error-1015-rate-limited</loc><lastmod>2026-12-19</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>
 </urlset>

@@ -1,0 +1,477 @@
+[
+  {
+    "slug": "error-520-unknown-error",
+    "platform": "cloudflare",
+    "errorCode": "Error 520",
+    "title": "Cloudflare Error 520: Web Server Returning an Unknown Error",
+    "metaTitle": "Fix Cloudflare Error 520: Unknown Origin Error",
+    "metaDescription": "Fix Cloudflare Error 520 caused by oversized headers, empty origin replies, connection resets, or malformed HTTP responses with proven fixes.",
+    "severity": "High",
+    "affectedVersions": [
+      "Cloudflare Proxy (Orange Cloud)",
+      "Nginx / Apache / Origin PHP-FPM / Node.js",
+      "Cloudflare WAF & HTTP/2 Edge"
+    ],
+    "rawErrorSignature": "Error 520 — Web server is returning an unknown error\nRay ID: 8f3a1b2c4d5e6f70\nOrigin returned an empty, unknown, or unexpected response to Cloudflare.",
+    "rootCause": "Cloudflare connected to your origin web server, but the origin responded with an empty reply, reset the TCP connection abruptly (RST), exceeded Cloudflare's header size limits (16 KB per header or 32 KB total), or returned malformed/duplicate HTTP status headers.",
+    "quickFixSummary": "Inspect origin web server error logs around the Cloudflare Ray ID timestamp, verify responses do not exceed 16 KB/32 KB header limits (often bloated cookies), and reproduce directly against the origin IP using curl --resolve.",
+    "fixSteps": [
+      {
+        "stepNumber": 1,
+        "title": "Test the Origin Server Directly (Bypassing Cloudflare)",
+        "details": "Use curl --resolve to connect straight to your origin IP while sending the real Host header and SNI. Check whether it resets connections, returns empty bodies, or sends giant cookies/headers.",
+        "commandOrSnippet": "curl -svo /dev/null --resolve example.com:443:203.0.113.10 https://example.com/\n# Measure total response header bytes:\ncurl -sI --resolve example.com:443:203.0.113.10 https://example.com/ | wc -c",
+        "language": "bash"
+      },
+      {
+        "stepNumber": 2,
+        "title": "Check Origin Server Error Logs for Crashes or Oversized Headers",
+        "details": "Look for PHP-FPM/Node.js worker segfaults, 'upstream sent too big header', or unexpected connection drops right at the UTC time the 520 occurred.",
+        "commandOrSnippet": "sudo tail -n 100 /var/log/nginx/error.log\nsudo journalctl -u php8.2-fpm --since \"15 minutes ago\" --no-pager\n# Inspect Apache logs on Debian/Ubuntu:\nsudo tail -n 100 /var/log/apache2/error.log",
+        "language": "bash"
+      },
+      {
+        "stepNumber": 3,
+        "title": "Tune Proxy Buffers and Eliminate Bloated Set-Cookie Headers",
+        "details": "Apps storing massive session arrays or JWTs inside cookies frequently exceed Cloudflare's 16 KB single-header limit. Also ensure Nginx FastCGI/proxy buffers don't truncate headers before resetting.",
+        "commandOrSnippet": "# Nginx http/server block tuning\nlarge_client_header_buffers 4 16k;\nproxy_buffer_size 16k;\nproxy_buffers 4 16k;\nfastcgi_buffer_size 16k;\nfastcgi_buffers 8 16k;",
+        "language": "text"
+      },
+      {
+        "stepNumber": 4,
+        "title": "Verify Keep-Alive and HTTP/2 Origin Compatibility",
+        "details": "If 520 errors appear intermittently, confirm the origin does not aggressively close idle keep-alive sockets or crash workers under burst traffic. Test temporarily switching the DNS record to DNS-only (Grey Cloud) to isolate edge vs origin faults.",
+        "commandOrSnippet": "# Check active TCP resets and TIME_WAIT spikes on the origin\nss -s\nnstat -az | grep -E 'TcpEstabResets|TcpRetransSegs'",
+        "language": "bash"
+      }
+    ],
+    "preventionTips": [
+      "Store large user sessions server-side (Redis/database) rather than inside oversized HTTP cookies.",
+      "Preserve the CF-Ray header in origin access logs so every 520 report maps instantly to an origin log line.",
+      "Enable automatic health monitoring and worker memory limits so crashing app processes restart gracefully."
+    ],
+    "faqs": [
+      {
+        "question": "Can I temporarily confirm whether a 520 error is caused by Cloudflare or my origin?",
+        "answer": "Yes. Run curl --resolve against the origin IP directly, or briefly toggle the DNS record to DNS-only (Grey Cloud). If the issue disappears or changes to a browser connection reset, you've isolated which side is dropping the response."
+      },
+      {
+        "question": "What are Cloudflare's HTTP response header size limits?",
+        "answer": "Cloudflare enforces a 16 KB maximum for a single HTTP header line and 32 KB total across all response headers combined. Exceeding either triggers Error 520."
+      }
+    ],
+    "relatedSlugs": [
+      "error-521-web-server-down",
+      "error-522-connection-timed-out",
+      "error-524-a-timeout-occurred"
+    ],
+    "lastUpdated": "2026-12-19"
+  },
+  {
+    "slug": "error-521-web-server-down",
+    "platform": "cloudflare",
+    "errorCode": "Error 521",
+    "title": "Cloudflare Error 521: Web Server Is Down",
+    "metaTitle": "Fix Cloudflare Error 521: Web Server Is Down",
+    "metaDescription": "Fix Cloudflare Error 521 (Connection Refused). Restart Nginx/Apache, allow Cloudflare IP ranges in firewalls, and open port 443 on your origin.",
+    "severity": "Critical",
+    "affectedVersions": [
+      "Cloudflare Proxy (Orange Cloud)",
+      "Origin Linux Firewall (UFW / iptables / Fail2Ban)",
+      "Nginx / Apache / Caddy / LiteSpeed"
+    ],
+    "rawErrorSignature": "Error 521 — Web server is down\nRay ID: 8f3a9d8c7b6a5e4f\nCloudflare could not establish a TCP connection to the origin web server (TCP RST / Connection Refused).",
+    "rootCause": "Your origin server actively refused Cloudflare's TCP connection on port 80 or port 443. This happens when the web server daemon (Nginx/Apache/Node.js) is stopped or crashed, is not listening on port 443 while Cloudflare SSL mode is Full/Strict, or a firewall/WAF/Fail2Ban rule actively blocks or rejects Cloudflare edge IP ranges.",
+    "quickFixSummary": "Verify Nginx/Apache is running and listening on 0.0.0.0:443 (and 80), allowlist Cloudflare's official IPv4/IPv6 ranges in your origin firewall and Fail2Ban, and confirm your DNS A record points to the active server IP.",
+    "fixSteps": [
+      {
+        "stepNumber": 1,
+        "title": "Confirm the Origin Web Server Is Running and Listening on 443",
+        "details": "If Cloudflare SSL/TLS mode is set to Full or Full (Strict), Cloudflare connects to your origin on port 443. Verify your web server is running and bound to port 443 on a public interface—not just 127.0.0.1.",
+        "commandOrSnippet": "sudo systemctl status nginx --no-pager\nsudo ss -tlnp | grep -E ':80|:443'\n# Restart if stopped:\nsudo nginx -t && sudo systemctl restart nginx",
+        "language": "bash"
+      },
+      {
+        "stepNumber": 2,
+        "title": "Allowlist All Official Cloudflare IP Ranges in Firewall",
+        "details": "Origin firewalls, ModSecurity, or Fail2Ban frequently ban Cloudflare proxy IPs because all visitor traffic originates from Cloudflare's edge blocks. Allowlist Cloudflare's published IPv4 and IPv6 ranges.",
+        "commandOrSnippet": "# Fetch official Cloudflare IPv4 list and allow via UFW\nfor ip in $(curl -fsSL https://www.cloudflare.com/ips-v4); do\n  sudo ufw allow proto tcp from \"$ip\" to any port 80,443 comment 'Cloudflare IP'\ndone\nsudo ufw reload",
+        "language": "bash"
+      },
+      {
+        "stepNumber": 3,
+        "title": "Restore Real Visitor IPs So Fail2Ban Does Not Ban Cloudflare",
+        "details": "Without mod_remoteip or ngx_http_realip_module, Fail2Ban sees thousands of requests from one Cloudflare IP and blocks it—taking your entire site offline with Error 521.",
+        "commandOrSnippet": "# Nginx snippet (/etc/nginx/conf.d/cloudflare-realip.conf)\nreal_ip_header CF-Connecting-IP;\n# Add set_real_ip_from <cidr>; for each Cloudflare IPv4/IPv6 range\nset_real_ip_from 173.245.48.0/20;\nset_real_ip_from 103.21.244.0/22;\nset_real_ip_from 104.16.0.0/13;",
+        "language": "text"
+      },
+      {
+        "stepNumber": 4,
+        "title": "Verify Cloudflare DNS Target IP and SSL Mode Match Origin",
+        "details": "Confirm the A/AAAA record IP matches your live server. If your origin genuinely only listens on HTTP port 80 (no TLS listener), install a Cloudflare Origin CA certificate and enable port 443 rather than downgrading to Flexible.",
+        "commandOrSnippet": "curl -I --connect-timeout 5 http://203.0.113.10/\ncurl -Ik --connect-timeout 5 https://203.0.113.10/",
+        "language": "bash"
+      }
+    ],
+    "preventionTips": [
+      "Lock down origin ports 80/443 exclusively to Cloudflare IP ranges so bots cannot bypass Cloudflare and exhaust origin resources.",
+      "Configure real_ip_header CF-Connecting-IP on Nginx/Apache before enabling rate-based IP bans like Fail2Ban.",
+      "Use systemd Restart=always and uptime checks targeting your origin health endpoint."
+    ],
+    "faqs": [
+      {
+        "question": "Why does Error 521 happen right after switching Cloudflare SSL mode from Flexible to Full?",
+        "answer": "In Flexible mode Cloudflare connects to port 80, whereas Full and Full (Strict) connect to port 443. If port 443 is closed or your server has no SSL block, the origin refuses the connection and triggers Error 521."
+      },
+      {
+        "question": "Does Error 521 mean my server is completely powered off?",
+        "answer": "Not necessarily. If the server is powered off, connections usually time out (Error 522). Error 521 specifically means the host or firewall actively sent a TCP RST (Connection Refused) back to Cloudflare."
+      }
+    ],
+    "relatedSlugs": [
+      "error-522-connection-timed-out",
+      "error-525-ssl-handshake-failed",
+      "error-520-unknown-error"
+    ],
+    "lastUpdated": "2026-12-19"
+  },
+  {
+    "slug": "error-522-connection-timed-out",
+    "platform": "cloudflare",
+    "errorCode": "Error 522",
+    "title": "Cloudflare Error 522: Connection Timed Out",
+    "metaTitle": "Fix Cloudflare Error 522: Connection Timed Out",
+    "metaDescription": "Fix Cloudflare Error 522 timeouts between edge and origin. Check DNS A records, origin firewalls, TCP keepalives, and overloaded web servers.",
+    "severity": "Critical",
+    "affectedVersions": [
+      "Cloudflare Proxy (Orange Cloud)",
+      "Cloud Security Groups / Firewalls (AWS, GCP, Hetzner, DO)",
+      "Origin TCP Stack & Web Servers"
+    ],
+    "rawErrorSignature": "Error 522 — Connection timed out\nRay ID: 8f3b2c1d9e0f4a5b\nCloudflare could not negotiate a TCP handshake with the origin web server within the timeout window (19s TCP connect / 90s ACK).",
+    "rootCause": "Cloudflare attempted a TCP connection to your origin server IP, but packets were silently dropped (no SYN-ACK within 19 seconds) or an established request received no response packets. Common causes include stale DNS A/AAAA records pointing to an old IP, cloud Security Groups dropping port 80/443 silently, disabled TCP keepalives, or extreme CPU/memory starvation on the origin.",
+    "quickFixSummary": "Verify your Cloudflare DNS A/AAAA IP matches your current origin server, permit Cloudflare IP ranges through cloud Security Groups/firewalls on ports 80 and 443, and inspect origin CPU, RAM, and keepalive settings.",
+    "fixSteps": [
+      {
+        "stepNumber": 1,
+        "title": "Confirm DNS A/AAAA Records Match the Live Origin IP",
+        "details": "Migrating hosts without updating the Cloudflare DNS record (or leaving an old IPv6 AAAA record pointing to a dead server) causes silent connection timeouts.",
+        "commandOrSnippet": "# Compare your actual server public IP against Cloudflare DNS config\ncurl -s https://ifconfig.me && echo\n# Test TCP reachability directly from an external machine\nnc -zv -w 5 203.0.113.10 443\nnc -zv -w 5 203.0.113.10 80",
+        "language": "bash"
+      },
+      {
+        "stepNumber": 2,
+        "title": "Open Ports 80/443 in Cloud Security Groups and Host Firewalls",
+        "details": "Unlike UFW REJECT (which causes 521), cloud Security Groups and iptables DROP rules silently discard packets, producing Error 522. Allow Cloudflare IPv4 and IPv6 ranges.",
+        "commandOrSnippet": "# Inspect iptables DROP rules on the origin\nsudo iptables -L INPUT -n -v --line-numbers\n# AWS Security Group check\naws ec2 describe-security-groups --group-ids sg-0123456789abcdef0 --query 'SecurityGroups[].IpPermissions'",
+        "language": "bash"
+      },
+      {
+        "stepNumber": 3,
+        "title": "Inspect Origin Load, Memory, and Socket Backlog Exhaustion",
+        "details": "An overloaded origin whose listen backlog is full drops incoming SYN packets silently during traffic spikes. Check load average, OOM kills, and worker counts.",
+        "commandOrSnippet": "uptime\nfree -h\ndmesg -T | grep -iE 'oom|killed process|syn flooding' | tail -n 20\nss -tln | grep -E ':80|:443'",
+        "language": "bash"
+      },
+      {
+        "stepNumber": 4,
+        "title": "Ensure TCP Keepalives Are Enabled on the Origin",
+        "details": "Cloudflare reuses persistent origin connections. Verify Linux keepalive parameters are active and Nginx/Apache keepalive_timeout is healthy.",
+        "commandOrSnippet": "sysctl net.ipv4.tcp_keepalive_time net.ipv4.tcp_keepalive_intvl net.ipv4.tcp_keepalive_probes\n# Recommended Nginx keepalive\n# keepalive_timeout 65;",
+        "language": "bash"
+      }
+    ],
+    "preventionTips": [
+      "Audit both A (IPv4) and AAAA (IPv6) records after every server migration—forgotten AAAA records often cause partial 522 outages.",
+      "Automate syncing Cloudflare's official IP lists into your firewall/Security Group rules via script or Terraform.",
+      "Enable Cloudflare Tiered Cache and static caching rules to shield small origins from sudden bot or traffic bursts."
+    ],
+    "faqs": [
+      {
+        "question": "What is the key difference between Cloudflare Error 521 and Error 522?",
+        "answer": "Error 521 means the origin actively replied with 'Connection Refused' (RST). Error 522 means the origin never responded at all (packets silently dropped by a firewall, wrong IP, or severely overloaded host)."
+      },
+      {
+        "question": "Can a bad IPv6 AAAA record trigger intermittent 522 errors?",
+        "answer": "Yes. If your server no longer listens on IPv6 (or firewall blocks IPv6), Cloudflare may still route some requests to the AAAA address and time out with Error 522."
+      }
+    ],
+    "relatedSlugs": [
+      "error-521-web-server-down",
+      "error-524-a-timeout-occurred",
+      "error-520-unknown-error"
+    ],
+    "lastUpdated": "2026-12-19"
+  },
+  {
+    "slug": "error-524-a-timeout-occurred",
+    "platform": "cloudflare",
+    "errorCode": "Error 524",
+    "title": "Cloudflare Error 524: A Timeout Occurred",
+    "metaTitle": "Fix Cloudflare Error 524: A Timeout Occurred",
+    "metaDescription": "Fix Cloudflare Error 524 (100-second origin timeout) on slow exports, PHP scripts, and API calls using async jobs, streaming, or DNS-only routes.",
+    "severity": "High",
+    "affectedVersions": [
+      "Cloudflare Free / Pro / Business (100s Limit)",
+      "Cloudflare Enterprise (Configurable Timeout)",
+      "PHP / WordPress / Heavy SQL / Report Exports"
+    ],
+    "rawErrorSignature": "Error 524 — A timeout occurred\nRay ID: 8f3c4e5f6a7b8c9d\nCloudflare successfully connected to the origin web server, but the origin did not return an HTTP response before the 100-second timeout expired.",
+    "rootCause": "Cloudflare established a healthy TCP/TLS connection with your origin server, but your application took longer than 100 seconds (the default proxy read timeout on Free, Pro, and Business plans) to return the first HTTP response bytes. Common causes include unindexed database queries, large CSV/PDF exports, WordPress plugin updates, cron webhooks, or blocking third-party API calls.",
+    "quickFixSummary": "Move long-running tasks (>60s) into background queues returning HTTP 202 with status polling, stream response headers/heartbeats early, optimize slow SQL/PHP workloads, or route admin-only heavy endpoints through a DNS-only (Grey Cloud) subdomain.",
+    "fixSteps": [
+      {
+        "stepNumber": 1,
+        "title": "Measure the Slow Endpoint Directly Against the Origin",
+        "details": "Bypass Cloudflare to confirm how many seconds the backend genuinely takes to respond with TTFB (time_starttransfer) and total duration.",
+        "commandOrSnippet": "curl -o /dev/null -sS -w 'TCP:%{time_connect}s TLS:%{time_appconnect}s TTFB:%{time_starttransfer}s Total:%{time_total}s HTTP:%{http_code}\\n' \\\n  --max-time 180 \\\n  --resolve app.example.com:443:203.0.113.10 \\\n  https://app.example.com/api/reports/export",
+        "language": "bash"
+      },
+      {
+        "stepNumber": 2,
+        "title": "Refactor Tasks Over 60s to Async Background Jobs",
+        "details": "Never hold a proxied HTTP request open for minutes. Enqueue exports, imports, or batch webhooks into a worker queue (Redis/BullMQ/SQS/WP-Cron) and return HTTP 202 immediately with a pollable job ID.",
+        "commandOrSnippet": "app.post('/api/reports/export', async (req, res) => {\n  const job = await reportQueue.add('generate-csv', { userId: req.user.id, range: req.body.range });\n  return res.status(202).json({\n    jobId: job.id,\n    statusUrl: `/api/reports/jobs/${job.id}`\n  });\n});",
+        "language": "javascript"
+      },
+      {
+        "stepNumber": 3,
+        "title": "Stream Keep-Alive Chunks for Legitimate Long Connections",
+        "details": "If an endpoint must run synchronously over HTTP (like SSE or chunked JSON/NDJSON), flush headers and send periodic whitespace/progress events every 15 seconds so Cloudflare sees active bytes.",
+        "commandOrSnippet": "app.get('/api/stream-sync', async (req, res) => {\n  res.setHeader('Content-Type', 'application/x-ndjson');\n  res.flushHeaders();\n  const beat = setInterval(() => res.write('{\"type\":\"ping\"}\\n'), 15000);\n  try {\n    const result = await runLongTask();\n    res.write(JSON.stringify({ type: 'done', result }) + '\\n');\n  } finally {\n    clearInterval(beat);\n    res.end();\n  }\n});",
+        "language": "javascript"
+      },
+      {
+        "stepNumber": 4,
+        "title": "Isolate Heavy Admin/Cron Tasks to a DNS-Only Subdomain",
+        "details": "For internal migrations or backup scripts that cannot be refactored immediately, run them on a locked-down grey-cloud (DNS-only) subdomain protected by IP allowlisting or VPN so Cloudflare's 100s timeout does not apply.",
+        "commandOrSnippet": "# Example Cloudflare DNS record (NOT proxied):\n# Type: A | Name: origin-jobs | Content: 203.0.113.10 | Proxy status: DNS only (Grey Cloud)\n# Restrict access in origin firewall to trusted office/CI IPs only.",
+        "language": "text"
+      }
+    ],
+    "preventionTips": [
+      "Note that raising Nginx proxy_read_timeout or PHP max_execution_time will NOT raise Cloudflare's 100-second edge timeout.",
+      "Inspect database slow query logs whenever API endpoints exceed 2–5 seconds under normal concurrency.",
+      "Remember that even after Cloudflare returns Error 524 to the user, the origin script may keep running—make write operations idempotent."
+    ],
+    "faqs": [
+      {
+        "question": "Can I increase the 100-second Cloudflare Error 524 timeout on Free or Pro plans?",
+        "answer": "No. The 100-second Proxy Read Timeout is fixed on Free, Pro, and Business plans. Only Enterprise customers can customize proxy_read_timeout via Configuration Rules or API."
+      },
+      {
+        "question": "Does Error 524 cancel the script running on my origin server?",
+        "answer": "No! Cloudflare closes the client connection at 100 seconds, but PHP/Node/Python may continue executing database changes until completion or server timeout. Avoid blindly retrying non-idempotent POST requests."
+      }
+    ],
+    "relatedSlugs": [
+      "error-522-connection-timed-out",
+      "error-520-unknown-error",
+      "error-521-web-server-down"
+    ],
+    "lastUpdated": "2026-12-19"
+  },
+  {
+    "slug": "error-525-ssl-handshake-failed",
+    "platform": "cloudflare",
+    "errorCode": "Error 525",
+    "title": "Cloudflare Error 525: SSL Handshake Failed",
+    "metaTitle": "Fix Cloudflare Error 525: SSL Handshake Failed",
+    "metaDescription": "Fix Cloudflare Error 525 SSL handshake failures by checking origin TLS certificates, SNI config, port 443 listeners, and cipher compatibility.",
+    "severity": "Critical",
+    "affectedVersions": [
+      "Cloudflare Full / Full (Strict) SSL Mode",
+      "Nginx / Apache / Origin TLS 1.2 & 1.3",
+      "Universal SSL & Origin CA"
+    ],
+    "rawErrorSignature": "Error 525 — SSL handshake failed\nRay ID: 8f3d5e6f7a8b9c0d\nCloudflare could not negotiate a TLS/SSL handshake with the origin web server on port 443.",
+    "rootCause": "When Cloudflare connects to your origin over HTTPS (Full or Full Strict mode), the TLS handshake failed before any HTTP data was exchanged. Common causes include no SSL certificate installed on the origin, missing SNI virtual host matching the requested domain, outdated/mismatched TLS ciphers or protocols (only TLS 1.0/1.1), or a plain HTTP service mistakenly listening on port 443.",
+    "quickFixSummary": "Verify your origin serves a valid TLS 1.2/1.3 certificate with SNI on port 443 using openssl s_client, install a Cloudflare Origin CA or Let's Encrypt certificate if missing, and ensure cipher suites overlap with Cloudflare's supported list.",
+    "fixSteps": [
+      {
+        "stepNumber": 1,
+        "title": "Test the Origin TLS Handshake with openssl s_client",
+        "details": "Connect directly to your origin IP on port 443 with explicit SNI (-servername) to inspect the exact TLS alert, certificate chain, and negotiated protocol/cipher.",
+        "commandOrSnippet": "openssl s_client -connect 203.0.113.10:443 -servername example.com -tls1_2 </dev/null\n# Also verify TLS 1.3 support:\nopenssl s_client -connect 203.0.113.10:443 -servername example.com -tls1_3 </dev/null",
+        "language": "bash"
+      },
+      {
+        "stepNumber": 2,
+        "title": "Configure a Matching SNI SSL Server Block on Port 443",
+        "details": "If your origin serves multiple domains, ensure an HTTPS server block matches the exact hostname (or wildcard) so SNI selects the right certificate rather than dropping the handshake.",
+        "commandOrSnippet": "server {\n  listen 443 ssl http2;\n  listen [::]:443 ssl http2;\n  server_name example.com www.example.com;\n\n  ssl_certificate     /etc/ssl/certs/cloudflare-origin.pem;\n  ssl_certificate_key /etc/ssl/private/cloudflare-origin.key;\n  ssl_protocols       TLSv1.2 TLSv1.3;\n  ssl_prefer_server_ciphers off;\n}",
+        "language": "text"
+      },
+      {
+        "stepNumber": 3,
+        "title": "Test and Reload Web Server After Updating TLS Config",
+        "details": "Verify syntax cleanly and confirm port 443 responds over HTTPS with curl --resolve before clearing caches or retesting through Cloudflare.",
+        "commandOrSnippet": "sudo nginx -t && sudo systemctl reload nginx\ncurl -svI --resolve example.com:443:203.0.113.10 https://example.com/",
+        "language": "bash"
+      },
+      {
+        "stepNumber": 4,
+        "title": "Confirm Private Key Matches Certificate & Check Apache mod_ssl",
+        "details": "On Apache/cPanel or manual OpenSSL setups, confirm mod_ssl is enabled and verify the certificate modulus matches the private key modulus.",
+        "commandOrSnippet": "openssl x509 -noout -modulus -in /etc/ssl/certs/cloudflare-origin.pem | openssl md5\nopenssl rsa -noout -modulus -in /etc/ssl/private/cloudflare-origin.key | openssl md5\n# Both MD5 hashes must match identically.",
+        "language": "bash"
+      }
+    ],
+    "preventionTips": [
+      "Use free 15-year Cloudflare Origin CA certificates behind Cloudflare Proxy to eliminate renewal outages on proxied hostnames.",
+      "Disable legacy TLS 1.0/1.1 and always support TLS 1.2 + TLS 1.3 with modern ECDHE ciphers.",
+      "Never leave Cloudflare set to Flexible SSL as a permanent workaround—fix origin TLS properly so traffic stays encrypted end-to-end."
+    ],
+    "faqs": [
+      {
+        "question": "What is the difference between Cloudflare Error 525 and Error 526?",
+        "answer": "Error 525 means the TLS handshake itself failed (no cert, broken SNI, incompatible TLS version/ciphers, or HTTP on port 443). Error 526 means the handshake succeeded, but the certificate failed validation (expired, self-signed, or wrong hostname) in Full (Strict) mode."
+      },
+      {
+        "question": "Why does Error 525 happen only on a newly added subdomain?",
+        "answer": "Your origin server likely has an SSL certificate and server_name block for the root domain, but not yet for the new subdomain (missing SNI host or SAN entry)."
+      }
+    ],
+    "relatedSlugs": [
+      "error-526-invalid-ssl-certificate",
+      "error-521-web-server-down",
+      "error-520-unknown-error"
+    ],
+    "lastUpdated": "2026-12-19"
+  },
+  {
+    "slug": "error-526-invalid-ssl-certificate",
+    "platform": "cloudflare",
+    "errorCode": "Error 526",
+    "title": "Cloudflare Error 526: Invalid SSL Certificate",
+    "metaTitle": "Fix Cloudflare Error 526: Invalid SSL Certificate",
+    "metaDescription": "Fix Cloudflare Error 526 in Full (Strict) SSL mode. Replace expired or self-signed origin certs with Cloudflare Origin CA or Let's Encrypt.",
+    "severity": "Critical",
+    "affectedVersions": [
+      "Cloudflare SSL/TLS Full (Strict) Mode",
+      "Let's Encrypt / Certbot / Origin CA",
+      "Nginx / Apache / Origin Hosting Panels"
+    ],
+    "rawErrorSignature": "Error 526 — Invalid SSL certificate\nRay ID: 8f3e6f7a8b9c0d1e\nCloudflare could not validate the SSL certificate on the origin web server (Full Strict verification failed).",
+    "rootCause": "Your Cloudflare SSL/TLS encryption mode is set to Full (Strict), which strictly verifies that your origin certificate is valid, unexpired, issued by a trusted CA (or Cloudflare Origin CA), includes the requested hostname in Subject Alternative Name (SAN), and sends a complete intermediate certificate chain. If any check fails—such as an expired Let's Encrypt cert or self-signed cert—Cloudflare returns Error 526.",
+    "quickFixSummary": "Inspect the origin certificate expiration, SAN hostnames, and chain using openssl s_client. Renew expired Let's Encrypt certificates (ensuring fullchain.pem is loaded) or install a free 15-year Cloudflare Origin CA certificate.",
+    "fixSteps": [
+      {
+        "stepNumber": 1,
+        "title": "Inspect Origin Certificate Validity, Dates, and Hostnames",
+        "details": "Connect directly to your origin IP to view the exact certificate issuer, expiration dates, SAN domains, and verify return code.",
+        "commandOrSnippet": "echo | openssl s_client -connect 203.0.113.10:443 -servername example.com 2>/dev/null | \\\n  openssl x509 -noout -issuer -subject -dates -ext subjectAltName\n\n# Check chain verification status (look for 'Verify return code: 0 (ok)'):\nopenssl s_client -connect 203.0.113.10:443 -servername example.com </dev/null | grep 'Verify return code'",
+        "language": "bash"
+      },
+      {
+        "stepNumber": 2,
+        "title": "Renew Expired Let's Encrypt Certificates via Certbot",
+        "details": "If Let's Encrypt HTTP-01 validation failed behind Cloudflare or a firewall, switch to DNS-01 validation (e.g., certbot-dns-cloudflare) and make sure Nginx loads fullchain.pem rather than cert.pem.",
+        "commandOrSnippet": "sudo certbot certificates\nsudo certbot renew --dry-run\nsudo certbot renew && sudo systemctl reload nginx\n# In Nginx, always use fullchain.pem (includes intermediate CA):\n# ssl_certificate /etc/letsencrypt/live/example.com/fullchain.pem;",
+        "language": "bash"
+      },
+      {
+        "stepNumber": 3,
+        "title": "Alternatively Install a Cloudflare Origin CA Certificate",
+        "details": "In Cloudflare Dashboard → SSL/TLS → Origin Server → Create Certificate, generate a free wildcard cert (*.example.com, example.com) valid for up to 15 years, install it on your origin, and reload the web server.",
+        "commandOrSnippet": "# Save certificate and key with locked permissions\nsudo chmod 644 /etc/ssl/certs/cloudflare-origin.pem\nsudo chmod 600 /etc/ssl/private/cloudflare-origin.key\nsudo nginx -t && sudo systemctl reload nginx",
+        "language": "bash"
+      },
+      {
+        "stepNumber": 4,
+        "title": "Verify Hostname Coverage on Subdomains & Wildcards",
+        "details": "Remember that a certificate for *.example.com covers sub.example.com but NOT deep.sub.example.com or example.com (apex) unless listed explicitly in the SAN field.",
+        "commandOrSnippet": "curl -sS -I --resolve www.example.com:443:203.0.113.10 https://www.example.com/ | head -n 5",
+        "language": "bash"
+      }
+    ],
+    "preventionTips": [
+      "Keep Cloudflare SSL/TLS mode set to Full (Strict) rather than downgrading to Full so origin MITM spoofing remains blocked.",
+      "Prefer Cloudflare Origin CA certificates for proxied-only servers so renewals cannot break behind firewall/WAF rules.",
+      "Monitor origin certificate expiration directly (bypassing Cloudflare's edge cert) via uptime monitors or cron alerts."
+    ],
+    "faqs": [
+      {
+        "question": "My browser shows a valid Cloudflare SSL padlock—why is Cloudflare still throwing Error 526?",
+        "answer": "Cloudflare presents its own Universal SSL certificate to visitors (edge leg), which can be valid while the separate certificate installed on your origin server (origin leg) is expired, self-signed, or missing the hostname."
+      },
+      {
+        "question": "Is a Cloudflare Origin CA certificate trusted if I turn off the orange cloud (DNS-only)?",
+        "answer": "No. Origin CA certs are only trusted by Cloudflare's proxy edge. If visitors connect directly to your origin without Cloudflare Proxy enabled, browsers will show a trust warning—use Let's Encrypt or a public CA for DNS-only hosts."
+      }
+    ],
+    "relatedSlugs": [
+      "error-525-ssl-handshake-failed",
+      "error-521-web-server-down",
+      "error-520-unknown-error"
+    ],
+    "lastUpdated": "2026-12-19"
+  },
+  {
+    "slug": "error-1015-rate-limited",
+    "platform": "cloudflare",
+    "errorCode": "Error 1015 (HTTP 429)",
+    "title": "Cloudflare Error 1015: You Are Being Rate Limited",
+    "metaTitle": "Fix Cloudflare Error 1015: You Are Rate Limited",
+    "metaDescription": "Fix Cloudflare Error 1015 (HTTP 429) for users and API clients. Tune WAF rate-limiting rules, add backoff headers, and whitelist trusted IPs.",
+    "severity": "Medium",
+    "affectedVersions": [
+      "Cloudflare WAF Rate Limiting Rules",
+      "Cloudflare API & Proxy (HTTP 429)",
+      "SPAs, Mobile Apps & Webhooks"
+    ],
+    "rawErrorSignature": "HTTP/2 429 Too Many Requests\nretry-after: 60\n\nError 1015 — You are being rate limited\nRay ID: 8f3f7a8b9c0d1e2f\nThe owner of this website has banned you temporarily from accessing this website.",
+    "rootCause": "A client IP address exceeded the request-per-second or request-per-minute threshold configured in Cloudflare WAF Rate Limiting Rules (or hit Cloudflare's own edge/API burst protection). Legitimate users frequently trigger 1015 on shared office/NAT/carrier IPs, misconfigured frontend polling loops, aggressive webhook retries, or overly strict rules counting static assets (JS/CSS/images).",
+    "quickFixSummary": "Check Cloudflare Security → Events filtered by Ray ID or Action=Block (429) to see which rule fired. Exclude static assets and verified bots, allowlist trusted partner/CI IPs, and update clients to honor the Retry-After header with exponential backoff.",
+    "fixSteps": [
+      {
+        "stepNumber": 1,
+        "title": "Identify the Exact Triggering Rule in Security Events",
+        "details": "Open Cloudflare Dashboard → Security → Events and filter by the user's Ray ID, IP, or HTTP Status 429. Note whether the trigger is a custom WAF Rate Limiting Rule, Bot Fight Mode, or Cloudflare Managed protection.",
+        "commandOrSnippet": "# Example curl check showing Retry-After header returned by 1015\ncurl -sSI https://api.example.com/v1/items | grep -iE 'http/|retry-after|cf-ray'",
+        "language": "bash"
+      },
+      {
+        "stepNumber": 2,
+        "title": "Refine WAF Rate Limiting Expressions to Skip Static Assets",
+        "details": "Counting CSS, JS, fonts, and images causes normal page loads to burn 40–80 requests instantly. Scope rate-limiting rules strictly to high-risk dynamic paths (login, checkout, search, API).",
+        "commandOrSnippet": "(http.request.uri.path contains \"/api/\" or http.request.uri.path eq \"/login\")\nand not (http.request.uri.path.extension in {\"css\" \"js\" \"png\" \"jpg\" \"webp\" \"woff2\" \"svg\" \"ico\"})\nand not cf.client.bot",
+        "language": "text"
+      },
+      {
+        "stepNumber": 3,
+        "title": "Allowlist Trusted Office, CI/CD, and Webhook Partner IPs",
+        "details": "Create a Custom WAF Skip rule positioned above your rate-limiting rules (or add an exclusion clause) for trusted NAT office gateways, uptime monitors, and payment/ERP webhook source IPs.",
+        "commandOrSnippet": "(ip.src in {198.51.100.10 203.0.113.25})\n# Action: Skip -> All remaining custom rules / Rate limiting rules\n# Verify IP ranges belong strictly to trusted static gateways.",
+        "language": "text"
+      },
+      {
+        "stepNumber": 4,
+        "title": "Honor Retry-After and Add Exponential Backoff in API Clients",
+        "details": "If you are calling a Cloudflare-protected API and receiving Error 1015, immediately stop tight retry loops. Read the Retry-After response header and sleep with jitter before retrying.",
+        "commandOrSnippet": "async function fetchWithBackoff(url, options = {}, attempts = 4) {\n  for (let i = 0; i < attempts; i++) {\n    const res = await fetch(url, options);\n    if (res.status !== 429) return res;\n    const retryAfter = Number(res.headers.get('retry-after')) || 2 ** i;\n    const jitterMs = Math.floor(Math.random() * 500);\n    await new Promise((r) => setTimeout(r, retryAfter * 1000 + jitterMs));\n  }\n  throw new Error('Cloudflare HTTP 429 rate limit persists after retries');\n}",
+        "language": "javascript"
+      }
+    ],
+    "preventionTips": [
+      "Start new WAF Rate Limiting rules in 'Log' action mode for 48 hours to measure real user traffic before enforcing blocks.",
+      "Rate limit by API key or session token (when available on Business/Enterprise plans) rather than IP alone to protect NAT/mobile users.",
+      "Use HTTP caching (Cache-Control / CDN rules) so repeated read requests hit Cloudflare's cache instead of triggering dynamic rate limits."
+    ],
+    "faqs": [
+      {
+        "question": "How long does a Cloudflare Error 1015 temporary ban last?",
+        "answer": "It depends on the site owner's Mitigation Timeout in their WAF Rate Limiting rule—typically anywhere from 10 seconds to 1 hour. Check the HTTP Retry-After header when present."
+      },
+      {
+        "question": "Can I bypass Error 1015 on someone else's website?",
+        "answer": "No—rate limits are enforced intentionally by the site owner. Wait until the cooldown expires, pause automated scripts/browser extensions firing rapid requests, or contact the site administrator if your legitimate IP is blocked."
+      }
+    ],
+    "relatedSlugs": [
+      "error-520-unknown-error",
+      "error-522-connection-timed-out"
+    ],
+    "lastUpdated": "2026-12-19"
+  }
+]

@@ -138,5 +138,550 @@
       "api-gateway-504-timeout"
     ],
     "lastUpdated": "2026-12-18"
+  },
+  {
+    "slug": "s3-access-denied-403",
+    "platform": "aws",
+    "errorCode": "AccessDenied (403 Forbidden)",
+    "title": "AWS S3 AccessDenied (403 Forbidden) Error",
+    "metaTitle": "Fix AWS S3 AccessDenied (403 Forbidden) Error (2026)",
+    "metaDescription": "Fix AWS S3 AccessDenied 403 errors by resolving IAM policy gaps, Block Public Access, bucket ACLs, KMS key permissions, and explicit Deny rules.",
+    "severity": "High",
+    "affectedVersions": [
+      "Amazon S3 REST API & CLI v2",
+      "IAM Policies / Bucket Policies",
+      "AWS KMS SSE-KMS Objects",
+      "S3 Block Public Access"
+    ],
+    "rawErrorSignature": "An error occurred (AccessDenied) when calling the GetObject operation: Access Denied\n\n<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<Error>\n  <Code>AccessDenied</Code>\n  <Message>Access Denied</Message>\n  <RequestId>7X9K2M4P8Q1R</RequestId>\n  <HostId>abC123...=</HostId>\n</Error>",
+    "rootCause": "AWS evaluates IAM identity policies, S3 bucket policies, object ACL ownership, VPC endpoint policies, Service Control Policies (SCPs), and KMS key policies together. A single missing Allow statement or any explicit Deny (such as requiring TLS via aws:SecureTransport or blocking public access) results in HTTP 403 AccessDenied.",
+    "quickFixSummary": "Verify the caller identity with aws sts get-caller-identity, check both IAM and S3 bucket policies for missing actions or explicit Deny conditions, and grant kms:Decrypt if the object uses SSE-KMS encryption.",
+    "fixSteps": [
+      {
+        "stepNumber": 1,
+        "title": "Confirm the Active IAM Principal and Test Policy Simulation",
+        "details": "Confirm which IAM user, assumed role, or EC2 instance profile is sending the request, then check whether the bucket policy or an explicit Deny condition is rejecting it.",
+        "commandOrSnippet": "aws sts get-caller-identity\naws s3api get-bucket-policy --bucket my-app-bucket --query Policy --output text | jq .\naws iam simulate-principal-policy \\\n  --policy-source-arn arn:aws:iam::123456789012:role/MyAppRole \\\n  --action-names s3:GetObject s3:PutObject s3:ListBucket \\\n  --resource-arns arn:aws:s3:::my-app-bucket arn:aws:s3:::my-app-bucket/*",
+        "language": "bash"
+      },
+      {
+        "stepNumber": 2,
+        "title": "Separate Bucket-Level and Object-Level ARNs in IAM",
+        "details": "A very common mistake is attaching s3:GetObject only to arn:aws:s3:::bucket or s3:ListBucket only to /*. Include both ARN forms explicitly.",
+        "commandOrSnippet": "{\n  \"Version\": \"2012-10-17\",\n  \"Statement\": [\n    {\n      \"Sid\": \"ListBucketObjects\",\n      \"Effect\": \"Allow\",\n      \"Action\": [\"s3:ListBucket\", \"s3:GetBucketLocation\"],\n      \"Resource\": \"arn:aws:s3:::my-app-bucket\"\n    },\n    {\n      \"Sid\": \"ReadWriteObjects\",\n      \"Effect\": \"Allow\",\n      \"Action\": [\"s3:GetObject\", \"s3:PutObject\", \"s3:DeleteObject\"],\n      \"Resource\": \"arn:aws:s3:::my-app-bucket/*\"\n    }\n  ]\n}",
+        "language": "json"
+      },
+      {
+        "stepNumber": 3,
+        "title": "Add KMS Permissions for SSE-KMS Encrypted Buckets",
+        "details": "If objects are encrypted with a customer-managed AWS KMS key, S3 permissions alone are insufficient. Grant kms:Decrypt and kms:GenerateDataKey to the IAM role in both IAM and the KMS key policy.",
+        "commandOrSnippet": "{\n  \"Sid\": \"AllowS3KMSUsage\",\n  \"Effect\": \"Allow\",\n  \"Action\": [\n    \"kms:Decrypt\",\n    \"kms:GenerateDataKey\",\n    \"kms:DescribeKey\"\n  ],\n  \"Resource\": \"arn:aws:kms:us-east-1:123456789012:key/11112222-3333-4444-5555-666677778888\"\n}",
+        "language": "json"
+      },
+      {
+        "stepNumber": 4,
+        "title": "Check Cross-Account Object Ownership & Public Access Blocks",
+        "details": "For cross-account writes or static websites, inspect PublicAccessBlock and ObjectOwnership settings. Setting ObjectOwnership to BucketOwnerEnforced removes ACL-related cross-account lockouts so bucket policies control access cleanly.",
+        "commandOrSnippet": "aws s3api get-public-access-block --bucket my-app-bucket\naws s3api put-bucket-ownership-controls \\\n  --bucket my-app-bucket \\\n  --ownership-controls 'Rules=[{ObjectOwnership=BucketOwnerEnforced}]'",
+        "language": "bash"
+      }
+    ],
+    "preventionTips": [
+      "Enable S3 Object Ownership (BucketOwnerEnforced) on new buckets to eliminate ACL conflicts in cross-account workflows.",
+      "Document explicit Deny statements (like aws:SecureTransport: false) and always use HTTPS endpoints from SDKs.",
+      "Keep IAM Access Analyzer active to validate least-privilege bucket policies before deploying to production."
+    ],
+    "faqs": [
+      {
+        "question": "Why does s3:GetObject return 403 AccessDenied instead of 404 NoSuchKey for a missing file?",
+        "answer": "If the IAM principal lacks s3:ListBucket permission on the bucket, S3 intentionally returns 403 AccessDenied for non-existent keys to prevent unauthorized users from probing whether objects exist."
+      },
+      {
+        "question": "Why can I read some objects in a bucket but get AccessDenied on others?",
+        "answer": "Individual objects may have been uploaded from another AWS account without bucket-owner-full-control, encrypted with a restricted KMS key, or protected by a prefix-scoped Deny condition."
+      }
+    ],
+    "relatedSlugs": [
+      "s3-signature-does-not-match",
+      "s3-cors-policy-blocked",
+      "iam-unauthorized-operation"
+    ],
+    "lastUpdated": "2026-12-19"
+  },
+  {
+    "slug": "lambda-task-timed-out",
+    "platform": "aws",
+    "errorCode": "Task timed out",
+    "title": "AWS Lambda Task Timed Out After X Seconds",
+    "metaTitle": "Fix AWS Lambda Task Timed Out Error (2026 Guide)",
+    "metaDescription": "Fix AWS Lambda 'Task timed out after X seconds' errors caused by VPC NAT gaps, cold starts, unclosed connections, or tight timeout limits.",
+    "severity": "High",
+    "affectedVersions": [
+      "AWS Lambda (Node.js / Python / Java / Go)",
+      "Amazon VPC Private Subnets",
+      "Amazon CloudWatch Logs"
+    ],
+    "rawErrorSignature": "2026-12-19T08:14:22.491Z\t9a1b2c3d-4e5f-6789-abcd-ef0123456789\tTask timed out after 3.00 seconds\nREPORT RequestId: 9a1b2c3d-4e5f-6789-abcd-ef0123456789\tDuration: 3003.42 ms\tBilled Duration: 3000 ms\tMemory Size: 128 MB\tMax Memory Used: 92 MB\tStatus: timeout",
+    "rootCause": "The Lambda execution environment stopped the invocation when wall-clock runtime reached the configured timeout (default is only 3 seconds, maximum is 900 seconds). Common triggers include placing a Lambda in a VPC private subnet without a NAT Gateway or VPC Endpoint, dangling database sockets keeping the event loop open, under-provisioned memory limiting vCPU speed, or slow downstream APIs.",
+    "quickFixSummary": "Increase timeout and memory appropriately for the workload, add VPC Endpoints or a NAT Gateway if the function hangs calling AWS/internet APIs from a VPC, and enforce explicit socket/HTTP timeouts inside your handler.",
+    "fixSteps": [
+      {
+        "stepNumber": 1,
+        "title": "Check Duration vs Memory and Raise Baseline Limits",
+        "details": "Lambda allocates CPU linearly with memory (1,769 MB equals 1 full vCPU). Default 128 MB / 3s timeouts often starve TLS handshakes, ORM initialization, and SDK parsing.",
+        "commandOrSnippet": "aws lambda update-function-configuration \\\n  --function-name orders-processor \\\n  --timeout 30 \\\n  --memory-size 512",
+        "language": "bash"
+      },
+      {
+        "stepNumber": 2,
+        "title": "Verify VPC Subnet Routing for Hung External Calls",
+        "details": "If your Lambda is attached to a VPC and times out on every outbound HTTPS or AWS SDK call (S3, DynamoDB, Secrets Manager), check that its private subnet routes 0.0.0.0/0 to a NAT Gateway or has matching Gateway/Interface VPC Endpoints.",
+        "commandOrSnippet": "aws lambda get-function-configuration \\\n  --function-name orders-processor \\\n  --query 'VpcConfig'\n\naws ec2 describe-route-tables \\\n  --filters Name=association.subnet-id,Values=subnet-0abc12345def67890 \\\n  --query 'RouteTables[].Routes'",
+        "language": "bash"
+      },
+      {
+        "stepNumber": 3,
+        "title": "Set Explicit Client Timeouts and Log Remaining Time",
+        "details": "Fail fast before Lambda hard-kills the container so you can log exactly which downstream dependency stalled and prevent duplicate retries on partial writes.",
+        "commandOrSnippet": "export const handler = async (event, context) => {\n  const controller = new AbortController();\n  const budgetMs = Math.max(context.getRemainingTimeInMillis() - 1500, 1000);\n  const timer = setTimeout(() => controller.abort(), budgetMs);\n  try {\n    const res = await fetch('https://api.example.com/sync', { signal: controller.signal });\n    return { statusCode: res.status, body: await res.text() };\n  } finally {\n    clearTimeout(timer);\n  }\n};",
+        "language": "javascript"
+      },
+      {
+        "stepNumber": 4,
+        "title": "Fix Unclosed Connections in Node.js Handlers",
+        "details": "Reuse database/Redis clients outside the handler for warm invocations, or cleanly close ephemeral pools before returning. Unclosed sockets or pending timers cause Node.js callbacks to wait until timeout.",
+        "commandOrSnippet": "// Initialize SDK/DB pool outside the handler for reuse\nimport { Pool } from 'pg';\nconst pool = new Pool({ connectionString: process.env.DATABASE_URL, connectionTimeoutMillis: 3000, max: 2 });\n\nexport async function handler(event, context) {\n  context.callbackWaitsForEmptyEventLoop = false;\n  const { rows } = await pool.query('SELECT id FROM orders WHERE id = $1', [event.id]);\n  return rows[0] ?? null;\n}",
+        "language": "javascript"
+      }
+    ],
+    "preventionTips": [
+      "Do not attach Lambda to a VPC unless it genuinely needs private RDS/ElastiCache/internal network access.",
+      "Benchmark optimal memory/cost balance using AWS Lambda Power Tuning rather than leaving functions at 128 MB.",
+      "Set CloudWatch alarms on Duration approaching 80% of configured timeout and route async failures to a Dead Letter Queue (SQS)."
+    ],
+    "faqs": [
+      {
+        "question": "Why does my Lambda work outside a VPC but immediately time out once attached to private subnets?",
+        "answer": "Lambda functions inside a VPC never receive public IP addresses, so even in a public subnet they cannot reach the internet or AWS APIs without a NAT Gateway in a private subnet route table or dedicated VPC Endpoints."
+      },
+      {
+        "question": "Does API Gateway respect a Lambda timeout greater than 29 seconds?",
+        "answer": "No. API Gateway REST APIs hard-timeout at 29 seconds even if Lambda is configured for 900 seconds. Use async SQS/Step Functions decoupling for longer jobs."
+      }
+    ],
+    "relatedSlugs": [
+      "api-gateway-504-timeout",
+      "throttling-exception-rate-exceeded",
+      "alb-502-bad-gateway"
+    ],
+    "lastUpdated": "2026-12-19"
+  },
+  {
+    "slug": "alb-502-bad-gateway",
+    "platform": "aws",
+    "errorCode": "502 Bad Gateway",
+    "title": "AWS ALB 502 Bad Gateway (Target Failed Health Check)",
+    "metaTitle": "Fix AWS ALB 502 Bad Gateway Error (Target Health)",
+    "metaDescription": "Fix AWS Application Load Balancer 502 Bad Gateway errors by resolving keep-alive timeouts, malformed headers, TLS mismatches, and crashed targets.",
+    "severity": "Critical",
+    "affectedVersions": [
+      "AWS Application Load Balancer (ELBv2)",
+      "ECS / Fargate / EKS Ingress / EC2 Targets",
+      "ALB Lambda Targets"
+    ],
+    "rawErrorSignature": "HTTP/2 502\ncontent-type: text/html\nserver: awselb/2.0\n\n<html>\n<head><title>502 Bad Gateway</title></head>\n<body><center><h1>502 Bad Gateway</h1></center></body>\n</html>\n\n# ALB Access Log fields: elb_status_code=502 target_status_code=-",
+    "rootCause": "The ALB reached a registered target (or invoked a Lambda target), but received a malformed response, an empty reply, a premature TCP reset (RST), or a TLS handshake error. Classic causes are Node.js/Gunicorn keep-alive timeouts shorter than ALB's 60s idle timeout, oversized response headers (>16 KB), Lambda returning an invalid JSON schema, or protocol mismatch (HTTP sent to HTTPS target port).",
+    "quickFixSummary": "Enable ALB Access Logs and check target_status_code, set your backend HTTP keep-alive timeout strictly higher than ALB idle timeout (e.g., 65s vs 60s), and confirm target health and response header formatting.",
+    "fixSteps": [
+      {
+        "stepNumber": 1,
+        "title": "Inspect Target Group Health and CloudWatch 502 Metrics",
+        "details": "Determine whether targets are failing health checks or dropping active requests by checking TargetGroupHealth and distinguishing HTTPCode_ELB_502_Count from HTTPCode_Target_5XX_Count.",
+        "commandOrSnippet": "aws elbv2 describe-target-health \\\n  --target-group-arn arn:aws:elasticloadbalancing:us-east-1:123456789012:targetgroup/app-tg/0123456789abcdef\n\naws elbv2 describe-load-balancer-attributes \\\n  --load-balancer-arn arn:aws:elasticloadbalancing:us-east-1:123456789012:loadbalancer/app/prod-alb/abcdef0123456789",
+        "language": "bash"
+      },
+      {
+        "stepNumber": 2,
+        "title": "Raise Backend Keep-Alive Timeout Above ALB Idle Timeout",
+        "details": "ALB defaults to a 60-second idle timeout while Node.js defaults to 5 seconds and Gunicorn to 2 seconds. When the target closes an idle pooled socket right as ALB reuses it, ALB emits a sporadic 502.",
+        "commandOrSnippet": "// Node.js / Express fix (ALB idle timeout = 60s)\nconst server = app.listen(process.env.PORT || 3000);\nserver.keepAliveTimeout = 65000;\nserver.headersTimeout = 66000;\n\n# Gunicorn fix\ngunicorn app:wsgi --bind 0.0.0.0:8000 --keep-alive 65 --timeout 60",
+        "language": "javascript"
+      },
+      {
+        "stepNumber": 3,
+        "title": "Verify Target Group Protocol, Port, and Header Limits",
+        "details": "Confirm the Target Group protocol (HTTP vs HTTPS vs HTTP/2) matches what your container listens on. Also verify total response headers stay under ALB's limits (16 KB per header, 64 KB total).",
+        "commandOrSnippet": "# Test target directly from inside the VPC (bypassing ALB)\ncurl -i -v --max-time 5 http://10.0.2.45:3000/health\n# Check for malformed header names/values or unexpected TLS alert",
+        "language": "bash"
+      },
+      {
+        "stepNumber": 4,
+        "title": "Validate Response Schema for ALB Lambda Targets",
+        "details": "When an ALB targets a Lambda function directly, missing statusCode (integer), missing headers/body types, or exceeding the 1 MB payload limit immediately produces an ELB 502.",
+        "commandOrSnippet": "{\n  \"statusCode\": 200,\n  \"statusDescription\": \"200 OK\",\n  \"isBase64Encoded\": false,\n  \"headers\": {\n    \"Content-Type\": \"application/json\"\n  },\n  \"body\": \"{\\\"ok\\\":true}\"\n}",
+        "language": "json"
+      }
+    ],
+    "preventionTips": [
+      "Always configure app server keepAliveTimeout to ALB_idle_timeout + 5 seconds (and headersTimeout higher than keepAliveTimeout).",
+      "Enable ALB Access Logs to S3 so you can immediately read elb_status_code, target_status_code, and target_processing_time.",
+      "Configure deregistration delay (connection draining) and graceful SIGTERM handling in ECS/EKS before scaling down tasks."
+    ],
+    "faqs": [
+      {
+        "question": "What is the difference between HTTPCode_ELB_502_Count and HTTPCode_Target_5XX_Count?",
+        "answer": "HTTPCode_ELB_502_Count means the ALB itself generated the 502 because the target dropped the connection or sent malformed HTTP. HTTPCode_Target_5XX_Count means your application explicitly returned a 5xx HTTP response."
+      },
+      {
+        "question": "Why do ALB 502 errors happen intermittently under light load?",
+        "answer": "Intermittent 502s with target_status_code='-' are almost always caused by keep-alive race conditions (e.g., Node.js 5s keepAliveTimeout vs ALB 60s idle timeout) or containers being OOM-killed mid-request."
+      }
+    ],
+    "relatedSlugs": [
+      "api-gateway-504-timeout",
+      "lambda-task-timed-out",
+      "cloudformation-rollback-complete"
+    ],
+    "lastUpdated": "2026-12-19"
+  },
+  {
+    "slug": "no-credentials-error",
+    "platform": "aws",
+    "errorCode": "NoCredentialsError",
+    "title": "AWS NoCredentialsError: Unable to Locate Credentials",
+    "metaTitle": "Fix AWS NoCredentialsError: Unable to Locate Keys",
+    "metaDescription": "Fix AWS NoCredentialsError in Boto3, CLI, and Node SDK. Configure IAM roles, profiles, IMDSv2 hop limits, and environment variables safely.",
+    "severity": "High",
+    "affectedVersions": [
+      "AWS CLI v2",
+      "Python Boto3 / Botocore",
+      "AWS SDK for JavaScript v3",
+      "EC2 / ECS / EKS / Docker"
+    ],
+    "rawErrorSignature": "botocore.exceptions.NoCredentialsError: Unable to locate credentials\n\n# AWS CLI equivalent:\nUnable to locate credentials. You can configure credentials by running \"aws configure\".",
+    "rootCause": "The AWS SDK searched its default credential provider chain (environment variables, shared ~/.aws/credentials file, AWS_PROFILE, ECS container credentials endpoint, EKS IRSA/Pod Identity, and EC2 IMDS) and found no valid credentials. Frequent causes include unset AWS_PROFILE, running cron/systemd as root without HOME set, Docker containers lacking IAM mount/env forwarding, or IMDSv2 hop limit = 1 blocking containers on EC2.",
+    "quickFixSummary": "Verify active credentials via aws sts get-caller-identity, ensure AWS_PROFILE or IAM role bindings are available to the runtime user, and raise IMDSv2 HttpPutResponseHopLimit to 2 for containerized workloads on EC2.",
+    "fixSteps": [
+      {
+        "stepNumber": 1,
+        "title": "Inspect the Credential Resolution Environment",
+        "details": "Check whether AWS environment variables, profile names, or shared config files exist for the exact OS user running your application (especially under cron, sudo, or systemd).",
+        "commandOrSnippet": "env | grep -E '^AWS_'\naws configure list\naws sts get-caller-identity\nls -la ~/.aws/",
+        "language": "bash"
+      },
+      {
+        "stepNumber": 2,
+        "title": "Configure a Named Profile or AWS IAM Identity Center (SSO)",
+        "details": "Avoid hardcoding keys in code. For local development, use AWS SSO or a named CLI profile and pass it explicitly via AWS_PROFILE.",
+        "commandOrSnippet": "aws configure sso --profile dev\naws sso login --profile dev\nexport AWS_PROFILE=dev\naws sts get-caller-identity",
+        "language": "bash"
+      },
+      {
+        "stepNumber": 3,
+        "title": "Fix Docker Containers Failing to Reach EC2 IMDSv2",
+        "details": "EC2 instances using IMDSv2 default to HttpPutResponseHopLimit=1, which causes the metadata packet to drop inside Docker bridge networks. Raise the hop limit to 2.",
+        "commandOrSnippet": "aws ec2 modify-instance-metadata-options \\\n  --instance-id i-0123456789abcdef0 \\\n  --http-tokens required \\\n  --http-put-response-hop-limit 2",
+        "language": "bash"
+      },
+      {
+        "stepNumber": 4,
+        "title": "Pass Credentials Explicitly via IAM Task Role in ECS/EKS or Compose",
+        "details": "In production, assign an IAM Task Role (ECS) or Pod Identity/IRSA (EKS) instead of static keys. For local Docker Compose, mount ~/.aws read-only with AWS_SDK_LOAD_CONFIG=1.",
+        "commandOrSnippet": "services:\n  api:\n    image: my-api:latest\n    environment:\n      - AWS_REGION=us-east-1\n      - AWS_PROFILE=dev\n      - AWS_SDK_LOAD_CONFIG=1\n    volumes:\n      - ~/.aws:/root/.aws:ro",
+        "language": "yaml"
+      }
+    ],
+    "preventionTips": [
+      "Use IAM roles (EC2 Instance Profile, ECS Task Role, EKS Pod Identity) in production and AWS IAM Identity Center (SSO) locally.",
+      "Never commit AWS_ACCESS_KEY_ID or AWS_SECRET_ACCESS_KEY to Git repositories or container images.",
+      "Test background jobs (cron/systemd/CI runners) using the exact runtime user and environment before enabling schedules."
+    ],
+    "faqs": [
+      {
+        "question": "Why does aws s3 ls work in my terminal but Boto3 throws NoCredentialsError in cron?",
+        "answer": "Cron runs with a minimal environment and often without HOME or AWS_PROFILE set, so Botocore cannot find your ~/.aws/credentials file or SSO cache. Set explicit environment variables or attach an IAM role to the host."
+      },
+      {
+        "question": "Why did containers suddenly start failing with NoCredentialsError after enabling IMDSv2?",
+        "answer": "Docker bridge networking adds an extra IP hop. If HttpPutResponseHopLimit is still 1, IMDSv2 rejects metadata token requests from inside containers until raised to 2."
+      }
+    ],
+    "relatedSlugs": [
+      "s3-signature-does-not-match",
+      "s3-access-denied-403",
+      "iam-unauthorized-operation"
+    ],
+    "lastUpdated": "2026-12-19"
+  },
+  {
+    "slug": "throttling-exception-rate-exceeded",
+    "platform": "aws",
+    "errorCode": "ThrottlingException",
+    "title": "AWS ThrottlingException: Rate Exceeded",
+    "metaTitle": "Fix AWS ThrottlingException: Rate Exceeded (2026)",
+    "metaDescription": "Fix AWS ThrottlingException (Rate exceeded) with exponential backoff, jitter, AWS SDK adaptive retries, caching, and Service Quotas increases.",
+    "severity": "High",
+    "affectedVersions": [
+      "AWS API / STS / IAM / SSM / Bedrock / CloudWatch",
+      "AWS SDK v2 / v3 & Boto3",
+      "AWS CLI v2"
+    ],
+    "rawErrorSignature": "An error occurred (ThrottlingException) when calling the GetParameters operation (reached max retries: 4): Rate exceeded\n\n# JSON / HTTP 400 or 429 response:\n{\"__type\":\"ThrottlingException\",\"message\":\"Rate exceeded\"}",
+    "rootCause": "Your application or CI/CD pipeline exceeded the per-account, per-Region API request rate or burst quota for an AWS service (commonly SSM Parameter Store, Secrets Manager, CloudFormation, EC2 Describe*, STS, or Bedrock). Tight retry loops without jitter amplify throttling cascades across parallel workers.",
+    "quickFixSummary": "Enable AWS SDK adaptive retry mode with exponential backoff and jitter, cache read-heavy config responses (like SSM/Secrets Manager) in memory, and request a quota increase via AWS Service Quotas if sustained volume is legitimate.",
+    "fixSteps": [
+      {
+        "stepNumber": 1,
+        "title": "Switch AWS SDK / Boto3 to Adaptive Retry Mode",
+        "details": "Legacy retry mode uses minimal backoff and no client-side rate limiting. Adaptive mode dynamically slows outgoing requests using a token bucket when ThrottlingException responses occur.",
+        "commandOrSnippet": "# Python Boto3\nimport boto3\nfrom botocore.config import Config\n\nconfig = Config(\n    retries={\"max_attempts\": 10, \"mode\": \"adaptive\"}\n)\nssm = boto3.client(\"ssm\", config=config)",
+        "language": "text"
+      },
+      {
+        "stepNumber": 2,
+        "title": "Configure Adaptive Retries via Environment Variables (CLI & SDK v3)",
+        "details": "For Node.js SDK v3, Go SDK v2, and AWS CLI v2, set retry mode globally without rewriting every client constructor.",
+        "commandOrSnippet": "export AWS_RETRY_MODE=adaptive\nexport AWS_MAX_ATTEMPTS=8",
+        "language": "bash"
+      },
+      {
+        "stepNumber": 3,
+        "title": "Cache Static Reads & Batch API Calls",
+        "details": "Eliminate redundant per-request calls to SSM Parameter Store, Secrets Manager, or EC2 DescribeInstances by caching outside the Lambda handler or using batch endpoints (e.g., GetParameters up to 10 keys at once).",
+        "commandOrSnippet": "// Cache SSM/Secrets outside handler for 5 minutes\nlet cachedSecret = null;\nlet cacheExpiresAt = 0;\n\nexport async function getApiKey(fetchSecret) {\n  if (cachedSecret && Date.now() < cacheExpiresAt) return cachedSecret;\n  cachedSecret = await fetchSecret();\n  cacheExpiresAt = Date.now() + 5 * 60 * 1000;\n  return cachedSecret;\n}",
+        "language": "javascript"
+      },
+      {
+        "stepNumber": 4,
+        "title": "Request a Quota Increase in AWS Service Quotas",
+        "details": "If steady legitimate traffic exceeds default regional throughput (e.g., SSM default 40 TPS), enable Higher Throughput mode or submit an increase via Service Quotas.",
+        "commandOrSnippet": "aws service-quotas list-service-quotas \\\n  --service-code ssm \\\n  --query \"Quotas[?contains(QuotaName, 'Parameter')].{Code:QuotaCode,Name:QuotaName,Value:Value}\"",
+        "language": "bash"
+      }
+    ],
+    "preventionTips": [
+      "Always pair exponential backoff with randomized full jitter so concurrent containers do not retry in lockstep.",
+      "Replace polling loops (calling Describe* every second) with EventBridge notifications or SDK waiters.",
+      "Set CloudTrail/CloudWatch monitoring to identify noisy IAM roles driving unexpected API spikes."
+    ],
+    "faqs": [
+      {
+        "question": "Are AWS API throttles global or per-Region?",
+        "answer": "Most service quotas (EC2, SSM, Lambda, DynamoDB, Bedrock) are per-account and per-Region, whereas IAM, Route 53, and CloudFront quotas are account-wide global limits."
+      },
+      {
+        "question": "Why does ThrottlingException often return HTTP 400 instead of 429?",
+        "answer": "Legacy AWS Query/JSON 1.1 services (like STS, IAM, EC2, and CloudFormation) return HTTP 400 with error code Throttling/ThrottlingException, while newer REST APIs typically return HTTP 429."
+      }
+    ],
+    "relatedSlugs": [
+      "dynamodb-provisioned-throughput-exceeded",
+      "lambda-task-timed-out",
+      "api-gateway-504-timeout"
+    ],
+    "lastUpdated": "2026-12-19"
+  },
+  {
+    "slug": "cloudformation-rollback-complete",
+    "platform": "aws",
+    "errorCode": "ROLLBACK_COMPLETE",
+    "title": "AWS CloudFormation ROLLBACK_COMPLETE / UPDATE_ROLLBACK_FAILED",
+    "metaTitle": "Fix CloudFormation ROLLBACK_COMPLETE Error (2026)",
+    "metaDescription": "Fix AWS CloudFormation ROLLBACK_COMPLETE and UPDATE_ROLLBACK_FAILED stacks. Inspect root failure events, skip drifted resources, and redeploy.",
+    "severity": "High",
+    "affectedVersions": [
+      "AWS CloudFormation",
+      "AWS CDK / AWS SAM CLI",
+      "Terraform / CloudControl Stack Deployments"
+    ],
+    "rawErrorSignature": "An error occurred (ValidationError) when calling the UpdateStack operation: Stack:arn:aws:cloudformation:us-east-1:123456789012:stack/prod-api/... is in ROLLBACK_COMPLETE state and can not be updated.\n\n# Or stuck rollback:\nUPDATE_ROLLBACK_FAILED: The following resource(s) failed to update: [AppBucket, ServiceRole].",
+    "rootCause": "When an initial stack creation fails, CloudFormation automatically deletes newly created resources and places the stack in the terminal ROLLBACK_COMPLETE state, which cannot be updated—only deleted and recreated. When a stack update fails and rolling back also fails (often due to out-of-band manual edits or deleted IAM roles), it freezes in UPDATE_ROLLBACK_FAILED.",
+    "quickFixSummary": "Query stack events to find the FIRST CREATE_FAILED or UPDATE_FAILED message. Delete ROLLBACK_COMPLETE stacks before redeploying, or run continue-update-rollback (with --resources-to-skip if needed) for UPDATE_ROLLBACK_FAILED.",
+    "fixSteps": [
+      {
+        "stepNumber": 1,
+        "title": "Find the Root Cause Failure Event (Not Cascading Cancels)",
+        "details": "Ignore generic 'Resource creation cancelled' messages. Filter describe-stack-events for the earliest FAILED status to see the exact IAM error, quota hit, or duplicate resource name.",
+        "commandOrSnippet": "aws cloudformation describe-stack-events \\\n  --stack-name prod-api \\\n  --query \"StackEvents[?contains(ResourceStatus, 'FAILED')].[Timestamp,LogicalResourceId,ResourceStatusReason]\" \\\n  --output table",
+        "language": "bash"
+      },
+      {
+        "stepNumber": 2,
+        "title": "Delete a ROLLBACK_COMPLETE Stack Before Redeploying",
+        "details": "A stack that failed initial creation (ROLLBACK_COMPLETE) cannot accept UpdateStack. Fix the template issue, delete the failed stack, wait for deletion, and redeploy.",
+        "commandOrSnippet": "aws cloudformation delete-stack --stack-name prod-api\naws cloudformation wait stack-delete-complete --stack-name prod-api\n# Then re-run aws cloudformation deploy / cdk deploy / sam deploy",
+        "language": "bash"
+      },
+      {
+        "stepNumber": 3,
+        "title": "Unstick UPDATE_ROLLBACK_FAILED with continue-update-rollback",
+        "details": "If a stack is stuck in UPDATE_ROLLBACK_FAILED because a resource was manually modified, deleted, or locked (e.g., non-empty S3 bucket), resume rollback and skip only the blocked logical IDs after reconciling them manually.",
+        "commandOrSnippet": "aws cloudformation continue-update-rollback \\\n  --stack-name prod-api \\\n  --resources-to-skip StuckSecurityGroup OrphanedRole",
+        "language": "bash"
+      },
+      {
+        "stepNumber": 4,
+        "title": "Enable Rollback Inspection Flag During Debugging",
+        "details": "When iterating on complex CDK/SAM stacks in staging, disable automatic rollback temporarily so failed resources stay alive for SSH/log inspection instead of being deleted.",
+        "commandOrSnippet": "# AWS CLI\naws cloudformation create-stack --stack-name staging-api --template-body file://template.yaml --on-failure DO_NOTHING\n\n# AWS CDK\ncdk deploy --no-rollback",
+        "language": "bash"
+      }
+    ],
+    "preventionTips": [
+      "Always preview infrastructure changes using CloudFormation Change Sets (or cdk diff) before deploying to production.",
+      "Avoid modifying CloudFormation-managed resources manually in the AWS Console to prevent rollback drift.",
+      "Run cfn-lint or template validation in CI before invoking deploy jobs."
+    ],
+    "faqs": [
+      {
+        "question": "Will deleting a ROLLBACK_COMPLETE stack delete existing production data?",
+        "answer": "If the stack failed during initial creation, no pre-existing production resources were adopted, and any resource with DeletionPolicy: Retain (like databases/buckets) will remain intact."
+      },
+      {
+        "question": "Is --resources-to-skip safe to use on UPDATE_ROLLBACK_FAILED?",
+        "answer": "Use it only as a recovery step for specific stuck logical IDs, then immediately run drift detection and restore template parity so the stack state matches actual AWS resources."
+      }
+    ],
+    "relatedSlugs": [
+      "iam-unauthorized-operation",
+      "throttling-exception-rate-exceeded",
+      "alb-502-bad-gateway"
+    ],
+    "lastUpdated": "2026-12-19"
+  },
+  {
+    "slug": "iam-unauthorized-operation",
+    "platform": "aws",
+    "errorCode": "UnauthorizedOperation",
+    "title": "AWS EC2/IAM UnauthorizedOperation Error",
+    "metaTitle": "Fix AWS EC2/IAM UnauthorizedOperation Error (2026)",
+    "metaDescription": "Decode AWS EncodedAuthorizationMessage errors and fix EC2/IAM UnauthorizedOperation failures caused by missing policies, SCPs, or boundaries.",
+    "severity": "High",
+    "affectedVersions": [
+      "AWS EC2 API & CLI v2",
+      "AWS IAM / Organizations SCPs",
+      "Permission Boundaries & VPC Endpoints"
+    ],
+    "rawErrorSignature": "An error occurred (UnauthorizedOperation) when calling the RunInstances operation: You are not authorized to perform this operation. User: arn:aws:sts::123456789012:assumed-role/DeployRole/session is not authorized to perform: ec2:RunInstances with an explicit deny. Encoded authorization failure message: xK92mQ...==",
+    "rootCause": "The caller's effective IAM permissions blocked the requested EC2 or IAM action due to either a missing Allow policy, an explicit Deny statement, an AWS Organizations Service Control Policy (SCP), a Permissions Boundary, or an IAM session policy restriction. EC2 intentionally encrypts the exact denial reason inside EncodedAuthorizationMessage to prevent leaking policy details.",
+    "quickFixSummary": "Decode the EncodedAuthorizationMessage using aws sts decode-authorization-message to identify the exact missing action, resource ARN, and policy layer causing the deny, then update the corresponding IAM policy or SCP.",
+    "fixSteps": [
+      {
+        "stepNumber": 1,
+        "title": "Decode the Encoded Authorization Failure Message",
+        "details": "AWS returns an encrypted blob detailing the exact principal, action, resource, condition context, and whether the deny was implicit or explicit (e.g., SCP vs Identity Policy). Decode it immediately.",
+        "commandOrSnippet": "aws sts decode-authorization-message \\\n  --encoded-message \"xK92mQ...==\" \\\n  --query DecodedMessage --output text | jq .",
+        "language": "bash"
+      },
+      {
+        "stepNumber": 2,
+        "title": "Check Missing Companion Permissions (e.g., iam:PassRole)",
+        "details": "Operations like ec2:RunInstances or lambda:CreateFunction require secondary permissions such as iam:PassRole, ec2:CreateTags (when tagging on create), and kms:CreateGrant for encrypted EBS volumes.",
+        "commandOrSnippet": "{\n  \"Version\": \"2012-10-17\",\n  \"Statement\": [\n    {\n      \"Effect\": \"Allow\",\n      \"Action\": \"iam:PassRole\",\n      \"Resource\": \"arn:aws:iam::123456789012:role/EC2AppRole\",\n      \"Condition\": {\n        \"StringEquals\": {\n          \"iam:PassedToService\": \"ec2.amazonaws.com\"\n        }\n      }\n    }\n  ]\n}",
+        "language": "json"
+      },
+      {
+        "stepNumber": 3,
+        "title": "Audit Permissions Boundaries and Organization SCPs",
+        "details": "Even AdministratorAccess cannot override an explicit Deny in an Organizations SCP or a missing Allow in an attached IAM Permissions Boundary. Check the role summary directly.",
+        "commandOrSnippet": "aws iam get-role --role-name DeployRole --query 'Role.PermissionsBoundary'\naws organizations list-policies-for-target \\\n  --target-id 123456789012 \\\n  --filter SERVICE_CONTROL_POLICY",
+        "language": "bash"
+      },
+      {
+        "stepNumber": 4,
+        "title": "Verify AWS_REGION and Condition Keys",
+        "details": "Region-restriction SCPs or aws:RequestedRegion conditions frequently block calls executed against the wrong default region. Verify the active region matches allowed regions.",
+        "commandOrSnippet": "aws configure get region\naws sts get-caller-identity\n# Override temporarily to confirm:\naws ec2 describe-instances --region us-east-1",
+        "language": "bash"
+      }
+    ],
+    "preventionTips": [
+      "Grant sts:DecodeAuthorizationMessage to DevOps troubleshooting roles so teams can self-diagnose denials in seconds.",
+      "Always include ec2:CreateTags alongside RunInstances when templates or Terraform apply default tags at launch.",
+      "Maintain explicit documentation of account-level SCP restrictions (such as denied regions or mandatory IMDSv2)."
+    ],
+    "faqs": [
+      {
+        "question": "Why did I get UnauthorizedOperation even though my role has AdministratorAccess?",
+        "answer": "AdministratorAccess only grants identity-level Allow statements. It is still blocked by AWS Organizations SCPs, IAM Permissions Boundaries, session policies, VPC endpoint policies, or explicit Deny statements."
+      },
+      {
+        "question": "Can I decode an EncodedAuthorizationMessage without sts:DecodeAuthorizationMessage permission?",
+        "answer": "No. You must run the decode command as an IAM principal (often an admin or security role) that holds sts:DecodeAuthorizationMessage permission."
+      }
+    ],
+    "relatedSlugs": [
+      "s3-access-denied-403",
+      "no-credentials-error",
+      "cloudformation-rollback-complete"
+    ],
+    "lastUpdated": "2026-12-19"
+  },
+  {
+    "slug": "s3-cors-policy-blocked",
+    "platform": "aws",
+    "errorCode": "CORS policy blocked",
+    "title": "AWS S3 Request Blocked by CORS Policy",
+    "metaTitle": "Fix AWS S3 CORS Policy Blocked Error (2026 Guide)",
+    "metaDescription": "Fix browser CORS errors on AWS S3 uploads and downloads. Configure Bucket CORS JSON rules, AllowedOrigins, ETag headers, and CloudFront cache.",
+    "severity": "Medium",
+    "affectedVersions": [
+      "Amazon S3 Bucket CORS Configuration",
+      "Amazon CloudFront + S3 Origins",
+      "Browser Fetch / XHR & Presigned URLs"
+    ],
+    "rawErrorSignature": "Access to fetch at 'https://my-bucket.s3.us-east-1.amazonaws.com/uploads/file.png' from origin 'https://app.example.com' has been blocked by CORS policy: Response to preflight request doesn't pass access control check: No 'Access-Control-Allow-Origin' header is present on the requested resource.",
+    "rootCause": "Browsers enforce Cross-Origin Resource Sharing (CORS) when JavaScript fetches or uploads directly to S3 (including presigned PUT URLs). S3 ships with no CORS rules enabled by default, or fails to return Access-Control-Allow-Origin when the Origin protocol/domain differs, required HTTP methods (PUT/POST) or headers are missing, or CloudFront strips the Origin header from cache keys.",
+    "quickFixSummary": "Attach an explicit S3 CORS configuration JSON allowing your exact origin(s), HTTP methods, and headers (plus ExposeHeaders: ETag for multipart uploads), and ensure CloudFront forwards the Origin header if fronting S3.",
+    "fixSteps": [
+      {
+        "stepNumber": 1,
+        "title": "Apply a Strict Bucket CORS Configuration JSON",
+        "details": "Save the following JSON as cors.json (replace AllowedOrigins with your real domains) and apply it to the bucket. Omit trailing slashes on origins—browsers send 'https://app.example.com', never 'https://app.example.com/'.",
+        "commandOrSnippet": "[\n  {\n    \"AllowedOrigins\": [\n      \"https://app.example.com\",\n      \"http://localhost:3000\"\n    ],\n    \"AllowedMethods\": [\"GET\", \"HEAD\", \"PUT\", \"POST\"],\n    \"AllowedHeaders\": [\"*\"],\n    \"ExposeHeaders\": [\"ETag\", \"x-amz-request-id\"],\n    \"MaxAgeSeconds\": 3600\n  }\n]",
+        "language": "json"
+      },
+      {
+        "stepNumber": 2,
+        "title": "Upload CORS Rules via AWS CLI and Verify",
+        "details": "Apply cors.json to the target bucket and read it back to confirm there are no syntax or whitespace errors.",
+        "commandOrSnippet": "aws s3api put-bucket-cors --bucket my-app-bucket --cors-configuration file://cors.json\naws s3api get-bucket-cors --bucket my-app-bucket",
+        "language": "bash"
+      },
+      {
+        "stepNumber": 3,
+        "title": "Test the OPTIONS Preflight Request Directly with curl",
+        "details": "Simulate the browser preflight request from your terminal to verify S3 returns HTTP 200 and Access-Control-Allow-Origin before debugging frontend code.",
+        "commandOrSnippet": "curl -i -X OPTIONS \"https://my-app-bucket.s3.us-east-1.amazonaws.com/test.png\" \\\n  -H \"Origin: https://app.example.com\" \\\n  -H \"Access-Control-Request-Method: PUT\" \\\n  -H \"Access-Control-Request-Headers: content-type\"",
+        "language": "bash"
+      },
+      {
+        "stepNumber": 4,
+        "title": "Fix CloudFront Caching Responses Without CORS Headers",
+        "details": "If you serve S3 via CloudFront, attach the managed Origin Request Policy 'CORS-S3Origin' and Response Headers Policy 'SimpleCORS' (or custom policy) so CloudFront forwards Origin and caches variants per origin.",
+        "commandOrSnippet": "# Managed CloudFront policy names to attach on the Behavior:\n# Origin request policy: CORS-S3Origin (id: 88a5eaf4-2fd4-4709-b370-b4c650ea3fcf)\n# Cache policy: CachingOptimized (or include Origin in cache key)",
+        "language": "text"
+      }
+    ],
+    "preventionTips": [
+      "Always use the regional S3 endpoint (bucket.s3.<region>.amazonaws.com) for presigned uploads to avoid 307 redirects that break CORS preflights.",
+      "Expose the ETag header whenever browser clients perform multipart S3 uploads.",
+      "Restrict AllowedOrigins to explicit production domains rather than '*' on buckets handling authenticated or credentialed requests."
+    ],
+    "faqs": [
+      {
+        "question": "Why does a presigned S3 URL work in curl/Postman but fail with CORS in Chrome?",
+        "answer": "curl and Postman do not enforce browser Same-Origin/CORS checks. Chrome sends an OPTIONS preflight whenever custom headers or PUT methods are used, and blocks the response if S3 omits Access-Control-Allow-Origin."
+      },
+      {
+        "question": "Why does uploading to a brand-new S3 bucket throw a CORS error right after creation?",
+        "answer": "New S3 buckets use the global DNS endpoint briefly and can return HTTP 307 Temporary Redirect while DNS propagates across regions. Specify the explicit region on your S3Client to prevent redirect-induced CORS failures."
+      }
+    ],
+    "relatedSlugs": [
+      "s3-access-denied-403",
+      "s3-signature-does-not-match"
+    ],
+    "lastUpdated": "2026-12-19"
   }
 ]

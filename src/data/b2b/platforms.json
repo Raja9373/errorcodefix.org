@@ -94,7 +94,7 @@
     "name": "Cloudflare",
     "category": "Cloud & Payment Gateways",
     "description": "Diagnose Cloudflare Error 520, 521 web server down, 522 connection timed out, 524 origin timeout, and SSL 525/526 handshake errors.",
-    "active": false,
+    "active": true,
     "icon": "cloudflare",
     "badge": "DNS, CDN & WAF",
     "docsUrl": "https://developers.cloudflare.com/"
