@@ -1,0 +1,342 @@
+[
+  {
+    "slug": "permission-denied-docker-sock",
+    "platform": "docker",
+    "errorCode": "permission denied: docker.sock",
+    "title": "Docker Error: Got Permission Denied While Trying to Connect to docker.sock",
+    "metaTitle": "Fix Docker Permission Denied on docker.sock (2026)",
+    "metaDescription": "Fix Docker 'permission denied' on /var/run/docker.sock by adding your user to the docker group, refreshing sessions, or switching to rootless mode.",
+    "severity": "High",
+    "affectedVersions": [
+      "Docker Engine (Linux Ubuntu/Debian/RHEL)",
+      "Docker Compose v2",
+      "CI/CD Runners & Jenkins Agents"
+    ],
+    "rawErrorSignature": "Got permission denied while trying to connect to the Docker daemon socket at unix:///var/run/docker.sock: Get \"http://%2Fvar%2Frun%2Fdocker.sock/v1.45/containers/json\": dial unix /var/run/docker.sock: connect: permission denied",
+    "rootCause": "The Unix socket `/var/run/docker.sock` is owned by `root:docker` with mode `0660`, and your current Linux user (or CI runner user like `jenkins`/`gitlab-runner`) is not yet a member of the `docker` group—or your active shell session hasn't refreshed its group memberships after being added.",
+    "quickFixSummary": "Add your user to the `docker` group (`sudo usermod -aG docker $USER`), apply the group immediately with `newgrp docker` (or log out and back in), and verify `docker.sock` permissions are `root:docker 660`.",
+    "fixSteps": [
+      {
+        "stepNumber": 1,
+        "title": "Inspect Socket Ownership and Current Group Memberships",
+        "details": "Confirm whether the `docker` group exists, who owns `/var/run/docker.sock`, and which groups your current shell session recognizes.",
+        "commandOrSnippet": "ls -la /var/run/docker.sock\nid\ngrep '^docker:' /etc/group || echo 'docker group missing'",
+        "language": "bash"
+      },
+      {
+        "stepNumber": 2,
+        "title": "Add Your User to the docker Group & Refresh Session",
+        "details": "Create the `docker` group if missing, append your user (`-aG` prevents removing existing groups!), and refresh your shell session cleanly with `newgrp docker` or a fresh SSH login.",
+        "commandOrSnippet": "sudo groupadd docker 2>/dev/null || true\nsudo usermod -aG docker \"$USER\"\nnewgrp docker\ndocker ps",
+        "language": "bash"
+      },
+      {
+        "stepNumber": 3,
+        "title": "Fix Docker Socket Permission Issues Inside CI/CD or Containers",
+        "details": "If a container mounts `/var/run/docker.sock` or a Jenkins/GitLab runner still gets permission denied after `usermod`, restart the runner service so it inherits the new group—never leave `chmod 777` on the socket permanently.",
+        "commandOrSnippet": "# Example: restart systemd CI runner after adding runner user to docker group\nsudo usermod -aG docker gitlab-runner\nsudo systemctl restart gitlab-runner\n\n# Safer socket ownership reset if previously altered:\nsudo chown root:docker /var/run/docker.sock\nsudo chmod 660 /var/run/docker.sock",
+        "language": "bash"
+      },
+      {
+        "stepNumber": 4,
+        "title": "Consider Rootless Docker for Multi-Tenant or High-Security Hosts",
+        "details": "Membership in the `docker` group grants root-equivalent privileges on the host. On shared developer/build machines, install Docker Rootless mode so containers run strictly as an unprivileged user.",
+        "commandOrSnippet": "# Run official Docker rootless setup as your non-root user\ndockerd-rootless-setuptool.sh install\nexport DOCKER_HOST=unix://$XDG_RUNTIME_DIR/docker.sock",
+        "language": "bash"
+      }
+    ],
+    "preventionTips": [
+      "Always use `usermod -aG docker` (with `-a`) so you don't accidentally strip sudo or other groups from your user.",
+      "Never fix socket errors with `sudo chmod 666` or `777 /var/run/docker.sock`—it exposes root host control to every local process.",
+      "Use Rootless Docker or Podman on multi-user workstations where full root-equivalent access is undesirable."
+    ],
+    "faqs": [
+      {
+        "question": "Why does Docker still say permission denied right after I ran sudo usermod -aG docker $USER?",
+        "answer": "Linux only loads updated group memberships on new login sessions. Run `newgrp docker` in your current shell or log out and back into SSH."
+      },
+      {
+        "question": "Should I run docker compose with sudo instead?",
+        "answer": "No—running Compose with sudo creates root-owned bind-mount files in your project folder and breaks non-root tools. Fix group membership or use Rootless Docker instead."
+      }
+    ],
+    "relatedSlugs": [
+      "image-pull-access-denied",
+      "no-space-left-on-device",
+      "port-already-allocated"
+    ],
+    "lastUpdated": "2026-12-19"
+  },
+  {
+    "slug": "port-already-allocated",
+    "platform": "docker",
+    "errorCode": "address already in use",
+    "title": "Docker Error: Bind for 0.0.0.0: Port Is Already Allocated",
+    "metaTitle": "Fix Docker Bind Port Already Allocated Error",
+    "metaDescription": "Fix Docker 'Bind for 0.0.0.0: port is already allocated' by locating conflicting PIDs or containers, freeing ports, and remapping Compose bindings.",
+    "severity": "Medium",
+    "affectedVersions": [
+      "Docker Engine & Docker Desktop",
+      "Docker Compose v2",
+      "Linux / macOS / WSL2"
+    ],
+    "rawErrorSignature": "Error response from daemon: driver failed programming external connectivity on endpoint api-1: Bind for 0.0.0.0:5432 failed: port is already allocated\n\n# Or:\nlisten tcp4 0.0.0.0:8080: bind: address already in use",
+    "rootCause": "Another running Docker container, a local host service (such as system PostgreSQL, Redis, Nginx, or a lingering Node/Vite dev server), or a crashed orphan `docker-proxy` process is already bound to the exact host port specified in `-p HOST:CONTAINER` or `compose.yaml`.",
+    "quickFixSummary": "Identify what owns the port using `docker ps` and `ss -tulpn` (or `lsof -i :PORT`), stop the conflicting container or host service—or remap only the LEFT (host) side of the port binding (e.g., `5433:5432`).",
+    "fixSteps": [
+      {
+        "stepNumber": 1,
+        "title": "Check Running Docker Containers Publishing That Port",
+        "details": "Search all active containers (including other Compose projects) to see if an old container is holding the port.",
+        "commandOrSnippet": "docker ps --format \"table {{.ID}}\\t{{.Names}}\\t{{.Status}}\\t{{.Ports}}\" | grep -E 'NAMES|:5432|:8080|:3000'\n# Stop the conflicting container:\ndocker stop <container_name_or_id>",
+        "language": "bash"
+      },
+      {
+        "stepNumber": 2,
+        "title": "Find Non-Docker Host Processes Holding the Port",
+        "details": "If no container appears in `docker ps`, a native host daemon (like apt-installed Postgres or Redis) or stray dev server is using the port.",
+        "commandOrSnippet": "# Linux\nsudo ss -tulpn | grep ':5432'\n# macOS / Linux fallback\nsudo lsof -iTCP:5432 -sTCP:LISTEN -n -P\n# Stop native service if unwanted (example: Postgres)\nsudo systemctl stop postgresql",
+        "language": "bash"
+      },
+      {
+        "stepNumber": 3,
+        "title": "Remap Only the Host Port in Docker Compose (Cleanest Long-Term Fix)",
+        "details": "Changing `\"5432:5432\"` to `\"127.0.0.1:5433:5432\"` exposes Postgres on host port 5433 (localhost-only) while keeping container-to-container networking on internal port `5432` completely unchanged.",
+        "commandOrSnippet": "services:\n  db:\n    image: postgres:16\n    ports:\n      - \"127.0.0.1:5433:5432\"\n  api:\n    image: my-api:latest\n    environment:\n      DATABASE_URL: postgres://app:secret@db:5432/mydb",
+        "language": "yaml"
+      },
+      {
+        "stepNumber": 4,
+        "title": "Clean Up Orphan Containers or Stale docker-proxy Processes",
+        "details": "If Compose projects were renamed, shut down orphans cleanly and restart only if a ghost proxy survived a crash.",
+        "commandOrSnippet": "docker compose down --remove-orphans\n# On WSL2 / Docker Desktop ghost bindings, restart Docker Desktop or:\n# sudo systemctl restart docker",
+        "language": "bash"
+      }
+    ],
+    "preventionTips": [
+      "Omit `ports:` entirely on internal databases/Redis containers that only sibling Compose services need to access.",
+      "Bind development ports to `127.0.0.1:<host>:<container>` so databases aren't exposed to public Wi-Fi or conflicting LAN interfaces.",
+      "Use parameterizable host ports in `compose.yaml` (e.g., `${API_PORT:-8080}:8080`) for running parallel branches or projects."
+    ],
+    "faqs": [
+      {
+        "question": "If I change my Postgres mapping to 5433:5432, do sibling containers connect on 5433 or 5432?",
+        "answer": "Sibling containers on the same Docker network still connect to `db:5432`! Only tools running directly on your host machine use `localhost:5433`."
+      },
+      {
+        "question": "Why does port 3000 or 5432 say 'allocated' even though docker ps is empty?",
+        "answer": "A native OS service (PostgreSQL, Redis, Node, AirPlay on macOS port 5000) or a WSL2 forwarded process is holding the port outside Docker."
+      }
+    ],
+    "relatedSlugs": [
+      "permission-denied-docker-sock",
+      "oom-killed-exit-code-137",
+      "no-space-left-on-device"
+    ],
+    "lastUpdated": "2026-12-19"
+  },
+  {
+    "slug": "oom-killed-exit-code-137",
+    "platform": "docker",
+    "errorCode": "Exit Code 137 (OOMKilled)",
+    "title": "Docker Container OOMKilled (Exit Code 137)",
+    "metaTitle": "Fix Docker Container OOMKilled Exit Code 137",
+    "metaDescription": "Fix Docker Exit Code 137 (OOMKilled) by verifying memory limits with docker inspect, tuning JVM/Node heap caps, and fixing container memory leaks.",
+    "severity": "Critical",
+    "affectedVersions": [
+      "Docker Engine / Compose / Swarm",
+      "Kubernetes / ECS Containers",
+      "Node.js / Java JVM / Python Workers"
+    ],
+    "rawErrorSignature": "Container api-server exited with code 137\n\n# docker inspect State:\n\"OOMKilled\": true,\n\"ExitCode\": 137,\n\"Status\": \"exited\"",
+    "rootCause": "Exit code 137 equals `128 + 9` (`SIGKILL`). Most commonly, the Linux kernel Out-Of-Memory (OOM) killer forcibly terminated the container because its RAM usage exceeded either the container's cgroup memory limit (`--memory`) or total host/Docker Desktop VM memory. (Manual `docker kill` also exits with 137 but sets `OOMKilled: false`.)",
+    "quickFixSummary": "Verify `OOMKilled: true` with `docker inspect`, raise the container or Docker Desktop VM memory limit appropriately, cap runtime heaps (Node `--max-old-space-size`, Java `-XX:MaxRAMPercentage=75.0`) below the cgroup ceiling, and monitor live leaks via `docker stats`.",
+    "fixSteps": [
+      {
+        "stepNumber": 1,
+        "title": "Confirm True OOMKill vs External SIGKILL",
+        "details": "Inspect the container's `State.OOMKilled` flag and host kernel logs (`dmesg`) to prove whether memory exhaustion triggered the kill.",
+        "commandOrSnippet": "docker inspect <container_name> --format 'Status={{.State.Status}} ExitCode={{.State.ExitCode}} OOMKilled={{.State.OOMKilled}}'\nsudo dmesg -T | grep -iE 'killed process|out of memory' | tail -n 15",
+        "language": "bash"
+      },
+      {
+        "stepNumber": 2,
+        "title": "Measure Live Memory Growth with docker stats",
+        "details": "Watch memory climb under load to distinguish a legitimate undersized limit from an unbounded leak or spike during startup/builds.",
+        "commandOrSnippet": "docker stats --format \"table {{.Name}}\\t{{.CPUPerc}}\\t{{.MemUsage}}\\t{{.MemPerc}}\\t{{.PIDs}}\"",
+        "language": "bash"
+      },
+      {
+        "stepNumber": 3,
+        "title": "Set Realistic Container Limits & Cap App Runtime Heaps",
+        "details": "Set the application's heap limit to ~70–75% of the container limit so native buffers, GC overhead, and threads still fit safely without hitting the kernel wall.",
+        "commandOrSnippet": "services:\n  api:\n    image: my-api:latest\n    deploy:\n      resources:\n        limits:\n          memory: 1536M\n        reservations:\n          memory: 512M\n    environment:\n      # Node.js: cap V8 heap below 1536M container limit\n      NODE_OPTIONS: \"--max-old-space-size=1024\"\n      # Java JVM alternative:\n      # JAVA_TOOL_OPTIONS: \"-XX:MaxRAMPercentage=75.0\"",
+        "language": "yaml"
+      },
+      {
+        "stepNumber": 4,
+        "title": "Increase Docker Desktop VM Memory (macOS / Windows WSL2)",
+        "details": "On laptops, Docker Desktop defaults to 2 GB–4 GB RAM total. Raise it in Docker Desktop → Settings → Resources → Memory (or `.wslconfig` on Windows) when running multi-container stacks or Next.js/Webpack builds.",
+        "commandOrSnippet": "# Windows WSL2 (~/.wslconfig):\n[wsl2]\nmemory=8GB\nprocessors=4\n# Apply changes from PowerShell: wsl --shutdown",
+        "language": "text"
+      }
+    ],
+    "preventionTips": [
+      "Always stream large CSV/video/PDF uploads rather than buffering entire files into memory inside API containers.",
+      "Set JVM `-XX:MaxRAMPercentage=75.0` or Node `--max-old-space-size` strictly below the container's cgroup memory limit.",
+      "Add memory utilization alerts at 80% of container limit so leaks surface cleanly before SIGKILL outages."
+    ],
+    "faqs": [
+      {
+        "question": "Does Exit Code 137 always mean Out of Memory?",
+        "answer": "Not always. Code 137 means the process received `SIGKILL` (signal 9). Check `docker inspect` for `\"OOMKilled\": true`—if `false`, another process, orchestrator timeout, or manual `docker kill` stopped it."
+      },
+      {
+        "question": "Why does Node.js still get OOMKilled inside a 1 GB Docker container?",
+        "answer": "Node's default V8 heap ceiling can exceed container memory or fail to leave room for native buffers/RSS overhead. Setting `--max-old-space-size=700` lets V8 garbage-collect aggressively before hitting 1 GB."
+      }
+    ],
+    "relatedSlugs": [
+      "no-space-left-on-device",
+      "port-already-allocated",
+      "permission-denied-docker-sock"
+    ],
+    "lastUpdated": "2026-12-19"
+  },
+  {
+    "slug": "no-space-left-on-device",
+    "platform": "docker",
+    "errorCode": "ENOSPC (No space left)",
+    "title": "Docker Error: No Space Left on Device",
+    "metaTitle": "Fix Docker Error: No Space Left on Device (2026)",
+    "metaDescription": "Fix Docker 'no space left on device' by auditing df -h and docker system df, pruning unused build cache/images, and rotating huge container JSON logs.",
+    "severity": "Critical",
+    "affectedVersions": [
+      "Docker Engine / BuildKit",
+      "Docker Overlay2 Storage Driver",
+      "Docker Desktop Virtual Disk (Docker.raw / VHDX)"
+    ],
+    "rawErrorSignature": "Error response from daemon: write /var/lib/docker/overlay2/...: no space left on device\n\n# Or during docker build:\nfailed to solve: error writing layer: no space left on device",
+    "rootCause": "Either the host filesystem containing `/var/lib/docker` ran out of disk space or inodes—most commonly from accumulated BuildKit cache, dangling images, stopped containers, or unrotated gigabyte-sized `*-json.log` files—or Docker Desktop's virtual disk cap filled up.",
+    "quickFixSummary": "Check `df -h`, `df -i`, and `docker system df`, safely prune unused images and BuildKit cache (`docker system prune -af` + `docker builder prune -af`), truncate bloated container logs, and configure global log rotation in `/etc/docker/daemon.json`.",
+    "fixSteps": [
+      {
+        "stepNumber": 1,
+        "title": "Identify What Is Consuming Disk Space or Inodes",
+        "details": "Measure overall filesystem fullness, inode exhaustion (`df -i`), and Docker's breakdown across images, containers, volumes, and build cache.",
+        "commandOrSnippet": "df -h /\ndf -i /\ndocker system df -v | head -n 40",
+        "language": "bash"
+      },
+      {
+        "stepNumber": 2,
+        "title": "Prune Unused Build Cache, Stopped Containers & Old Images",
+        "details": "Clear BuildKit cache and dangling/unused images first. DO NOT blindly pass `--volumes` unless you are 100% certain no important database volume is detached from a stopped container!",
+        "commandOrSnippet": "# Safe cleanup (preserves named/anonymous volumes!)\ndocker container prune -f\ndocker image prune -af\ndocker builder prune -af\ndocker system df",
+        "language": "bash"
+      },
+      {
+        "stepNumber": 3,
+        "title": "Find & Truncate Runaway Container JSON Log Files",
+        "details": "By default, Docker's `json-file` logger has NO size cap—verbose apps can silently write 50 GB+ logs in `/var/lib/docker/containers/`. Truncate oversized logs safely without breaking running containers.",
+        "commandOrSnippet": "sudo find /var/lib/docker/containers/ -name '*-json.log' -exec ls -lh {} + | sort -k5 -hr | head -n 10\n# Safely truncate a single bloated log file (replace path):\n# sudo truncate -s 0 /var/lib/docker/containers/<ID>/<ID>-json.log",
+        "language": "bash"
+      },
+      {
+        "stepNumber": 4,
+        "title": "Enable Global Docker Log Rotation in /etc/docker/daemon.json",
+        "details": "Cap every future container's logs at 10 MB × 3 files so logs can never fill your production disk again. (Restarting Docker restarts containers unless live-restore is enabled.)",
+        "commandOrSnippet": "{\n  \"log-driver\": \"json-file\",\n  \"log-opts\": {\n    \"max-size\": \"10m\",\n    \"max-file\": \"3\"\n  }\n}",
+        "language": "json"
+      }
+    ],
+    "preventionTips": [
+      "Always configure `max-size` and `max-file` log rotation in `/etc/docker/daemon.json` on every new Linux Docker host.",
+      "Schedule a weekly safe cron job running `docker image prune -af --filter 'until=168h'` and `docker builder prune -af --filter 'until=168h'`.",
+      "Never run `docker system prune --volumes` blindly in production—it can delete stopped database volumes."
+    ],
+    "faqs": [
+      {
+        "question": "Why does df -h show 40% free space yet Docker still says 'no space left on device'?",
+        "answer": "Run `df -i` to check inode exhaustion—millions of tiny cache/layer files can exhaust 100% of inodes even when gigabytes of disk remain free."
+      },
+      {
+        "question": "How do I shrink Docker Desktop's disk on macOS/Windows after pruning?",
+        "answer": "Docker Desktop's virtual disk (`Docker.raw` or `ext4.vhdx`) doesn't always shrink immediately; restart Docker Desktop or use WSL `diskpart` / `Optimize-VHD` compaction after pruning."
+      }
+    ],
+    "relatedSlugs": [
+      "oom-killed-exit-code-137",
+      "image-pull-access-denied",
+      "permission-denied-docker-sock"
+    ],
+    "lastUpdated": "2026-12-19"
+  },
+  {
+    "slug": "image-pull-access-denied",
+    "platform": "docker",
+    "errorCode": "pull access denied",
+    "title": "Docker Error: pull access denied for repository",
+    "metaTitle": "Fix Docker pull access denied for repository",
+    "metaDescription": "Fix Docker 'pull access denied' errors by checking image typos, authenticating with docker login (Docker Hub/GHCR/ECR), and fixing build context tags.",
+    "severity": "High",
+    "affectedVersions": [
+      "Docker Engine & Compose v2",
+      "Docker Hub / GHCR / AWS ECR / GCR",
+      "CI/CD Deploy Pipelines"
+    ],
+    "rawErrorSignature": "Error response from daemon: pull access denied for myorg/my-api, repository does not exist or may require 'docker login': denied: requested access to the resource is denied",
+    "rootCause": "Docker could not pull the requested image because: (1) the image name/namespace has a typo (Docker Hub returns this same message for private OR non-existent repos to hide privacy), (2) you aren't logged into the private registry (or your PAT/ECR token expired), (3) `compose.yaml` references a local-only image name without `build:`, or (4) you forgot the registry hostname prefix (e.g., `ghcr.io/` or `public.ecr.aws/`).",
+    "quickFixSummary": "Verify the exact image repository, tag, and registry hostname prefix, authenticate with `docker login` (or `aws ecr get-login-password` for AWS ECR) using a token with `read:packages` scope, and confirm `build:` is set for local images in Compose.",
+    "fixSteps": [
+      {
+        "stepNumber": 1,
+        "title": "Double-Check Image Name, Registry Prefix & Tag Spelling",
+        "details": "Docker treats missing images and unauthorized private images identically. Confirm lowercase repo names, exact registry domain (`ghcr.io/`, `registry.gitlab.com/`, `123456789012.dkr.ecr.us-east-1.amazonaws.com/`), and that the tag actually exists.",
+        "commandOrSnippet": "# Inspect manifest without pulling full layers\ndocker manifest inspect ghcr.io/my-org/my-api:v1.4.0\n# Verify image spelling & lowercase formatting (Docker repos are strictly lowercase!)",
+        "language": "bash"
+      },
+      {
+        "stepNumber": 2,
+        "title": "Log Into the Target Registry (Docker Hub, GHCR, or AWS ECR)",
+        "details": "Use a Personal Access Token (PAT) with read scope instead of your account password. For AWS ECR, note that login tokens expire every 12 hours and must be refreshed.",
+        "commandOrSnippet": "# Docker Hub or GHCR login via stdin (safe for CI/scripts)\necho \"$GHCR_TOKEN\" | docker login ghcr.io -u \"$GHCR_USER\" --password-stdin\n\n# AWS ECR login (12-hour token)\naws ecr get-login-password --region us-east-1 | \\\n  docker login --username AWS --password-stdin 123456789012.dkr.ecr.us-east-1.amazonaws.com",
+        "language": "bash"
+      },
+      {
+        "stepNumber": 3,
+        "title": "Fix Local-Only Image Names in Docker Compose",
+        "details": "If a service in `compose.yaml` specifies `image: my-local-app:latest` without a `build:` section and the image isn't built locally yet, Compose tries to pull it from Docker Hub and throws `pull access denied`.",
+        "commandOrSnippet": "services:\n  web:\n    build:\n      context: .\n      dockerfile: Dockerfile\n    image: my-local-app:latest\n# Run: docker compose up --build",
+        "language": "yaml"
+      },
+      {
+        "stepNumber": 4,
+        "title": "Verify Registry Token Scopes & Repository Visibility",
+        "details": "On GitHub Packages (GHCR), confirm the token holds `read:packages` and that the package itself is granted read access to your repository or organization team. Also verify Docker Hub token isn't missing the repo namespace.",
+        "commandOrSnippet": "# Check which registries Docker currently stores credentials for:\ncat ~/.docker/config.json | jq '.auths | keys'",
+        "language": "bash"
+      }
+    ],
+    "preventionTips": [
+      "Always include explicit registry hostnames and immutable tags (or SHA digests) rather than relying on ambiguous short names.",
+      "Authenticate CI/CD deploys with short-lived OIDC/scoped read-only tokens instead of personal developer passwords.",
+      "Pair `image:` with `build:` in local Compose files so newcomers can run `docker compose up --build` cleanly."
+    ],
+    "faqs": [
+      {
+        "question": "Why does Docker say 'pull access denied' for a public image name I mistyped?",
+        "answer": "Docker Hub intentionally returns the exact same error for non-existent repos and private unauthorized repos so attackers cannot enumerate private repository names."
+      },
+      {
+        "question": "Why did my AWS ECR pull suddenly start returning access denied after working yesterday?",
+        "answer": "ECR authorization tokens generated by `aws ecr get-login-password` expire after 12 hours—refresh the login command in your deploy pipeline before pulling."
+      }
+    ],
+    "relatedSlugs": [
+      "permission-denied-docker-sock",
+      "no-space-left-on-device",
+      "oom-killed-exit-code-137"
+    ],
+    "lastUpdated": "2026-12-19"
+  }
+]

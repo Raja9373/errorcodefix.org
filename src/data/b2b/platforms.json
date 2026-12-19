@@ -144,7 +144,7 @@
     "name": "Vercel",
     "category": "Cloud & Payment Gateways",
     "description": "Fix Next.js build command failed, Edge function memory exceeded, serverless timeout 504, and domain DNS propagation pending alerts.",
-    "active": false,
+    "active": true,
     "icon": "vercel",
     "badge": "Deployments & Edge",
     "docsUrl": "https://vercel.com/docs"
@@ -154,7 +154,7 @@
     "name": "Docker",
     "category": "Cloud & Payment Gateways",
     "description": "Resolve Docker daemon connection refused, bind port already in use, permission denied on socket, and container OOM killed exits.",
-    "active": false,
+    "active": true,
     "icon": "docker",
     "badge": "Containers & Compose",
     "docsUrl": "https://docs.docker.com/"
@@ -164,7 +164,7 @@
     "name": "Power BI",
     "category": "Spreadsheets & BI",
     "description": "Troubleshoot Power BI gateway connection offline, DAX circular dependency errors, scheduled data refresh timeout, and memory spills.",
-    "active": false,
+    "active": true,
     "icon": "powerbi",
     "badge": "DAX & Data Gateway",
     "docsUrl": "https://learn.microsoft.com/power-bi/"

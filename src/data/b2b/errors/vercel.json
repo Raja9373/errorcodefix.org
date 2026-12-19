@@ -1,0 +1,342 @@
+[
+  {
+    "slug": "function-invocation-failed-500",
+    "platform": "vercel",
+    "errorCode": "500 FUNCTION_INVOCATION_FAILED",
+    "title": "Vercel 500 Internal Server Error: FUNCTION_INVOCATION_FAILED",
+    "metaTitle": "Fix Vercel 500 FUNCTION_INVOCATION_FAILED (2026)",
+    "metaDescription": "Fix Vercel 500 FUNCTION_INVOCATION_FAILED errors by inspecting runtime logs, bundling missing native files, fixing ESM imports, and catching crashes.",
+    "severity": "Critical",
+    "affectedVersions": [
+      "Vercel Serverless Functions (Node.js / Python)",
+      "Next.js App Router & API Routes",
+      "Vite / Express Serverless Handlers"
+    ],
+    "rawErrorSignature": "500: INTERNAL_SERVER_ERROR\nCode: FUNCTION_INVOCATION_FAILED\nID: iad1::x9k2m-1766123456789-abcdef012345\n\nThis Serverless Function has crashed.",
+    "rootCause": "Your Serverless Function crashed at runtime with an unhandled exception, syntax/module loading error (`ERR_MODULE_NOT_FOUND` / `ERR_REQUIRE_ESM`), missing runtime file (JSON/WASM/Prisma engine binary) omitted by output file tracing, missing env variable crashing on module initialization, or exceeding memory limits (1–2 GB depending on plan).",
+    "quickFixSummary": "Open Vercel Dashboard → Logs (filter by the exact error `ID` or status `500`) to read the true stack trace, fix unhandled rejections or missing `outputFileTracingIncludes` files, and verify runtime env vars exist for the target environment.",
+    "fixSteps": [
+      {
+        "stepNumber": 1,
+        "title": "Read the Real Stack Trace Using the Vercel Error ID",
+        "details": "The generic browser page hides the crash trace for security. Copy the `ID` from the 500 page (or stream live logs via Vercel CLI) to see the exact thrown error line.",
+        "commandOrSnippet": "# Stream live runtime logs from your terminal\nvercel logs https://your-project.vercel.app --since 10m\n# Or check Vercel Dashboard -> Project -> Logs -> Filter: Status 500 / requestId",
+        "language": "bash"
+      },
+      {
+        "stepNumber": 2,
+        "title": "Include Missing Data/JSON/Binary Files in Function Bundle",
+        "details": "Vercel's bundler tree-shakes unused files; dynamically read files (`fs.readFileSync(path.join(process.cwd(), ...))`) or native binaries may be absent at runtime. Explicitly declare them in `next.config.mjs` or `vercel.json`.",
+        "commandOrSnippet": "{\n  \"functions\": {\n    \"api/fix.js\": {\n      \"includeFiles\": \"src/data/**\"\n    }\n  }\n}",
+        "language": "json"
+      },
+      {
+        "stepNumber": 3,
+        "title": "Fix ESM / CommonJS Mismatches & Top-Level Initialization Crashes",
+        "details": "Exceptions thrown at top-level import (like `new Stripe(process.env.STRIPE_KEY)` when the env var is undefined or `require()` of an ESM-only package) crash the function before your handler even executes. Guard initialization cleanly and use explicit try/catch.",
+        "commandOrSnippet": "export default async function handler(req, res) {\n  try {\n    const data = await loadRecord(req.query.id);\n    return res.status(200).json(data);\n  } catch (err) {\n    console.error('[API_ERROR]', err);\n    return res.status(500).json({ error: 'Internal server error' });\n  }\n}",
+        "language": "javascript"
+      },
+      {
+        "stepNumber": 4,
+        "title": "Test Production Serverless Parity Locally & Check Node Version",
+        "details": "Confirm `package.json` `engines.node` matches Vercel Project Settings → Node.js Version, and ensure `prisma generate` runs in `postinstall` or build command if using Prisma.",
+        "commandOrSnippet": "# Ensure native Prisma clients generate during Vercel build:\n\"build\": \"prisma generate && next build\"\n# Test locally with production env vars:\nvercel build && vercel dev --prod",
+        "language": "bash"
+      }
+    ],
+    "preventionTips": [
+      "Never assume `fs.readFileSync()` files survive serverless bundling—list dynamic data directories in `includeFiles` or `outputFileTracingIncludes`.",
+      "Wrap top-level API handlers in `try/catch` and log clear structured errors rather than letting unhandled rejections crash the process.",
+      "Verify `engines.node` and `package.json` `\"type\": \"module\"` settings match locally and on Vercel."
+    ],
+    "faqs": [
+      {
+        "question": "Why does my API route work in `npm run dev` but throw FUNCTION_INVOCATION_FAILED on Vercel?",
+        "answer": "Vercel bundles each serverless function with only traced dependencies, uses a read-only filesystem outside `/tmp`, and runs with Vercel environment variables rather than your local `.env`."
+      },
+      {
+        "question": "Can a Vercel Serverless Function write temporary files to disk?",
+        "answer": "Only inside `/tmp` (ephemeral, cleared between cold starts). Writing to `./data` or `process.cwd()` throws `EROFS: read-only file system` and crashes the invocation."
+      }
+    ],
+    "relatedSlugs": [
+      "serverless-function-timeout-504",
+      "missing-env-variable-next-public",
+      "deployment-404-not-found"
+    ],
+    "lastUpdated": "2026-12-19"
+  },
+  {
+    "slug": "deployment-404-not-found",
+    "platform": "vercel",
+    "errorCode": "404 NOT_FOUND",
+    "title": "Vercel 404: NOT_FOUND on Dynamic or SPA Routes",
+    "metaTitle": "Fix Vercel 404 NOT_FOUND on SPA & Dynamic Routes",
+    "metaDescription": "Fix Vercel 404 NOT_FOUND errors on page refresh for React/Vite SPAs and Next.js routes using vercel.json rewrites, Output Directory, and Root Dir.",
+    "severity": "High",
+    "affectedVersions": [
+      "Vercel SPA Hosting (React / Vite / Vue)",
+      "Next.js App & Pages Router",
+      "vercel.json Rewrites & Monorepos"
+    ],
+    "rawErrorSignature": "404: NOT_FOUND\nCode: NOT_FOUND\nID: sin1::ab12c-1766123456789-987654fedcba\n\nThis page could not be found.",
+    "rootCause": "In single-page apps (React Router / Vite / Vue), refreshing `/dashboard/settings` asks Vercel's static CDN for a physical file at that path, which doesn't exist without a catch-all rewrite to `/index.html`. Other causes include a wrong Output Directory (`build` vs `dist`), wrong Root Directory in a monorepo, or case-sensitive Linux file paths differing from macOS/Windows.",
+    "quickFixSummary": "Add a catch-all SPA rewrite to `/index.html` in `vercel.json` (preserving `/api/*` and static assets), confirm Framework Preset / Output Directory (`dist` for Vite), and verify exact filename casing.",
+    "fixSteps": [
+      {
+        "stepNumber": 1,
+        "title": "Add a Catch-All SPA Rewrite Rule in vercel.json",
+        "details": "For client-side routers (React/Vite/Vue), rewrite non-file, non-API requests to `/index.html` so deep links and browser refreshes load cleanly. Place API or SSR rewrites ABOVE the catch-all rule.",
+        "commandOrSnippet": "{\n  \"rewrites\": [\n    { \"source\": \"/api/(.*)\", \"destination\": \"/api/$1\" },\n    { \"source\": \"/((?!assets/|.*\\\\.).*)\", \"destination\": \"/index.html\" }\n  ]\n}",
+        "language": "json"
+      },
+      {
+        "stepNumber": 2,
+        "title": "Verify Framework Preset, Root Directory & Output Directory",
+        "details": "Open Vercel Project Settings → General → Build & Development Settings. Ensure Vite uses `dist`, Create React App uses `build`, Next.js uses `.next` (default), and monorepo apps point Root Directory to `apps/web`.",
+        "commandOrSnippet": "# Common Vercel Output Directory mismatches:\n# Vite (React/Vue/Svelte):    dist\n# Create React App:           build\n# Next.js (default):          .next  (leave Build Preset = Next.js!)\n# Astro / Nuxt:               dist / .output/public",
+        "language": "text"
+      },
+      {
+        "stepNumber": 3,
+        "title": "Check Linux Case Sensitivity on Dynamic Routes & Imports",
+        "details": "Vercel builds run on Linux, where `/Dashboard` ≠ `/dashboard` and `Header.tsx` ≠ `header.tsx`. Confirm folder/route names match links exactly (and check Git tracked casing).",
+        "commandOrSnippet": "git ls-files | grep -iE 'app/|pages/|routes/'\n# Fix case-only rename in Git on macOS/Windows:\n# git mv src/pages/About.tsx src/pages/about.tsx",
+        "language": "bash"
+      },
+      {
+        "stepNumber": 4,
+        "title": "Inspect Deployment Output Files in Vercel Dashboard",
+        "details": "Open Deployments → [Latest Deployment] → 'Output' tab to see every generated static file and Serverless Function path. If your route isn't listed there, the build didn't emit it.",
+        "commandOrSnippet": "# Inspect locally generated production output before pushing:\nnpm run build && ls -la dist/",
+        "language": "bash"
+      }
+    ],
+    "preventionTips": [
+      "Put specific `/api/*` or SSR route rules above any SPA catch-all rewrite in `vercel.json` so API calls never return HTML.",
+      "Always match exact filename casing across imports and route paths to avoid Linux deployment surprises.",
+      "Note that a generic catch-all rewrite masks genuine 404s for SEO—return real HTTP 404 status codes for unknown URLs on SSR/SEO sites."
+    ],
+    "faqs": [
+      {
+        "question": "Why does navigating inside my React app work, but hitting F5 refresh throws Vercel 404 NOT_FOUND?",
+        "answer": "In-app links are handled client-side by JavaScript, while pressing refresh asks Vercel's server directly for that path. Adding a rewrite to `/index.html` in `vercel.json` solves it immediately."
+      },
+      {
+        "question": "Should I add a catch-all `/index.html` rewrite to a Next.js App Router project?",
+        "answer": "No! Next.js manages its own routing automatically. If Next.js returns 404, verify Framework Preset is set to Next.js and check your `app/` directory structure."
+      }
+    ],
+    "relatedSlugs": [
+      "function-invocation-failed-500",
+      "build-failed-out-of-memory",
+      "missing-env-variable-next-public"
+    ],
+    "lastUpdated": "2026-12-19"
+  },
+  {
+    "slug": "build-failed-out-of-memory",
+    "platform": "vercel",
+    "errorCode": "BUILD_OOM (Heap Exceeded)",
+    "title": "Vercel Build Failed: JavaScript Heap Out of Memory",
+    "metaTitle": "Fix Vercel Build JavaScript Heap Out of Memory",
+    "metaDescription": "Fix Vercel 'JavaScript heap out of memory' build crashes by raising NODE_OPTIONS, cutting static page bloat, and fixing heavy barrel imports.",
+    "severity": "High",
+    "affectedVersions": [
+      "Vercel Build Containers (8 GB Standard)",
+      "Next.js / Vite / TypeScript / Webpack",
+      "Monorepos (Turborepo / pnpm)"
+    ],
+    "rawErrorSignature": "FATAL ERROR: Ineffective mark-compacts near heap limit Allocation failed - JavaScript heap out of memory\nError: Command \"npm run build\" exited with 134",
+    "rootCause": "Node.js's default V8 heap limit ran out of RAM during TypeScript type-checking, Next.js static generation (`generateStaticParams`), massive icon/barrel imports (`lucide-react`, `@mui/icons-material`), or large JSON datasets bundled client-side inside Vercel's build container.",
+    "quickFixSummary": "Set `NODE_OPTIONS=--max-old-space-size=6144` (matching Vercel's 8 GB standard build machine), optimize barrel imports / disable duplicate sourcemaps, check for huge static JSON imports, and run `tsc --noEmit` in CI or with `incremental` enabled.",
+    "fixSteps": [
+      {
+        "stepNumber": 1,
+        "title": "Increase V8 Heap Cap via NODE_OPTIONS",
+        "details": "Node often caps its heap well below the 8 GB available in Vercel's standard build container. Set `NODE_OPTIONS` in Vercel Project Settings → Environment Variables (or directly inside your `build` script).",
+        "commandOrSnippet": "# In package.json:\n\"scripts\": {\n  \"build\": \"NODE_OPTIONS='--max-old-space-size=6144' next build\"\n}\n# Note: On Vercel Hobby/Pro standard (8GB RAM), keep max-old-space-size <= 6144.",
+        "language": "json"
+      },
+      {
+        "stepNumber": 2,
+        "title": "Optimize Heavy Barrel Imports & Icon Libraries",
+        "details": "Importing huge icon packs or component libraries without tree-shaking hints loads thousands of unused modules into Webpack/Rollup memory. Enable `optimizePackageImports` in Next.js or switch to direct imports.",
+        "commandOrSnippet": "// next.config.mjs\nconst nextConfig = {\n  productionBrowserSourceMaps: false,\n  experimental: {\n    optimizePackageImports: ['lucide-react', '@mui/icons-material', 'date-fns', 'lodash-es']\n  }\n};\nexport default nextConfig;",
+        "language": "javascript"
+      },
+      {
+        "stepNumber": 3,
+        "title": "Avoid Bundling Giant JSON Datasets Into Every Route",
+        "details": "Static importing a 20 MB JSON catalog inside a shared component forces the bundler to keep copies across every worker. Load large datasets server-side via `fs.readFileSync` at build/request time or paginate static generation with `revalidate` (ISR).",
+        "commandOrSnippet": "# Measure largest files inside src/ and node_modules build outputs\nfind src -type f -size +500k -exec ls -lh {} + | sort -k5 -hr",
+        "language": "bash"
+      },
+      {
+        "stepNumber": 4,
+        "title": "Reduce Build Worker Parallelism If Spiking Memory",
+        "details": "If multiple workers compile giant TypeScript/static pages simultaneously, lower memory pressure by disabling browser source maps in production and clearing stale build cache on a fresh deploy.",
+        "commandOrSnippet": "# vite.config.ts tip for tight memory builds:\nbuild: {\n  sourcemap: false,\n  chunkSizeWarningLimit: 1000\n}",
+        "language": "typescript"
+      }
+    ],
+    "preventionTips": [
+      "Disable `productionBrowserSourceMaps` unless actively uploading maps to an error tracker.",
+      "Do not statically `import` multi-megabyte JSON files into client components—fetch or read them on the server per slug.",
+      "Upgrade to Vercel Enhanced Build Machines (16–30 GB RAM) only after trimming genuinely wasteful barrel/JSON imports."
+    ],
+    "faqs": [
+      {
+        "question": "How much RAM do Vercel build containers have?",
+        "answer": "Standard Vercel build machines provide 8 GB RAM (so `--max-old-space-size=6144` leaves headroom for OS and native compilers like SWC/esbuild). Pro/Enterprise teams can enable Enhanced Build Machines for larger monorepos."
+      },
+      {
+        "question": "Why does `npm run build` succeed on my 32 GB laptop but fail with exit code 134 on Vercel?",
+        "answer": "Your laptop has much more RAM than Vercel's 8 GB build container. Exit code 134 indicates Node's V8 heap hit its limit during bundling or typechecking."
+      }
+    ],
+    "relatedSlugs": [
+      "function-invocation-failed-500",
+      "serverless-function-timeout-504",
+      "deployment-404-not-found"
+    ],
+    "lastUpdated": "2026-12-19"
+  },
+  {
+    "slug": "serverless-function-timeout-504",
+    "platform": "vercel",
+    "errorCode": "504 FUNCTION_INVOCATION_TIMEOUT",
+    "title": "Vercel 504: FUNCTION_INVOCATION_TIMEOUT",
+    "metaTitle": "Fix Vercel 504 FUNCTION_INVOCATION_TIMEOUT (2026)",
+    "metaDescription": "Fix Vercel 504 FUNCTION_INVOCATION_TIMEOUT errors by raising maxDuration, enabling Fluid Compute/streaming, and moving slow jobs to background queues.",
+    "severity": "Critical",
+    "affectedVersions": [
+      "Vercel Hobby / Pro / Enterprise Plans",
+      "Next.js Route Handlers & API Routes",
+      "AI / LLM Streaming & External API Calls"
+    ],
+    "rawErrorSignature": "504: GATEWAY_TIMEOUT\nCode: FUNCTION_INVOCATION_TIMEOUT\nID: iad1::t1m2o-1766123456789-deadbeef0001\n\nAn error occurred with your deployment — Task timed out after 10.00 seconds.",
+    "rootCause": "The Serverless Function did not return a response before its `maxDuration` timeout limit expired (defaulting to 10s–60s depending on plan/Fluid Compute). Common causes include slow unindexed database queries, missing DB connection pooling causing cold-start hangs, waiting on slow third-party/AI APIs synchronously, or forgetting to send/return a response in Express/Node handlers.",
+    "quickFixSummary": "Increase `maxDuration` in `vercel.json` or route exports (up to your plan limit), co-locate your Vercel Function Region with your database region, switch slow LLM/report routes to streaming or async queues, and verify every handler branch calls `res.json()`/`res.end()`.",
+    "fixSteps": [
+      {
+        "stepNumber": 1,
+        "title": "Increase maxDuration for Legitimately Slow Routes",
+        "details": "Export `maxDuration` in Next.js App Router files or configure `maxDuration` per function inside `vercel.json` (verify exact ceiling allowed on your Hobby/Pro/Enterprise plan and Fluid Compute settings).",
+        "commandOrSnippet": "// Next.js App Router (e.g., app/api/export/route.ts)\nexport const maxDuration = 60;\n\n// Or in vercel.json:\n{\n  \"functions\": {\n    \"api/export.js\": { \"maxDuration\": 60 }\n  }\n}",
+        "language": "json"
+      },
+      {
+        "stepNumber": 2,
+        "title": "Co-Locate Function Region With Your Database",
+        "details": "If Vercel executes in `iad1` (US-East) while your PostgreSQL/MongoDB sits in `ap-south-1` (Mumbai), 15 sequential queries incur 250ms×15 = nearly 4 seconds of pure network round trips. Match regions explicitly.",
+        "commandOrSnippet": "{\n  \"regions\": [\"iad1\"]\n}\n# Set Project Settings -> Functions -> Function Region to match your DB region!",
+        "language": "json"
+      },
+      {
+        "stepNumber": 3,
+        "title": "Ensure External Calls Timeout & Every Code Path Responds",
+        "details": "A hanging `fetch()` or missing `return res.end()` on an OPTIONS/error branch keeps the function open until Vercel kills it with 504. Wrap external calls in `AbortSignal.timeout()`.",
+        "commandOrSnippet": "const upstream = await fetch('https://api.example.com/slow', {\n  signal: AbortSignal.timeout(8000)\n});\nconst payload = await upstream.json();\nreturn res.status(200).json(payload);",
+        "language": "javascript"
+      },
+      {
+        "stepNumber": 4,
+        "title": "Use Streaming or Async Queues for AI & Heavy Exports",
+        "details": "For long AI generations or CSV/PDF exports, stream tokens immediately (HTTP chunked/SSE) so TTFB arrives in <1 second, or enqueue a background job (Upstash QStash / Inngest / Trigger.dev) and return HTTP 202.",
+        "commandOrSnippet": "# Diagnostic check with curl TTFB timing:\ncurl -o /dev/null -sS -w 'TTFB:%{time_starttransfer}s Total:%{time_total}s HTTP:%{http_code}\\n' \\\n  https://your-project.vercel.app/api/export",
+        "language": "bash"
+      }
+    ],
+    "preventionTips": [
+      "Always use a serverless-friendly database pooler (PgBouncer / Neon / Supabase pooler) and reuse clients outside the handler.",
+      "Co-locate Vercel Function regions with your primary database and Redis regions to cut latency dramatically.",
+      "Add explicit `AbortSignal.timeout()` budgets to all downstream `fetch()` calls so failures return clear errors before 504 kills the worker."
+    ],
+    "faqs": [
+      {
+        "question": "Why does my handler time out even though the database query only takes 50ms?",
+        "answer": "Check for unclosed database clients, missing `return res.status(...).send(...)` on a code branch, or cold-start TLS/pool exhaustion connecting directly to Postgres without a pooler."
+      },
+      {
+        "question": "Does setting maxDuration above my plan limit work?",
+        "answer": "No—Vercel fails deployment or clamps `maxDuration` to your plan's maximum allowed duration (higher with Fluid Compute enabled)."
+      }
+    ],
+    "relatedSlugs": [
+      "function-invocation-failed-500",
+      "build-failed-out-of-memory",
+      "missing-env-variable-next-public"
+    ],
+    "lastUpdated": "2026-12-19"
+  },
+  {
+    "slug": "missing-env-variable-next-public",
+    "platform": "vercel",
+    "errorCode": "ENV_VAR_UNDEFINED",
+    "title": "Vercel Error: Environment Variable Undefined at Build/Runtime",
+    "metaTitle": "Fix Vercel Environment Variable Undefined Error",
+    "metaDescription": "Fix undefined environment variables in Vercel builds and runtime by checking Production/Preview scopes, NEXT_PUBLIC_/VITE_ prefixes, and redeploying.",
+    "severity": "High",
+    "affectedVersions": [
+      "Vercel Project Environment Variables",
+      "Next.js (NEXT_PUBLIC_*) & Vite (VITE_*)",
+      "Production / Preview / Development Scopes"
+    ],
+    "rawErrorSignature": "TypeError: Cannot read properties of undefined (reading 'startsWith')\n# or:\nprocess.env.NEXT_PUBLIC_API_URL is undefined in production browser bundle",
+    "rootCause": "Vercel only injects environment variables into NEW deployments—updating a variable without redeploying leaves the old build unchanged. In addition, browser-side bundles strictly strip any variable lacking the framework prefix (`NEXT_PUBLIC_` in Next.js, `VITE_` in Vite), and variables scoped only to 'Production' evaluate to `undefined` on Preview branch deploys.",
+    "quickFixSummary": "Verify the variable is checked for ALL needed environments (Production, Preview, Development), add `NEXT_PUBLIC_` or `VITE_` ONLY for non-secret browser-safe keys, avoid dynamic bracket lookups (`process.env[key]`), and trigger a fresh Redeploy.",
+    "fixSteps": [
+      {
+        "stepNumber": 1,
+        "title": "Check Environment Scopes & Trigger a Fresh Redeploy",
+        "details": "Open Vercel Dashboard → Project Settings → Environment Variables. Confirm Production/Preview/Development boxes match the branch you're testing—then click Deployments → '...' → Redeploy (uncheck 'Use existing Build Cache' if client-side vars changed).",
+        "commandOrSnippet": "# Pull live Vercel env vars locally to confirm exact names & scopes:\nvercel env ls\nvercel env pull .env.local --environment=preview",
+        "language": "bash"
+      },
+      {
+        "stepNumber": 2,
+        "title": "Use the Required Framework Prefix for Client-Side Vars",
+        "details": "Never put secrets (DB passwords, Stripe secret keys, private API keys) in prefixed client variables. Only prefix intentionally public values so Vite/Next.js statically inline them at build time.",
+        "commandOrSnippet": "// Next.js client component:\nconst apiUrl = process.env.NEXT_PUBLIC_API_URL; // ✅ Inlined at build time\n\n// Vite client component:\nconst siteUrl = import.meta.env.VITE_SITE_URL;    // ✅ Inlined at build time\n\n// BAD: dynamic lookup prevents static replacement in browser bundles!\n// const val = process.env['NEXT_PUBLIC_' + name]; // ❌ Always undefined",
+        "language": "javascript"
+      },
+      {
+        "stepNumber": 3,
+        "title": "Avoid Reading Secret Server Vars Inside Client Components",
+        "details": "Files marked `'use client'` (or Vite browser bundles) cannot read `process.env.DATABASE_URL` or `process.env.API_SECRET`. Move secret usage into Server Components, Next.js Route Handlers, or Vercel `/api/*` serverless routes.",
+        "commandOrSnippet": "# Check for accidental secret prefixes or missing .env definitions:\ngrep -rnE 'NEXT_PUBLIC_.*(SECRET|PASSWORD|PRIVATE|TOKEN)|VITE_.*(SECRET|PASSWORD|PRIVATE|TOKEN)' src/ || echo 'Clean'",
+        "language": "bash"
+      },
+      {
+        "stepNumber": 4,
+        "title": "Trim Stray Quotes or Trailing Newlines in Pasted Secrets",
+        "details": "Pasting env values from `.env` files into Vercel's web UI sometimes carries wrapping quotes (`\"https://...\"`) or invisible trailing newlines when piped via CLI—use `printf` instead of `echo` when adding via CLI.",
+        "commandOrSnippet": "# Safely add an env var without trailing newline:\nprintf '%s' 'https://api.example.com' | vercel env add NEXT_PUBLIC_API_URL production",
+        "language": "bash"
+      }
+    ],
+    "preventionTips": [
+      "Validate required server env vars at startup (e.g., Zod schema) so missing keys fail loudly with the exact variable name.",
+      "Maintain an up-to-date `.env.example` (no secrets) documenting every required variable across Production and Preview.",
+      "Always trigger a fresh Redeploy after modifying or adding any Vercel Environment Variable."
+    ],
+    "faqs": [
+      {
+        "question": "Why is my updated Vercel environment variable still showing the old value?",
+        "answer": "Vercel snapshots environment variables at deploy time. Save your change, then go to Deployments and trigger a Redeploy (without build cache for client-inlined `NEXT_PUBLIC_`/`VITE_` vars)."
+      },
+      {
+        "question": "Why does `process.env[dynamicKey]` return undefined in Next.js client code?",
+        "answer": "Next.js/Webpack performs literal string replacement only on exact `process.env.NEXT_PUBLIC_FOO` references—dynamic bracket lookups cannot be replaced during bundling."
+      }
+    ],
+    "relatedSlugs": [
+      "function-invocation-failed-500",
+      "deployment-404-not-found",
+      "build-failed-out-of-memory"
+    ],
+    "lastUpdated": "2026-12-19"
+  }
+]

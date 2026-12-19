@@ -1,0 +1,342 @@
+[
+  {
+    "slug": "gateway-offline-unreachable",
+    "platform": "power-bi",
+    "errorCode": "DM_GWPipeline_Gateway_Offline",
+    "title": "Power BI Error: On-Premises Data Gateway Is Offline or Unreachable",
+    "metaTitle": "Fix Power BI Data Gateway Offline / Unreachable",
+    "metaDescription": "Fix Power BI On-Premises Data Gateway offline errors by restarting the Windows service, opening outbound ports 443/5671-5672, and updating versions.",
+    "severity": "Critical",
+    "affectedVersions": [
+      "On-Premises Data Gateway (Standard & Personal)",
+      "Windows Server 2019–2025",
+      "Power BI Service Scheduled Refresh"
+    ],
+    "rawErrorSignature": "Unable to connect: We encountered an error while trying to connect. Details: \"On-premises gateway is offline or could not be reached.\"\nError code: DM_GWPipeline_Gateway_Offline / GatewayNotReachable",
+    "rootCause": "The Windows `PBIEgwService` daemon hosting the Power BI On-Premises Data Gateway stopped, the host VM rebooted or entered sleep mode, a corporate firewall/proxy blocked outbound Azure Service Bus ports (`443`, `5671–5672`, `9350–9354`), TLS 1.2 was disabled, or the gateway binary became severely outdated (>6 months behind Microsoft's supported window).",
+    "quickFixSummary": "Verify the host machine is powered on and never sleeps, restart the `PBIEgwService` Windows service, run the Gateway Diagnostics network ports test (switching to HTTPS mode if ports 5671–5672 are blocked), and upgrade to the latest monthly gateway release.",
+    "fixSteps": [
+      {
+        "stepNumber": 1,
+        "title": "Check & Restart the On-Premises Data Gateway Windows Service",
+        "details": "Open the gateway server via RDP and confirm the `PBIEgwService` Windows service is Running and set to Automatic startup—not Stopped after a Windows Update reboot.",
+        "commandOrSnippet": "# Run in elevated PowerShell on the gateway host:\nGet-Service -Name \"PBIEgwService\"\nRestart-Service -Name \"PBIEgwService\"\nSet-Service -Name \"PBIEgwService\" -StartupType Automatic",
+        "language": "text"
+      },
+      {
+        "stepNumber": 2,
+        "title": "Test Outbound Firewall Ports & Enable HTTPS Mode If Blocked",
+        "details": "Open the On-Premises Data Gateway desktop app → Diagnostics → 'Start new test'. If Azure Service Bus TCP ports 5671–5672 or 9350–9354 fail through your corporate firewall, toggle Network → 'HTTPS mode' ON (uses outbound TCP 443 only).",
+        "commandOrSnippet": "# PowerShell port connectivity test:\nTest-NetConnection -ComputerName api.powerbi.com -Port 443\nTest-NetConnection -ComputerName sb.windows.net -Port 5671\n# Check corporate proxy settings in:\n# C:\\Program Files\\On-premises data gateway\\Microsoft.PowerBI.EnterpriseGateway.exe.config",
+        "language": "text"
+      },
+      {
+        "stepNumber": 3,
+        "title": "Update to the Latest Monthly Gateway Release",
+        "details": "Microsoft only supports the most recent 6 monthly gateway releases. Outdated builds disconnect from Power BI Service unexpectedly. Download the latest installer and run an in-place upgrade (keep your Recovery Key handy!).",
+        "commandOrSnippet": "# Check installed gateway version via PowerShell:\n(Get-Item \"C:\\Program Files\\On-premises data gateway\\Microsoft.PowerBI.EnterpriseGateway.exe\").VersionInfo.ProductVersion",
+        "language": "text"
+      },
+      {
+        "stepNumber": 4,
+        "title": "Disable OS Sleep & Consider a Two-Node Gateway Cluster",
+        "details": "Ensure the host server runs 24/7 with Sleep/Hibernation disabled. For mission-critical datasets, install a second Standard Gateway on a separate server using the same Recovery Key to form a high-availability cluster.",
+        "commandOrSnippet": "# Disable sleep on Windows Server (elevated CMD/PowerShell):\npowercfg /change standby-timeout-ac 0\npowercfg /change hibernate-timeout-ac 0",
+        "language": "text"
+      }
+    ],
+    "preventionTips": [
+      "Always use Standard (Enterprise) Gateway on an always-on server—never Personal Mode on an employee laptop.",
+      "Store the Gateway Recovery Key safely in a password vault so you can restore or cluster nodes effortlessly.",
+      "Enable HTTPS mode proactively inside strict corporate networks that block AMQP ports 5671–5672."
+    ],
+    "faqs": [
+      {
+        "question": "Does the On-Premises Data Gateway require opening any inbound firewall ports?",
+        "answer": "No! The gateway strictly initiates outbound connections to Azure Service Bus/Power BI Cloud—never expose inbound SQL or RDP ports to the internet."
+      },
+      {
+        "question": "Why does my gateway keep going offline every night at 2 AM?",
+        "answer": "Check Windows Update auto-reboots, VM auto-shutdown schedules (Azure Dev/Test VMs), or backup snapshots pausing the host during your scheduled refresh window."
+      }
+    ],
+    "relatedSlugs": [
+      "credentials-invalid-refresh-failed",
+      "scheduled-refresh-timeout",
+      "expression-error-column-not-found"
+    ],
+    "lastUpdated": "2026-12-19"
+  },
+  {
+    "slug": "credentials-invalid-refresh-failed",
+    "platform": "power-bi",
+    "errorCode": "DM_GWPipeline_Gateway_InvalidConnectionCredentials",
+    "title": "Power BI Scheduled Refresh Failed: Invalid Credentials",
+    "metaTitle": "Fix Power BI Refresh Failed: Invalid Credentials",
+    "metaDescription": "Fix Power BI scheduled refresh 'Invalid credentials' errors by updating expired OAuth/service logins, aligning privacy levels, and clearing caches.",
+    "severity": "High",
+    "affectedVersions": [
+      "Power BI Service (Semantic Model Settings)",
+      "SharePoint / SQL Server / Snowflake / BigQuery",
+      "OAuth2 / Windows / Basic Authentication"
+    ],
+    "rawErrorSignature": "Data source error: The credentials provided for the SQL / Web / SharePoint source are invalid. (Source at server.database.windows.net.)\nCluster URI: WABI-US-EAST2-redirect.analysis.windows.net",
+    "rootCause": "The stored credentials in Power BI Service's Semantic Model Settings (or Gateway Connection) expired or stopped matching the source—often after a password rotation, MFA enforcement on a user account, expired OAuth2 refresh token, revoked database role, or mismatched Privacy Level / URL format (e.g., `http://` vs `https://`, trailing slash differences).",
+    "quickFixSummary": "Open Semantic Model Settings → Data source credentials → Edit credentials, re-authenticate using a dedicated non-MFA/service account (or Service Principal/OAuth2), verify exact authentication type and Privacy Level match Power BI Desktop, and re-run a manual refresh.",
+    "fixSteps": [
+      {
+        "stepNumber": 1,
+        "title": "Re-Enter Credentials in Power BI Service Semantic Model Settings",
+        "details": "Go to Workspace → [Semantic Model] → Settings → Data source credentials → click 'Edit credentials'. Select the exact matching Authentication method (e.g., OAuth2 for SharePoint/Excel Online, Windows/Basic for SQL Server) and re-sign in.",
+        "commandOrSnippet": "# Common Authentication Method pairings:\n# SharePoint / OneDrive / Excel Online -> OAuth2 (Organizational account)\n# On-prem SQL Server (Domain)          -> Windows (DOMAIN\\svc_powerbi)\n# Azure SQL / Snowflake / MySQL        -> Basic or OAuth2 / Key\n# Public anonymous REST API            -> Anonymous",
+        "language": "text"
+      },
+      {
+        "stepNumber": 2,
+        "title": "Fix Gateway Data Source Mapping Credentials",
+        "details": "If the dataset uses an On-Premises Data Gateway, updating credentials locally in Desktop is NOT enough—you must update them inside Power BI Service → Settings (gear icon) → Manage connections and gateways → [Data Source] → Edit.",
+        "commandOrSnippet": "# Verify exact server + database string matches Desktop character-for-character:\n# Example: 'sql01.corp.local' != 'sql01' (FQDN mismatch triggers separate unauthenticated entry!)",
+        "language": "text"
+      },
+      {
+        "stepNumber": 3,
+        "title": "Match Privacy Levels & Test URL Formatting",
+        "details": "Combining two sources with incompatible Privacy Levels (e.g., 'Private' SQL + 'Public' Web API) blocks refresh under `Formula.Firewall` or credential prompts. Align both to 'Organizational' when both belong to trusted company systems.",
+        "commandOrSnippet": "# Power BI Desktop & Service must match:\n# File -> Options -> Privacy -> 'Organizational' (avoid 'Ignore Privacy Levels' in prod)\n# For SharePoint folders, use root site URL only (no '/Shared Documents/...')",
+        "language": "text"
+      },
+      {
+        "stepNumber": 4,
+        "title": "Clear Stale Local Cache in Power BI Desktop & Re-Publish",
+        "details": "When Desktop works with old credentials or fails to update after password changes, clear cached permissions under File → Options → Data source settings → Clear Permissions, re-authenticate cleanly, and republish.",
+        "commandOrSnippet": "# Power BI Desktop path:\n# Transform Data -> Data source settings -> Global permissions\n# Select failing source -> Clear Permissions -> Edit Permissions -> Sign In",
+        "language": "text"
+      }
+    ],
+    "preventionTips": [
+      "Authenticate scheduled refreshes with dedicated service accounts or Service Principals rather than personal employee logins whose passwords rotate every 90 days.",
+      "Double-check Microsoft Entra ID Conditional Access policies so OAuth refresh tokens for Power BI Service aren't forcibly expired weekly.",
+      "Keep server FQDNs and URLs strictly consistent between Power BI Desktop and Gateway connection definitions."
+    ],
+    "faqs": [
+      {
+        "question": "Why does refresh work manually in Power BI Desktop but fail with Invalid Credentials in Power BI Service?",
+        "answer": "Power BI Desktop uses your laptop's local credential cache, while Power BI Service stores separate cloud/gateway credentials that must be updated independently under Semantic Model Settings."
+      },
+      {
+        "question": "Why do SharePoint/OneDrive OAuth credentials expire suddenly?",
+        "answer": "Password resets, MFA changes, revoked Microsoft 365 sessions, or Conditional Access sign-in frequency rules invalidate stored OAuth tokens until re-authenticated in Semantic Model Settings."
+      }
+    ],
+    "relatedSlugs": [
+      "gateway-offline-unreachable",
+      "scheduled-refresh-timeout",
+      "expression-error-column-not-found"
+    ],
+    "lastUpdated": "2026-12-19"
+  },
+  {
+    "slug": "dax-circular-dependency-detected",
+    "platform": "power-bi",
+    "errorCode": "DAX_CIRCULAR_DEPENDENCY",
+    "title": "Power BI DAX Error: A Circular Dependency Was Detected",
+    "metaTitle": "Fix Power BI DAX Circular Dependency Error (2026)",
+    "metaDescription": "Fix Power BI 'A circular dependency was detected' errors by replacing CALCULATE in calculated columns with ALLEXCEPT, Measures, or Power Query.",
+    "severity": "High",
+    "affectedVersions": [
+      "Power BI Desktop / Analysis Services (DAX)",
+      "Calculated Columns & Relationships",
+      "Sort By Column & Calculated Tables"
+    ],
+    "rawErrorSignature": "A circular dependency was detected: Sales[CategoryRank], Sales[MarginCalc], Sales[CategoryRank].\n\n# Or on Sort By Column:\nWe can't sort the 'MonthName' column by 'MonthNum'. There can't be more than one value in 'MonthNum' for the same value in 'MonthName'. / Circular dependency detected.",
+    "rootCause": "In DAX, every **calculated column** using `CALCULATE()` performs a hidden **context transition** that creates a dependency on ALL other columns of that table (including the primary key). When two calculated columns both call `CALCULATE()`, or a `Sort by Column` references a calculated column derived from the sorted column, Power BI detects an infinite calculation loop.",
+    "quickFixSummary": "Move aggregations out of calculated columns into **Measures** whenever possible. If a calculated column is truly required, wrap `CALCULATE` with `ALLEXCEPT(Table, Table[PrimaryKey])` (or move the column upstream into Power Query / SQL).",
+    "fixSteps": [
+      {
+        "stepNumber": 1,
+        "title": "Convert Calculated Columns to DAX Measures (Preferred Fix)",
+        "details": "Measures evaluate dynamically at visual render time—they do not participate in row-level column dependency graphs, use zero model RAM, and eliminate context-transition circular references.",
+        "commandOrSnippet": "-- Instead of a Calculated Column for Share %:\nSales Share % =\nDIVIDE(\n    SUM(Sales[Amount]),\n    CALCULATE(SUM(Sales[Amount]), ALL(Sales))\n)",
+        "language": "dax"
+      },
+      {
+        "stepNumber": 2,
+        "title": "Break Context-Transition Loops With ALLEXCEPT or REMOVEFILTERS",
+        "details": "When you genuinely need a calculated column calling `CALCULATE()` (for example a slicer or bucket), restrict the dependency strictly to the unique key column so it stops depending on sibling calculated columns.",
+        "commandOrSnippet": "-- BAD: implicit CALCULATE depends on EVERY column in Sales\n-- GOOD: limit dependency strictly to Sales[OrderLineID]\nCustomer Total =\nCALCULATE(\n    SUM(Sales[Amount]),\n    ALLEXCEPT(Sales, Sales[CustomerID])\n)\n\n-- Or break Sort-By-Column circular dependency with a key column:\nCategory Total =\nCALCULATE(\n    SUM(Sales[Amount]),\n    REMOVEFILTERS(Sales[OtherCalcCol])\n)",
+        "language": "dax"
+      },
+      {
+        "stepNumber": 3,
+        "title": "Use EARLIER() or Explicit VAR Instead of CALCULATE Inside Row Iteration",
+        "details": "Using variables captured in the current row context avoids hidden context transitions inside simple row-by-row lookups and rankings.",
+        "commandOrSnippet": "Customer Order Count =\nVAR CurrentCust = Sales[CustomerID]\nRETURN\n    COUNTROWS(FILTER(Sales, Sales[CustomerID] = CurrentCust))",
+        "language": "dax"
+      },
+      {
+        "stepNumber": 4,
+        "title": "Move Static Row Columns Upstream Into Power Query (M) or SQL",
+        "details": "Columns like `MonthNumber`, `MarginAmount`, or `CategorySortOrder` should be computed in SQL or Power Query during refresh—Power Query columns are materialized before DAX loads, so they can never cause DAX circular dependencies.",
+        "commandOrSnippet": "// Power Query (M) custom column for MonthNum (zero DAX dependency)\nTable.AddColumn(PrevStep, \"MonthNum\", each Date.Month([OrderDate]), Int64.Type)",
+        "language": "text"
+      }
+    ],
+    "preventionTips": [
+      "Compute static row attributes and sort keys inside SQL or Power Query (M), not as DAX calculated columns.",
+      "Avoid writing multiple `CALCULATE()` calculated columns on the same table—prefer Measures.",
+      "When creating a 'blank-row safe' lookup or relationship column, inspect DAX dependencies carefully before linking `Sort by Column`."
+    ],
+    "faqs": [
+      {
+        "question": "Why does a circular dependency error happen even when Column A doesn't mention Column B?",
+        "answer": "Calling `CALCULATE()` inside a calculated column forces context transition across EVERY column in that table—so Power BI implicitly links Column A to Column B even if B isn't written in A's formula."
+      },
+      {
+        "question": "Why do I get a circular dependency right after setting Sort by Column?",
+        "answer": "When `ColumnA` is sorted by `ColumnB`, Power BI creates a dependency from `ColumnA` → `ColumnB`. If `ColumnB` was calculated from `ColumnA` (or via `CALCULATE`), it forms a cycle. Create `ColumnB` in Power Query instead."
+      }
+    ],
+    "relatedSlugs": [
+      "expression-error-column-not-found",
+      "scheduled-refresh-timeout",
+      "credentials-invalid-refresh-failed"
+    ],
+    "lastUpdated": "2026-12-19"
+  },
+  {
+    "slug": "expression-error-column-not-found",
+    "platform": "power-bi",
+    "errorCode": "Expression.Error (Column not found)",
+    "title": "Power BI Expression.Error: The Column of the Table Wasn't Found",
+    "metaTitle": "Fix Power BI Expression.Error Column Not Found",
+    "metaDescription": "Fix Power BI 'The column of the table wasn't found' errors by repairing renamed source headers, removing hard-coded M types, and checking schemas.",
+    "severity": "High",
+    "affectedVersions": [
+      "Power BI Desktop & Power Query (M)",
+      "Excel / CSV / SQL / SharePoint Sources",
+      "Power BI Service Scheduled Refresh"
+    ],
+    "rawErrorSignature": "Expression.Error: The column 'Customer_Email' of the table wasn't found.\nDetails:\n    Customer_Email",
+    "rootCause": "An upstream source (Excel workbook, CSV export, SharePoint file, or SQL view) renamed, deleted, re-cased, or added trailing whitespace to a column header that a Power Query `Changed Type`, `Removed Columns`, or `Renamed Columns` step references explicitly by name.",
+    "quickFixSummary": "Open Power Query Editor, click through Applied Steps to find the FIRST step throwing the error, update or delete hard-coded column names in `Changed Type`/`Removed Columns`, and switch brittle selections to `MissingField.Ignore` or `Table.SelectColumns`.",
+    "fixSteps": [
+      {
+        "stepNumber": 1,
+        "title": "Pinpoint the First Failing Applied Step in Power Query",
+        "details": "In Power BI Desktop → Transform Data, select the failing query and click Applied Steps from top to bottom. Often the auto-generated `Changed Type` step (created right after `Promoted Headers`) is the exact culprit.",
+        "commandOrSnippet": "// Inspect Formula Bar for exact mismatched spelling, case, or trailing space:\n// Example:\n//   = Table.TransformColumnTypes(PromotedHeaders, {{\"Customer_Email\", type text}})\n// Source actually sends: \"Customer Email\" or \"Customer_Email \"",
+        "language": "text"
+      },
+      {
+        "stepNumber": 2,
+        "title": "Use MissingField.Ignore for Optional / Shifting Columns",
+        "details": "In Power Query M, adding `MissingField.Ignore` as the optional final argument on `Table.RemoveColumns`, `Table.SelectColumns`, or `Table.RenameColumns` prevents one dropped optional column from crashing the whole refresh.",
+        "commandOrSnippet": "// Crash-proof column selection & removal in Power Query M:\nSelectedCols = Table.SelectColumns(Source, {\"OrderID\", \"OrderDate\", \"Amount\", \"PromoCode\"}, MissingField.Ignore),\nRenamedCols  = Table.RenameColumns(SelectedCols, {{\"Amount\", \"GrossAmount\"}}, MissingField.Ignore)",
+        "language": "text"
+      },
+      {
+        "stepNumber": 3,
+        "title": "Trim Hidden Spaces & Fix Header Case Drift Dynamically",
+        "details": "CSV/Excel exports frequently introduce stray spaces (`\"Email \"`) or non-breaking spaces. Normalize all column headers right after `PromoteHeaders` using `Table.TransformColumnNames`.",
+        "commandOrSnippet": "// Clean leading/trailing whitespace & line breaks from every header:\nCleanHeaders = Table.TransformColumnNames(PromotedHeaders, each Text.Trim(Text.Clean(_)))",
+        "language": "text"
+      },
+      {
+        "stepNumber": 4,
+        "title": "Check Excel/CSV Column Count Argument (`Columns=`)",
+        "details": "When importing CSV files, Power Query auto-writes `Csv.Document(File, [Delimiter=\",\", Columns=12, ...])`. If the upstream export later adds a 13th column, remove the hard-coded `Columns=12` argument so Power Query reads all columns dynamically.",
+        "commandOrSnippet": "// BEFORE (breaks when CSV adds columns!):\nSource = Csv.Document(File.Contents(\"sales.csv\"), [Delimiter=\",\", Columns=12, Encoding=65001])\n// AFTER (dynamic column count):\nSource = Csv.Document(File.Contents(\"sales.csv\"), [Delimiter=\",\", Encoding=65001, QuoteStyle=QuoteStyle.Csv])",
+        "language": "text"
+      }
+    ],
+    "preventionTips": [
+      "Always remove the hard-coded `Columns=N` argument from auto-generated `Csv.Document()` steps.",
+      "Prefer SQL views with explicit column aliases (`SELECT col AS ExpectedName`) as your Power BI contract layer.",
+      "Avoid leaving redundant `Changed Type` steps scattered through the middle of a query—set types once near the end."
+    ],
+    "faqs": [
+      {
+        "question": "Why did my scheduled refresh suddenly break with Column not found when nobody touched Power BI?",
+        "answer": "Someone renamed a header, added a trailing space, or changed a column in the upstream Excel/SharePoint/SQL source. Power Query matches column names case-sensitively and character-for-character."
+      },
+      {
+        "question": "Does deleting an auto-generated Changed Type step fix the error safely?",
+        "answer": "Usually yes for the failing column—just verify remaining numeric and date columns still keep proper data types (`Decimal`, `Date`, `Whole Number`) before saving."
+      }
+    ],
+    "relatedSlugs": [
+      "dax-circular-dependency-detected",
+      "scheduled-refresh-timeout",
+      "credentials-invalid-refresh-failed"
+    ],
+    "lastUpdated": "2026-12-19"
+  },
+  {
+    "slug": "scheduled-refresh-timeout",
+    "platform": "power-bi",
+    "errorCode": "REFRESH_TIMEOUT",
+    "title": "Power BI Service: Refresh Failed Due to Timeout",
+    "metaTitle": "Fix Power BI Scheduled Refresh Failed: Timeout",
+    "metaDescription": "Fix Power BI Service scheduled refresh timeouts (2h Pro / 5h Premium) using Query Folding, Incremental Refresh, SQL views, and column pruning.",
+    "severity": "Critical",
+    "affectedVersions": [
+      "Power BI Pro (2-Hour Refresh Limit)",
+      "Power BI Premium / PPU / Fabric (5-Hour Limit)",
+      "Power Query / SQL / REST APIs"
+    ],
+    "rawErrorSignature": "Processing error: The refresh has timed out. Please try again later.\nBefore the data import for 'FactSales' finished, its data source timed out (exceeded 120 minute Pro limit / 300 minute Premium limit).",
+    "rootCause": "The semantic model refresh exceeded Power BI Service's hard timeout (2 hours on Pro/Shared capacity, 5 hours on Premium/PPU/Fabric) or an individual data source connection timed out. The primary causes are **broken Query Folding** (forcing Power BI to download entire raw tables and filter locally), importing unused wide columns/history, slow row-by-row web API pagination, or unindexed SQL joins.",
+    "quickFixSummary": "Verify Query Folding stays intact (`View Native Query` enabled in Power Query), push heavy joins/filters into indexed SQL views, drop unused high-cardinality columns, and enable **Incremental Refresh** so daily refreshes only process the last few days.",
+    "fixSteps": [
+      {
+        "stepNumber": 1,
+        "title": "Verify Query Folding Is Active on SQL / Warehouse Sources",
+        "details": "In Power Query Editor, right-click your latest steps—if **View Native Query** is greyed out, Query Folding broke and Power BI is downloading millions of raw rows into memory before filtering! Reorder filtering/column removal ABOVE non-folding transformations.",
+        "commandOrSnippet": "// Steps that commonly BREAK Query Folding if placed too early:\n// - Text.Combine / complex custom M columns\n// - Changing type via locale\n// - Merging queries from two DIFFERENT servers\n// FIX: Keep Table.SelectRows (date/status) and Table.SelectColumns at the very TOP!",
+        "language": "text"
+      },
+      {
+        "stepNumber": 2,
+        "title": "Enable Incremental Refresh for Large Fact Tables",
+        "details": "Instead of reloading 5 years of historical rows every morning, define `RangeStart` and `RangeEnd` DateTime parameters, filter the fact table (`>= RangeStart` and `< RangeEnd`), and configure Incremental Refresh (e.g., archive 5 years, refresh last 7 days).",
+        "commandOrSnippet": "// Required exact parameter names (case-sensitive, Date/Time type):\n//   RangeStart = #datetime(2026, 1, 1, 0, 0, 0)\n//   RangeEnd   = #datetime(2026, 1, 8, 0, 0, 0)\nTable.SelectRows(Source, each [OrderDate] >= RangeStart and [OrderDate] < RangeEnd)",
+        "language": "text"
+      },
+      {
+        "stepNumber": 3,
+        "title": "Prune Unused Columns & Disable Auto Date/Time",
+        "details": "Remove unused GUID/text/JSON description columns early and turn off `Auto date/time` under Options → Data Load (it secretly builds hidden calendar tables for every single date column, ballooning model size and refresh time).",
+        "commandOrSnippet": "# High-impact performance wins:\n# 1. File -> Options -> Current File -> Data Load -> Uncheck 'Auto date/time'\n# 2. Remove unused raw audit/JSON/comment columns before loading\n# 3. Disable 'Enable load' on staging/helper Power Query tables",
+        "language": "text"
+      },
+      {
+        "stepNumber": 4,
+        "title": "Raise Source CommandTimeout (Only for Slow Valid SQL Views)",
+        "details": "If a single valid SQL query times out at 10 minutes (not the 2-hour model cap), add `CommandTimeout=#duration(0,0,30,0)` in the source connector—while also adding indexes on filter/join keys.",
+        "commandOrSnippet": "Source = Sql.Database(\n    \"sql.example.com\",\n    \"AnalyticsDB\",\n    [CommandTimeout = #duration(0, 0, 30, 0), Query = \"SELECT * FROM dbo.vw_FactSales_Recent\"]\n)",
+        "language": "text"
+      }
+    ],
+    "preventionTips": [
+      "Always check Refresh History duration trends in Power BI Service—investigate whenever runtime crosses 50% of your plan cap.",
+      "Avoid refreshing heavy models on the exact `:00` top-of-the-hour slot when shared gateways and SQL servers peak.",
+      "Build a dedicated Star Schema in SQL/Warehouse views rather than performing multi-table joins inside Power Query M."
+    ],
+    "faqs": [
+      {
+        "question": "What are Power BI Service's maximum scheduled refresh timeout limits?",
+        "answer": "Power BI Pro (Shared capacity) enforces a hard 2-hour (120-minute) timeout per semantic model refresh. Premium, PPU, and Fabric capacities allow up to 5 hours (300 minutes)."
+      },
+      {
+        "question": "Does Incremental Refresh work if Query Folding is broken on my source?",
+        "answer": "No—Incremental Refresh depends on Query Folding to pass `RangeStart`/`RangeEnd` filters down to the database. Without folding, Power BI still pulls the entire table for every partition."
+      }
+    ],
+    "relatedSlugs": [
+      "gateway-offline-unreachable",
+      "credentials-invalid-refresh-failed",
+      "expression-error-column-not-found"
+    ],
+    "lastUpdated": "2026-12-19"
+  }
+]
