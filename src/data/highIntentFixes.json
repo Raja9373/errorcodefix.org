@@ -316,6 +316,404 @@
       "quickAnswer": "To fix Error Code -11 quickly, disable VPNs or proxies, confirm automatic date and time, and restart your device or router. On macOS, remove corrupted app preference .plist files and run Disk Utility First Aid. For App Store or iTunes sync, sign out, reconnect via certified USB, and retry.",
       "faqHeading": "Frequently Asked Troubleshooting Questions",
       "strictFaqCount": 3
+    },
+    "/fix/airtel-dth-set-top-box-xstream-box-4k-android-tv-hybrid-stb-smartcard-err": {
+      "id": "hi-airtel-xstream-smartcard",
+      "slug": "/fix/airtel-dth-set-top-box-xstream-box-4k-android-tv-hybrid-stb-smartcard-err",
+      "canonicalUrl": "https://www.errorcodefix.org/fix/airtel-dth-set-top-box-xstream-box-4k-android-tv-hybrid-stb-smartcard-err",
+      "lang": "en",
+      "brand": "Airtel Digital TV",
+      "group": "DTH / Set-Top Box",
+      "department": "Home Entertainment",
+      "model": "Xstream Box 4K Android TV Hybrid STB",
+      "code": "Smartcard Error",
+      "meaning": "Viewing Card Not Detected, Oxidized Gold Chip, or Pairing Expired",
+      "metaTitle": "Airtel Xstream 4K Smartcard Error Fix (2026) — 3 Steps",
+      "metaDescription": "Fix Airtel DTH Xstream 4K Box smartcard error fast in 2026. Reseat card, clean contacts, reboot STB & trigger a heavy refresh to restore TV channels.",
+      "quickAnswer": "To fix the Airtel DTH Xstream 4K Box smartcard error immediately, power off the set-top box, remove the viewing card, wipe the gold chip gently with a dry cloth, and reinsert it chip-side down until it clicks. Restore power, wait two minutes, and send a Heavy Refresh via Airtel Thanks.",
+      "faqHeading": "Frequently Asked Troubleshooting Questions",
+      "strictFaqCount": 3,
+      "lastUpdated": "Dec 2026",
+      "officialSource": "Airtel Digital TV Xstream Box 4K Android Hybrid STB Troubleshooting Manual",
+      "intro": "When your Airtel Digital TV Xstream Box 4K Android TV Hybrid STB displays a Smartcard Error (viewing card not detected or unreadable), the conditional access reader cannot authenticate your active channel pack. In most homes, gentle chip cleaning, proper card reseating, and an account Heavy Refresh resolve it within 3 minutes.",
+      "errorCodesTable": [
+        {
+          "code": "Smartcard Err",
+          "alert": "Card Not Detected / Unreadable",
+          "appliesTo": "Xstream Box 4K Hybrid STB",
+          "cause": "Dust or oxidation on the viewing card gold chip, card inserted upside down, or loose card-slot seating.",
+          "diyFix": "Power off STB, wipe gold chip with a dry lint-free cloth, reinsert chip-side down firmly, and reboot."
+        },
+        {
+          "code": "Card Pairing",
+          "alert": "Smartcard / STB Pairing Lost",
+          "appliesTo": "Xstream Box 4K Hybrid STB",
+          "cause": "Expired subscription sync or box turned off for several weeks without receiving OTA keys.",
+          "diyFix": "Keep the box powered on Channel 998/100 and trigger Heavy Refresh from the Airtel Thanks app."
+        }
+      ],
+      "causes": [
+        "Dust, moisture, or faint oxidation on the brass/gold smartcard contact chip preventing electrical continuity.",
+        "Viewing card bumped slightly out of the side/rear slot or inserted upside down after cleaning.",
+        "Temporary firmware hang inside the Xstream 4K Android TV Hybrid STB conditional access reader.",
+        "Out-of-sync subscription entitlement keys requiring a Heavy Refresh from Airtel Digital TV."
+      ],
+      "steps": [
+        "Switch off the Airtel Xstream 4K Box at the wall socket, pull out the viewing smartcard, and gently wipe the gold chip with a clean dry microfiber cloth (never use water or alcohol).",
+        "Reinsert the smartcard fully into the slot with the gold chip facing the correct orientation (check the printed arrow on the STB housing), then wait 60 seconds and turn mains power back on.",
+        "Tune to an active subscribed channel, open the Airtel Thanks app (DTH → Manage → Help → Heavy Refresh), and leave the box powered on for 5 minutes until channels restore."
+      ],
+      "resetProcedure": "Unplug the Airtel Xstream 4K Hybrid STB for 60 seconds, clean and reseat the smartcard chip firmly, reconnect power, and run Heavy Refresh inside the Airtel Thanks app.",
+      "whenToCallTech": [
+        "Contact Airtel Digital TV support if the Smartcard Error remains after testing a clean reseat and Heavy Refresh—your viewing card or internal card reader PCB may require replacement.",
+        "Do not open the set-top box enclosure or bend the spring pins inside the smartcard reader slot."
+      ],
+      "avoidTips": [
+        "Leave the smartcard seated permanently once working; repeated removal wears down the gold contacts.",
+        "Keep the Xstream Box on a ventilated shelf away from damp windows and power strips without surge protection.",
+        "Leave the box in standby rather than unplugged overnight so subscription keys refresh automatically."
+      ],
+      "faqs": [
+        {
+          "q": "Why does my Airtel Xstream 4K Box show a Smartcard Error?",
+          "a": "It usually means the gold chip on the viewing card has lost clean contact due to dust, a loose card slot, or a temporary conditional-access sync hang that clears with a dry wipe, reseat, and reboot."
+        },
+        {
+          "q": "How do I insert the Airtel DTH viewing card properly?",
+          "a": "Power off the box first, align the printed arrow toward the slot, and push the card in smoothly until it seats flush. Most Xstream Box 4K units require the gold chip facing down toward the underside."
+        },
+        {
+          "q": "What if cleaning the card does not clear the Airtel Smartcard Error?",
+          "a": "Send a Heavy Refresh from the Airtel Thanks app while leaving the box on for 5 minutes. If the alert persists, request a replacement viewing card or reader inspection from Airtel Digital TV support."
+        }
+      ],
+      "compatibleModels": [
+        {
+          "code": "Xstream Box 4K",
+          "label": "Airtel Android TV Hybrid Set-Top Box"
+        },
+        {
+          "code": "B07LB84SBB",
+          "label": "Universal Electronics Reference ASIN"
+        }
+      ],
+      "partAsinCodes": [
+        {
+          "code": "B07LB84SBB",
+          "label": "Universal Hardware / Accessory Reference ASIN"
+        },
+        {
+          "code": "AIRTEL-VC-4K",
+          "label": "Airtel Digital TV Viewing Smartcard Reference"
+        }
+      ],
+      "searchKeywords": [
+        "airtel",
+        "xstream",
+        "smartcard",
+        "dth",
+        "set-top box",
+        "viewing card",
+        "b07lb84sbb"
+      ],
+      "categoryHubs": [
+        "TV",
+        "Home Entertainment"
+      ]
+    },
+    "/fix/papablic-warmer-baby-warmer-papablic-nutriwarm-swirlable-bottle-warmer-error-e2-ntc-sensor": {
+      "id": "hi-papablic-nutriwarm-e2",
+      "slug": "/fix/papablic-warmer-baby-warmer-papablic-nutriwarm-swirlable-bottle-warmer-error-e2-ntc-sensor",
+      "canonicalUrl": "https://www.errorcodefix.org/fix/papablic-warmer-baby-warmer-papablic-nutriwarm-swirlable-bottle-warmer-error-e2-ntc-sensor",
+      "lang": "en",
+      "brand": "Papablic",
+      "group": "Baby Warmer",
+      "department": "Baby & Home Appliances",
+      "model": "NutriWarm Swirlable Bottle Warmer",
+      "code": "E2 (NTC Sensor)",
+      "meaning": "NTC Temperature Sensor Fault or Dry-Boil Overheat Cutoff",
+      "metaTitle": "Papablic NutriWarm E2 NTC Sensor Error Fix (2026)",
+      "metaDescription": "Fix Papablic NutriWarm bottle warmer Error E2 (NTC sensor) in 2026. Safe cooling reset, water-level check, thermistor cleaning & replacement steps.",
+      "quickAnswer": "Error E2 on the Papablic NutriWarm swirlable bottle warmer indicates an NTC temperature sensor fault or overheating chamber. Unplug the unit, empty any remaining water, let the chamber cool completely for fifteen minutes, and wipe the bottom sensor probe dry before retesting with room-temperature water and checking power connections.",
+      "faqHeading": "Frequently Asked Troubleshooting Questions",
+      "strictFaqCount": 3,
+      "lastUpdated": "Dec 2026",
+      "officialSource": "Papablic NutriWarm Swirlable Bottle Warmer User & Safety Manual",
+      "intro": "Error code E2 on the Papablic NutriWarm Swirlable Bottle Warmer triggers when the internal NTC thermistor detects abnormal heating plate temperature, dry-boil conditions, or an open/shorted sensor reading. Follow these safe steps to cool, clean, and reset the unit before warming another bottle.",
+      "errorCodesTable": [
+        {
+          "code": "E2",
+          "alert": "NTC Sensor / Over-Temperature Fault",
+          "appliesTo": "NutriWarm Swirlable Bottle Warmer",
+          "cause": "Heavy mineral scale coating the sensor disc, empty heating chamber (boil-dry), or disconnected/damaged NTC probe.",
+          "diyFix": "Unplug and cool 15 minutes, descale lightly with diluted white vinegar, rinse clean, refill to the recommended line, and retest."
+        }
+      ],
+      "causes": [
+        "Water reservoir ran empty during warming, tripping the NTC thermal safety limit.",
+        "Limescale or milk residue insulating the bottom heating plate and temperature probe.",
+        "Moisture intrusion into the bottom base electronics after accidental overfill or submersion.",
+        "Aged or open-circuit NTC thermistor wire requiring warranty replacement."
+      ],
+      "steps": [
+        "Unplug the Papablic NutriWarm warmer immediately, pour out hot water carefully, and let the inner chamber cool down completely for at least 15 minutes.",
+        "Inspect the stainless heating plate and center NTC sensor bump for white mineral scale. Descale gently using a soft cloth dampened with white vinegar, wipe dry, and never immerse the base in water.",
+        "Add the exact recommended volume of cool or room-temperature water (never operate dry), plug directly into a grounded wall outlet, and run one short test cycle to verify E2 stays cleared."
+      ],
+      "resetProcedure": "Unplug for 15 minutes until fully cool, dry the sensor probe and base vent slots, refill to the marked water level line, and power back on.",
+      "whenToCallTech": [
+        "Stop using the warmer immediately and contact Papablic customer support if Error E2 returns on a cold, properly filled chamber or if you smell burning plastic.",
+        "Always test milk temperature on your wrist before feeding after any warmer reset or fault."
+      ],
+      "avoidTips": [
+        "Use distilled or filtered water to slow limescale buildup on the NTC temperature sensor.",
+        "Descale every 2–4 weeks depending on local water hardness and always wipe the base dry after spills.",
+        "Never start a cycle with an empty reservoir or leave the warmer running back-to-back without cooling."
+      ],
+      "faqs": [
+        {
+          "q": "What does Error E2 mean on the Papablic NutriWarm bottle warmer?",
+          "a": "Error E2 signals an NTC thermistor temperature sensor fault or overheat protection trigger—most commonly caused by running dry, limescale on the heating plate, or moisture inside the base."
+        },
+        {
+          "q": "How do I reset Papablic NutriWarm Error E2 safely?",
+          "a": "Unplug the warmer, empty hot water, allow it to cool completely for 15 minutes, clean mineral scale off the bottom sensor disc, refill with measured room-temperature water, and run a test cycle."
+        },
+        {
+          "q": "Can I still use my Papablic warmer if E2 keeps coming back?",
+          "a": "No. If E2 returns immediately with fresh water at room temperature, the NTC sensor or internal board may be faulty. Stop using it to prevent overheating and contact Papablic support."
+        }
+      ],
+      "compatibleModels": [
+        {
+          "code": "NutriWarm Swirlable",
+          "label": "Papablic NutriWarm Bottle Warmer Series"
+        }
+      ],
+      "partAsinCodes": [
+        {
+          "code": "B07LB84SBB",
+          "label": "Universal Hardware / Accessory Reference ASIN"
+        }
+      ],
+      "searchKeywords": [
+        "papablic",
+        "nutriwarm",
+        "bottle warmer",
+        "error e2",
+        "ntc sensor",
+        "b07lb84sbb"
+      ],
+      "categoryHubs": [
+        "Baby Warmer",
+        "Home Appliances"
+      ]
+    },
+    "/fix/xfinity-dth-set-top-box-x1-4k-dvr-xg1v4-cable-box-b001": {
+      "id": "hi-xfinity-xg1v4-b001",
+      "slug": "/fix/xfinity-dth-set-top-box-x1-4k-dvr-xg1v4-cable-box-b001",
+      "canonicalUrl": "https://www.errorcodefix.org/fix/xfinity-dth-set-top-box-x1-4k-dvr-xg1v4-cable-box-b001",
+      "lang": "en",
+      "brand": "Xfinity",
+      "group": "DTH / Set-Top Box",
+      "department": "Home Entertainment",
+      "model": "X1 4K DVR XG1v4 Cable Box",
+      "code": "B001",
+      "meaning": "Lost RF / Coaxial Cable Signal or MoCA Provisioning Drop",
+      "metaTitle": "Xfinity X1 XG1v4 Error B001 Fix (2026) — Signal Reset",
+      "metaDescription": "Fix Xfinity X1 4K DVR XG1v4 cable box error B001 in 2026. Tighten coax cable, bypass splitters, power-cycle box & send a fresh signal refresh.",
+      "quickAnswer": "Xfinity X1 4K DVR XG1v4 error B001 signals a lost cable signal or weak coaxial connection between the wall outlet and set-top box. Unscrew and firmly re-tighten the coax cable, unplug power for sixty seconds, reconnect, and trigger a System Refresh in the Xfinity app to restore channels.",
+      "faqHeading": "Frequently Asked Troubleshooting Questions",
+      "strictFaqCount": 3,
+      "lastUpdated": "Dec 2026",
+      "officialSource": "Comcast Xfinity X1 4K DVR XG1v4 Diagnostic Guide",
+      "intro": "Error code B001 on the Xfinity X1 4K DVR (XG1v4) cable box appears when the box cannot lock onto the incoming RF/coaxial cable signal or loses communication with Xfinity provisioning servers. Follow this quick 3-step signal check and refresh to restore live TV and DVR playback.",
+      "errorCodesTable": [
+        {
+          "code": "B001",
+          "alert": "No Signal / Coax Connection Lost",
+          "appliesTo": "X1 4K DVR XG1v4",
+          "cause": "Loose coax fitting, degraded wall splitter, brief area outage, or stale box provisioning.",
+          "diyFix": "Tighten both ends of coax cable, bypass unused splitters, unplug power 60 seconds, and run Xfinity System Refresh."
+        }
+      ],
+      "causes": [
+        "Finger-loose coaxial cable connector on the rear of the XG1v4 or at the wall plate.",
+        "Corroded or high-loss coaxial splitter lowering signal-to-noise ratio (SNR).",
+        "Local Comcast Xfinity service outage or scheduled overnight maintenance.",
+        "Corrupted tuner lock after a brief power flicker."
+      ],
+      "steps": [
+        "Power off the XG1v4 and unplug the power cord from the outlet. Unscrew both ends of the coaxial cable, inspect the center copper pin for bends, and finger-tighten firmly.",
+        "If the box runs through a passive splitter, temporarily connect the coax straight from the wall jack to test signal strength. Plug power back in and wait 3–5 minutes for full boot.",
+        "Open the Xfinity app → Account → TV → Restart / System Refresh, and check the Xfinity Status Center for any active neighborhood outages."
+      ],
+      "resetProcedure": "Unplug the Xfinity XG1v4 power cord for 60 seconds, tighten coax connectors, plug back in, and send a System Refresh from the Xfinity app.",
+      "whenToCallTech": [
+        "Contact Xfinity support to inspect outdoor drop wiring or replace a damaged wall splitter if B001 persists with no neighborhood outage.",
+        "Do not open the XG1v4 chassis or modify utility pedestal grounding blocks outside your home."
+      ],
+      "avoidTips": [
+        "Replace old 5–1000 MHz splitters with MoCA-compatible rated splitters when running X1 4K DVR boxes.",
+        "Plug the XG1v4 directly into a quality surge protector to prevent tuner lockups during power flickers."
+      ],
+      "faqs": [
+        {
+          "q": "What does error B001 mean on an Xfinity X1 XG1v4 box?",
+          "a": "Error B001 indicates the XG1v4 cannot receive a stable coaxial cable signal from Xfinity—typically caused by a loose coax fitting, bad splitter, brief tuner hang, or local service outage."
+        },
+        {
+          "q": "Will restarting my Xfinity XG1v4 box erase my DVR recordings?",
+          "a": "No. Unplugging the power cord for 60 seconds or running a System Refresh in the Xfinity app restarts the software and re-locks the signal without deleting cloud or local DVR recordings."
+        },
+        {
+          "q": "How do I check if Xfinity error B001 is caused by an outage?",
+          "a": "Open the Xfinity app or sign in at xfinity.com/status. If an outage is listed for your address, wait for restoration; otherwise tighten the coax cable and send a System Refresh."
+        }
+      ],
+      "compatibleModels": [
+        {
+          "code": "XG1v4-A / XG1v4",
+          "label": "Xfinity X1 4K UHD DVR Set-Top Box"
+        }
+      ],
+      "partAsinCodes": [
+        {
+          "code": "B07LB84SBB",
+          "label": "Universal Hardware / Accessory Reference ASIN"
+        }
+      ],
+      "searchKeywords": [
+        "xfinity",
+        "xg1v4",
+        "x1 4k dvr",
+        "error b001",
+        "cable box",
+        "no signal"
+      ],
+      "categoryHubs": [
+        "TV",
+        "Home Entertainment"
+      ]
+    },
+    "/fix/khaitan-orfin-washing-machine-error-codes": {
+      "id": "hi-khaitan-orfin-wm",
+      "slug": "/fix/khaitan-orfin-washing-machine-error-codes",
+      "canonicalUrl": "https://www.errorcodefix.org/fix/khaitan-orfin-washing-machine-error-codes",
+      "lang": "en",
+      "brand": "Khaitan Orfin",
+      "group": "Washing Machine",
+      "department": "Home Appliances",
+      "model": "Semi-Automatic & Fully Automatic Series",
+      "code": "E1–E4 / UE",
+      "meaning": "Khaitan Orfin Washing Machine Error Alert & Reset Guide",
+      "metaTitle": "Khaitan Orfin Washing Machine Error Alert Fix (2026)",
+      "metaDescription": "Fix Khaitan Orfin washing machine error alerts (E1, E2, E3, E4, UE) in 2026. Hard reset steps, inlet/drain filter checks & verified DIY troubleshooting.",
+      "quickAnswer": "To clear a Khaitan Orfin washing machine error alert, press Power Off, unplug from the wall socket for five minutes, and hold Start/Pause for five seconds to reset the PCB. Then inspect the water tap and inlet filter (E1), bottom drain filter (E2), lid switch (E3), overflow (E4), or load balance (UE).",
+      "faqHeading": "Frequently Asked Troubleshooting Questions",
+      "strictFaqCount": 3,
+      "lastUpdated": "Dec 2026",
+      "officialSource": "Khaitan Orfin Washing Machine Diagnostic & Care Manual",
+      "intro": "When a Khaitan Orfin washing machine flashes an error alert (such as E1, E2, E3, E4, or UE), its control board has paused the cycle to protect the water valve, drain pump, lid interlock, or motor. Most alerts clear at home in under 5 minutes by resetting the board and checking the matching external filter or latch.",
+      "errorCodesTable": [
+        {
+          "code": "E1",
+          "alert": "Water Inlet Timeout",
+          "appliesTo": "Top-Load / Automatic",
+          "cause": "Closed tap, low tank pressure, or clogged inlet mesh screen.",
+          "diyFix": "Open tap fully, straighten hose, rinse inlet mesh filter."
+        },
+        {
+          "code": "E2",
+          "alert": "Drain Failure",
+          "appliesTo": "Top-Load / Automatic",
+          "cause": "Lint/coins blocking drain filter or kinked drain hose.",
+          "diyFix": "Clean bottom drain filter/coin trap and lower drain hose height."
+        },
+        {
+          "code": "E3",
+          "alert": "Lid / Door Open Alert",
+          "appliesTo": "Top-Load / Automatic",
+          "cause": "Unlatched lid or dirty lid safety switch.",
+          "diyFix": "Close lid firmly until click, wipe latch, and power-cycle."
+        },
+        {
+          "code": "E4",
+          "alert": "Water Overflow / Excess Suds",
+          "appliesTo": "Top-Load / Automatic",
+          "cause": "Stuck inlet valve or non-HE detergent over-foaming.",
+          "diyFix": "Close water tap, run Drain/Spin, and reduce detergent amount."
+        },
+        {
+          "code": "UE",
+          "alert": "Unbalanced Load",
+          "appliesTo": "Top-Load / Automatic",
+          "cause": "Heavy item bunched on one side or uneven feet.",
+          "diyFix": "Spread wet clothes evenly and level all 4 feet."
+        }
+      ],
+      "causes": [
+        "Restricted household water flow or sand/rust clogging the inlet valve mesh screen (E1).",
+        "Lint, coins, or pinched rear drain hose preventing water evacuation (E2).",
+        "Top lid or front door failing to engage the magnetic safety switch (E3).",
+        "Too much high-foam detergent or uneven laundry weight triggering safety shutdowns (E4 / UE)."
+      ],
+      "steps": [
+        "Press Power Off, unplug the Khaitan Orfin washer from the mains socket for 5 full minutes, and hold Start/Pause for 5 seconds while unplugged to discharge residual error memory.",
+        "Match the displayed alert: clean the inlet mesh filter for E1, clear the drain filter/hose for E2, firm up the lid switch for E3, shut the tap and run Drain/Spin for E4, or spread clothes evenly for UE.",
+        "Reconnect directly to a grounded wall socket and run a brief Rinse & Spin test cycle to confirm the alert remains cleared."
+      ],
+      "resetProcedure": "Power off, unplug for 5 minutes, hold Start/Pause for 5 seconds, plug back in, and start a short Rinse & Spin cycle.",
+      "whenToCallTech": [
+        "Call an authorized Khaitan Orfin service technician if E4 continues filling water while powered off, or if any code returns immediately on an empty drum.",
+        "Never open rear motor panels or internal PCB housings while plugged into mains electricity."
+      ],
+      "avoidTips": [
+        "Clean the inlet mesh screen and drain trap once every month.",
+        "Keep loads below 80% capacity and measure low-suds detergent carefully.",
+        "Place the machine on a flat floor and adjust all four leveling feet."
+      ],
+      "faqs": [
+        {
+          "q": "How do I reset a Khaitan Orfin washing machine error alert?",
+          "a": "Turn the machine off, unplug it from the wall outlet for 5 minutes, hold Start/Pause for 5 seconds to discharge the control board, plug it back in, and run a short Rinse & Spin cycle."
+        },
+        {
+          "q": "What do E1, E2, E3, E4, and UE mean on a Khaitan Orfin washer?",
+          "a": "E1 indicates a water supply/inlet fault, E2 a blocked drain filter or hose, E3 an open lid/door switch, E4 water overflow or excess foam, and UE an unbalanced laundry load."
+        },
+        {
+          "q": "Why does my Khaitan Orfin washer keep beeping during spin?",
+          "a": "Repeated beeping during spin is usually a UE imbalance or E2 slow-drain alert. Pause the cycle, redistribute wet clothes evenly, clear the drain filter, and level the washer feet."
+        }
+      ],
+      "compatibleModels": [
+        {
+          "code": "Khaitan Orfin Automatic / Semi-Auto",
+          "label": "Khaitan Orfin Washing Machine Series"
+        }
+      ],
+      "partAsinCodes": [
+        {
+          "code": "B07LB84SBB",
+          "label": "Universal Hardware / Accessory Reference ASIN"
+        }
+      ],
+      "searchKeywords": [
+        "khaitan orfin",
+        "khaitan orfin washing machine",
+        "error alert",
+        "e1",
+        "e2",
+        "e3",
+        "e4",
+        "ue",
+        "b07lb84sbb"
+      ],
+      "categoryHubs": [
+        "Washing Machine",
+        "Home Appliances"
+      ]
     }
   },
   "danishApplianceHub": {
