@@ -587,14 +587,27 @@ function injectRobotsMeta(html, content) {
   return out.replace("<head>", `<head><meta name="robots" content="${escapeHtml(content)}" />`);
 }
 
+function stripHreflangLinks(html) {
+  return html.replace(/<link\s+rel=["']alternate["']\s+hreflang=["'][^"']*["'][^>]*\/?>/gi, "");
+}
+
+function stripCanonicalAndHreflang(html) {
+  return stripHreflangLinks(html).replace(/<link\s+rel=["']canonical["'][^>]*\/?>/gi, "");
+}
+
 function applySeoShell(baseHtml, { lang, metaTitle, metaDescription, canonicalUrl, schemaJson, modalTitleHtml, fixBodyHtml, hreflangExtra, robotsContent }) {
-  let out = baseHtml;
+  let out = stripHreflangLinks(baseHtml);
+  const isNoindex = Boolean(robotsContent && /noindex/i.test(robotsContent));
   if (lang && lang !== "en") {
     out = out.replace(/<html lang="[^"]*">/i, `<html lang="${escapeHtml(lang)}">`);
   }
   out = out.replace(/<title>[\s\S]*?<\/title>/i, `<title>${escapeHtml(metaTitle)}</title>`);
   out = out.replace(/<meta name="description" content="[^"]*"\s*\/?>/i, `<meta name="description" content="${escapeHtml(metaDescription)}" />`);
-  out = out.replace(/<link rel="canonical" href="[^"]*"\s*\/?>/i, `<link rel="canonical" href="${escapeHtml(canonicalUrl)}" />`);
+  if (isNoindex) {
+    out = out.replace(/<link\s+rel=["']canonical["'][^>]*\/?>/gi, "");
+  } else {
+    out = out.replace(/<link rel="canonical" href="[^"]*"\s*\/?>/i, `<link rel="canonical" href="${escapeHtml(canonicalUrl)}" />`);
+  }
   out = out.replace(/<meta property="og:title" content="[^"]*"\s*\/?>/i, `<meta property="og:title" content="${escapeHtml(metaTitle)}" />`);
   out = out.replace(/<meta property="og:description" content="[^"]*"\s*\/?>/i, `<meta property="og:description" content="${escapeHtml(metaDescription)}" />`);
   out = out.replace(/<meta property="og:url" content="[^"]*"\s*\/?>/i, `<meta property="og:url" content="${escapeHtml(canonicalUrl)}" />`);
@@ -603,14 +616,12 @@ function applySeoShell(baseHtml, { lang, metaTitle, metaDescription, canonicalUr
   if (robotsContent) {
     out = injectRobotsMeta(out, robotsContent);
   }
+  const safeHreflang = isNoindex ? "" : (hreflangExtra || "");
+  out = out.replace(/<script id="homeFaqSchema" type="application\/ld\+json">[\s\S]*?<\/script>/i, "");
   if (schemaJson) {
-    out = out.replace(/<script id="homeFaqSchema" type="application\/ld\+json">[\s\S]*?<\/script>/i, "");
-    out = out.replace("</head>", `${hreflangExtra || ""}<script id="dynamicFixSchema" type="application/ld+json">${schemaJson}</script></head>`);
-  } else if (hreflangExtra) {
-    out = out.replace(/<script id="homeFaqSchema" type="application\/ld\+json">[\s\S]*?<\/script>/i, "");
-    out = out.replace("</head>", `${hreflangExtra}</head>`);
-  } else {
-    out = out.replace(/<script id="homeFaqSchema" type="application\/ld\+json">[\s\S]*?<\/script>/i, "");
+    out = out.replace("</head>", `${safeHreflang}<script id="dynamicFixSchema" type="application/ld+json">${schemaJson}</script></head>`);
+  } else if (safeHreflang) {
+    out = out.replace("</head>", `${safeHreflang}</head>`);
   }
 
   out = out.replace(/<h1 id="i18nHeroTitle"([^>]*)>([\s\S]*?)<\/h1>/i, `<h2 id="i18nHeroTitle"$1>$2</h2>`);
@@ -948,7 +959,7 @@ function renderDanishHubHtml(baseHtml, hub, reqPath, robotsContent) {
     ${buildRelatedSameBrandCategoryHtml(cleanPath, "Bosch", "Washing Machine", "appliances")}
   </div>`;
 
-  const hreflangExtra = `<link rel="alternate" hreflang="da" href="${escapeHtml(canonicalUrl)}" />`;
+  const hreflangExtra = `<link rel="alternate" hreflang="x-default" href="${CANONICAL_ORIGIN}/" /><link rel="alternate" hreflang="en" href="${CANONICAL_ORIGIN}/" /><link rel="alternate" hreflang="da" href="${escapeHtml(canonicalUrl)}" />`;
 
   return applySeoShell(baseHtml, {
     lang: "da",
@@ -1120,27 +1131,40 @@ function renderCategoryHubHtml(baseHtml, cat, allCats, robotsContent) {
 }
 
 function renderNotFoundHtml(baseHtml, normPath) {
-  const modalTitleHtml = `<span translate="no" class="error-code-tag notranslate">404</span> Error Code Guide Not Found`;
-  const fixBodyHtml = `<main style="max-width:820px; margin:0 auto; text-align:center; padding:12px 0;">
-    <h1 class="fix-h1">404 — Error Code Guide Not Found</h1>
-    <p class="fix-intro-para" style="text-align:left;">The page <code translate="no" class="notranslate">${escapeHtml(normPath)}</code> does not match an active verified guide in our curated index. Use the 3-step error lookup on the homepage or browse our verified device hubs below.</p>
-    <div style="display:flex; flex-wrap:wrap; justify-content:center; gap:12px; margin:22px 0;">
-      <a href="/" class="btn-gold" style="text-decoration:none;">Return to Error Lookup</a>
-      <a href="/category/washing-machine" class="btn-gold" style="text-decoration:none; background:var(--ivory); border:1px solid var(--gold);">Washing Machine Hub</a>
-      <a href="/category/air-conditioner" class="btn-gold" style="text-decoration:none; background:var(--ivory); border:1px solid var(--gold);">Air Conditioner Hub</a>
+  return `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<meta name="robots" content="noindex, nofollow" />
+<title>404 — Page Not Found | errorcodefix.org</title>
+<meta name="description" content="The requested page was not found on errorcodefix.org. Return to the error code lookup to find verified troubleshooting guides." />
+<style>
+  body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;background:#F8F6F0;color:#0A1633;display:flex;align-items:center;justify-content:center;min-height:100vh;padding:20px;box-sizing:border-box}
+  .nf-card{max-width:680px;width:100%;background:#FFFFFF;border:2px solid #C9A227;border-radius:16px;padding:34px 28px;text-align:center;box-shadow:0 12px 32px rgba(10,22,51,.08)}
+  .nf-badge{display:inline-block;background:#0A1633;color:#F3DC89;font-weight:800;font-size:.9rem;padding:4px 12px;border-radius:6px;margin-bottom:14px}
+  h1{font-size:1.7rem;margin:0 0 12px;color:#0A1633}
+  p{font-size:.96rem;line-height:1.6;color:#334155;margin:0 0 22px}
+  code{background:#EEF2FF;color:#0A1633;padding:2px 6px;border-radius:4px;word-break:break-all}
+  .nf-links{display:flex;flex-wrap:wrap;justify-content:center;gap:10px}
+  .nf-btn{display:inline-block;padding:10px 18px;border-radius:8px;font-weight:700;font-size:.9rem;text-decoration:none;background:#C9A227;color:#0A1633;border:1px solid #C9A227}
+  .nf-btn.alt{background:#F8F6F0;color:#0A1633}
+</style>
+</head>
+<body>
+  <main class="nf-card">
+    <span class="nf-badge">404 NOT FOUND</span>
+    <h1>Error Code Guide Not Found</h1>
+    <p>The URL <code translate="no">${escapeHtml(normPath)}</code> does not match an active verified guide in our index. Use the error code lookup or browse our active hubs below.</p>
+    <div class="nf-links">
+      <a href="/" class="nf-btn">Return to Error Lookup</a>
+      <a href="/b2b-software" class="nf-btn alt">B2B Software Hub</a>
+      <a href="/category/washing-machine" class="nf-btn alt">Washing Machine Hub</a>
+      <a href="/category/air-conditioner" class="nf-btn alt">Air Conditioner Hub</a>
     </div>
-  </main>`;
-
-  return applySeoShell(baseHtml, {
-    lang: "en",
-    metaTitle: "404 — Page Not Found | errorcodefix.org",
-    metaDescription: "The requested page was not found. Use errorcodefix.org to look up verified brand and model error code guides across appliances and devices.",
-    canonicalUrl: `${CANONICAL_ORIGIN}/`,
-    schemaJson: "",
-    modalTitleHtml,
-    fixBodyHtml,
-    robotsContent: "noindex, nofollow"
-  });
+  </main>
+</body>
+</html>`;
 }
 
 let cachedB2BPlatforms = null;
@@ -1728,18 +1752,29 @@ export function renderFixHtml(baseHtml, reqPath, opts = {}) {
   const robotsContent = opts.robotsContent || null;
 
   if (normPath === "/" || normPath === "/index.html") {
-    return robotsContent ? injectRobotsMeta(baseHtml, robotsContent) : baseHtml;
+    if (!robotsContent) return baseHtml;
+    let out = baseHtml;
+    if (/noindex/i.test(robotsContent)) {
+      out = stripCanonicalAndHreflang(out);
+      out = out.replace(/<script id="homeFaqSchema" type="application\/ld\+json">[\s\S]*?<\/script>/i, "");
+    }
+    return injectRobotsMeta(out, robotsContent);
   }
   if (normPath === "/ecf-ops-9x7k") {
-    return injectRobotsMeta(baseHtml, "noindex, nofollow, noarchive");
+    return injectRobotsMeta(stripCanonicalAndHreflang(baseHtml), "noindex, nofollow, noarchive");
   }
   if (normPath === "/hi") {
-    let out = baseHtml;
+    let out = stripHreflangLinks(baseHtml);
+    const isNoindex = Boolean(robotsContent && /noindex/i.test(robotsContent));
     out = out.replace(/<html lang="[^"]*">/i, `<html lang="hi">`);
     out = out.replace(/<title>[\s\S]*?<\/title>/i, `<title>किसी भी उपकरण और डिवाइस का एरर कोड 3 आसान चरणों में ठीक करें (2026) | errorcodefix.org</title>`);
-    out = out.replace(/<link rel="canonical" href="[^"]*"\s*\/?>/i, `<link rel="canonical" href="${CANONICAL_ORIGIN}/hi" />`);
+    if (isNoindex) {
+      out = out.replace(/<link\s+rel=["']canonical["'][^>]*\/?>/gi, "");
+    } else {
+      out = out.replace(/<link rel="canonical" href="[^"]*"\s*\/?>/i, `<link rel="canonical" href="${CANONICAL_ORIGIN}/hi" />`);
+      out = out.replace("</head>", `<link rel="alternate" hreflang="x-default" href="${CANONICAL_ORIGIN}/" /><link rel="alternate" hreflang="en" href="${CANONICAL_ORIGIN}/" /><link rel="alternate" hreflang="hi" href="${CANONICAL_ORIGIN}/hi" /></head>`);
+    }
     out = out.replace(/<meta property="og:url" content="[^"]*"\s*\/?>/i, `<meta property="og:url" content="${CANONICAL_ORIGIN}/hi" />`);
-    out = out.replace("</head>", `<link rel="alternate" hreflang="hi" href="${CANONICAL_ORIGIN}/hi" /></head>`);
     if (robotsContent) out = injectRobotsMeta(out, robotsContent);
     return out;
   }
