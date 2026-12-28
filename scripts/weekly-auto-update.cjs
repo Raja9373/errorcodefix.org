@@ -47,34 +47,28 @@ function buildAutoUpdatesSitemapXML(entries, lastMod) {
   return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls}\n</urlset>\n`;
 }
 
-function updateSitemapIndexOnDisk(autoEntries, lastMod) {
-  const indexPath = path.join(ROOT_DIR, "sitemap-index.xml");
-  const autoSitemapPath = path.join(ROOT_DIR, "sitemap-auto-updates.xml");
-  const publicIndexPath = path.join(ROOT_DIR, "public", "sitemap-index.xml");
-  const publicAutoPath = path.join(ROOT_DIR, "public", "sitemap-auto-updates.xml");
-
-  const xmlBody = buildAutoUpdatesSitemapXML(autoEntries, lastMod);
-  fs.writeFileSync(autoSitemapPath, xmlBody, "utf8");
-  if (fs.existsSync(path.join(ROOT_DIR, "public"))) {
-    fs.writeFileSync(publicAutoPath, xmlBody, "utf8");
+function buildShortMetaTitle(brand, group, model, code) {
+  const lead = String(brand || "").toLowerCase().includes(String(group || "").toLowerCase())
+    ? String(brand).trim()
+    : `${String(brand).trim()} ${String(group).trim()}`;
+  const c = String(code || "").replace(/^error\s+/i, "").trim();
+  const candidates = [
+    `${lead} ${c} Error Fix (2026) — Reset Guide`,
+    `${lead} ${c} Error Fix (2026)`,
+    `${lead} ${c} Fix (2026)`
+  ];
+  for (const cand of candidates) {
+    if (cand.length <= 60) return cand;
   }
+  const m = String(model || "").trim().slice(0, 10);
+  const compact = `${String(brand).trim()} ${m ? m + " " : ""}${c} Fix (2026)`.replace(/\s+/g, " ").trim();
+  return compact.length <= 60 ? compact : compact.slice(0, 57).trimEnd() + "...";
+}
 
-  if (fs.existsSync(indexPath)) {
-    let idxXml = fs.readFileSync(indexPath, "utf8");
-    const entryTag = `  <sitemap>\n    <loc>https://www.errorcodefix.org/sitemap-auto-updates.xml</loc>\n    <lastmod>${lastMod}</lastmod>\n  </sitemap>`;
-    if (idxXml.includes("sitemap-auto-updates.xml")) {
-      idxXml = idxXml.replace(
-        /<sitemap>\s*<loc>https:\/\/www\.errorcodefix\.org\/sitemap-auto-updates\.xml<\/loc>\s*<lastmod>[^<]*<\/lastmod>\s*<\/sitemap>/,
-        entryTag.trim()
-      );
-    } else {
-      idxXml = idxXml.replace("</sitemapindex>", `${entryTag}\n</sitemapindex>`);
-    }
-    fs.writeFileSync(indexPath, idxXml, "utf8");
-    if (fs.existsSync(path.join(ROOT_DIR, "public"))) {
-      fs.writeFileSync(publicIndexPath, idxXml, "utf8");
-    }
-  }
+function updateSitemapIndexOnDisk(_autoEntries, _lastMod) {
+  // Deprecated: /sitemap-auto-updates.xml intentionally returns HTTP 410 Gone.
+  // Append new verified entries directly to sitemap.xml and public/sitemap.xml instead.
+  return false;
 }
 
 function checkForUpdates(incomingCatalog = []) {
@@ -88,13 +82,9 @@ function checkForUpdates(incomingCatalog = []) {
       ...item,
       slug,
       lastUpdated: todayISO,
-      metaTitle: `${item.brand} ${item.group} ${item.model} ${item.code} Error Fix - Step by Step [2026]`,
-      metaDescription: `Fix ${item.brand} ${item.group} ${item.model} ${item.code} Error in 3 minutes. Official manual steps, causes, and solution. No technician needed.`
+      metaTitle: buildShortMetaTitle(item.brand, item.group, item.model, item.code),
+      metaDescription: `Fix ${item.brand} ${item.group} ${item.model} ${item.code} Error in 3 minutes. Official manual steps, causes, and solution. No technician needed.`.slice(0, 155)
     });
-  }
-
-  if (created.length > 0) {
-    updateSitemapIndexOnDisk(created, todayISO);
   }
 
   return {
@@ -102,7 +92,8 @@ function checkForUpdates(incomingCatalog = []) {
     intervalDays: WEEKLY_INTERVAL_DAYS,
     sourcesChecked: OFFICIAL_BRAND_SOURCES.length,
     newPagesCreated: created.length,
-    sitemapUpdated: created.length > 0,
+    sitemapUpdated: false,
+    note: "Deprecated sitemap-auto-updates.xml is disabled (HTTP 410). Merge new entries into sitemap.xml and public/sitemap.xml.",
     created
   };
 }

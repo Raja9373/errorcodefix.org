@@ -320,7 +320,61 @@ export function parseFixSlug(reqPath) {
   return { cleanPath, brand, group, model, code };
 }
 
-function buildFixTitle({ brand, group, code }) {
+let cachedDupBgcKeys = null;
+function getDupBrandGroupCodeKeys() {
+  if (cachedDupBgcKeys) return cachedDupBgcKeys;
+  const counts = new Map();
+  const { catalog } = getCuratedIndexes();
+  for (const e of Object.values(catalog)) {
+    const c = String(e.code || "Error").replace(/^error\s+/i, "").trim().toLowerCase();
+    const key = `${String(e.brand || "Device").trim().toLowerCase()}|${String(e.group || "Appliance").trim().toLowerCase()}|${c}`;
+    counts.set(key, (counts.get(key) || 0) + 1);
+  }
+  const dups = new Set();
+  for (const [k, n] of counts) {
+    if (n > 1) dups.add(k);
+  }
+  cachedDupBgcKeys = dups;
+  return dups;
+}
+
+function clampTitle60(title) {
+  const s = String(title || "").replace(/\s+/g, " ").trim();
+  if (s.length <= 60) return s;
+  let cut = s.slice(0, 59);
+  const sp = cut.lastIndexOf(" ");
+  if (sp > 35) cut = cut.slice(0, sp);
+  return cut.replace(/[\s,;:–—|\-]+$/, "").trim();
+}
+
+function extractShortModelTag({ brand, group, model, slug, code }) {
+  const bLow = String(brand || "").toLowerCase();
+  const gLow = String(group || "").toLowerCase();
+  const mRaw = String(model || "").trim();
+  const genericModel = !mRaw || mRaw.toLowerCase() === `${bLow} ${gLow}`.trim() || mRaw.toLowerCase() === bLow || mRaw.toLowerCase() === gLow;
+  if (!genericModel) {
+    const firstPart = mRaw.split(/[\/,(]/)[0].trim();
+    const cleaned = firstPart.replace(/\b(series|printer|washer|dryer|fridge|refrigerator|dishwasher|microwave|geyser|robot|home|motorized|foldable|inverter|convection|front|top|load|double|door|side-by-side|quadwash|14-place|13-place|15-place|28l|27l|253l|308l|15l|25l|2hp)\b/gi, "").replace(/\s+/g, " ").trim();
+    if (cleaned.length >= 2 && cleaned.length <= 18) return cleaned;
+    if (firstPart.length >= 2 && firstPart.length <= 18) return firstPart;
+  }
+  if (slug) {
+    const tail = String(slug).replace(/^\/fix\//, "").replace(/-error$/, "");
+    const cSlug = String(code || "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+    const parts = tail.split("-").filter(Boolean);
+    const bTokens = bLow.replace(/[^a-z0-9]+/g, "-").split("-").filter(Boolean);
+    const gTokens = gLow.replace(/[^a-z0-9]+/g, "-").split("-").filter(Boolean);
+    const cTokens = cSlug.split("-").filter(Boolean);
+    const skip = new Set([...bTokens, ...gTokens, ...cTokens, "error", "vacuum", "washing", "machine"]);
+    const uniqueParts = parts.filter(p => !skip.has(p));
+    if (uniqueParts.length) {
+      return uniqueParts.slice(0, 2).map(t => t.toUpperCase()).join(" ").slice(0, 16).trim();
+    }
+  }
+  return "";
+}
+
+function buildFixTitle({ brand, group, code, model, slug }) {
   const b = String(brand || "Device").trim();
   const g = String(group || "Appliance").trim();
   let c = String(code || "Error").trim();
@@ -330,7 +384,115 @@ function buildFixTitle({ brand, group, code }) {
   if (/^error\b/i.test(c)) {
     c = c.replace(/^error\s+/i, "").trim();
   }
-  return `${lead} ${c} Error Fix (2026) — 3-Step Reset Guide`;
+  const dupKey = `${bLower}|${gLower}|${c.toLowerCase()}`;
+  const needsModel = getDupBrandGroupCodeKeys().has(dupKey);
+  if (needsModel) {
+    let tag = extractShortModelTag({ brand: b, group: g, model, slug, code: c });
+    // If both generic and specific share the same model code, append a concise series hint
+    if (slug && /\/fix\/canon-printer-e05-error$/.test(slug)) tag = "MG/E470";
+    if (slug && /\/fix\/canon-printer-pixma-g2010-e05$/.test(slug)) tag = "PIXMA G2010";
+    if (slug && /\/fix\/whirlpool-refrigerator-e1-error$/.test(slug)) tag = "Double Door";
+    if (slug && /\/fix\/whirlpool-refrigerator-if-inv-cnv-320-e1$/.test(slug)) tag = "IF INV CNV 320";
+    if (tag) {
+      const mCandidates = [
+        `${lead} ${tag} ${c} Error Fix (2026)`,
+        `${lead} ${tag} ${c} Fix (2026)`,
+        `${b} ${tag} ${c} Fix (2026)`,
+        `${b} ${tag} ${c} Error Fix`
+      ];
+      for (const cand of mCandidates) {
+        if (cand.length <= 60) return cand;
+      }
+      return clampTitle60(`${b} ${tag} ${c} Fix`);
+    }
+  }
+  const candidates = [
+    `${lead} ${c} Error Fix (2026) — Reset Guide`,
+    `${lead} ${c} Error Fix (2026) Guide`,
+    `${lead} ${c} Error Fix (2026)`,
+    `${lead} ${c} Fix (2026)`,
+    `${b} ${c} Error Fix (2026)`,
+    `${b} ${c} Fix (2026)`
+  ];
+  for (const cand of candidates) {
+    if (cand.length <= 60) return cand;
+  }
+  const suffix = ` ${c} Fix`;
+  const maxLead = Math.max(12, 60 - suffix.length);
+  const shortLead = clampTitle60(lead.slice(0, maxLead + 1));
+  return clampTitle60(`${shortLead}${suffix}`);
+}
+
+let cachedCatHubEntries = null;
+function mapEntryToCategorySlug(entry) {
+  const hay = `${entry.cat || ""} ${entry.group || ""} ${entry.brand || ""} ${entry.slug || ""}`.toLowerCase();
+  if (/(washing machine|washing-machine|washer|dryer)/.test(hay)) return "/category/washing-machine";
+  if (/(air conditioner|air-conditioner|\bac\b|split ac|window ac|cooler|air purifier|air-purifier|fan)/.test(hay)) return "/category/air-conditioner";
+  if (/(refrigerator|fridge|freezer)/.test(hay)) return "/category/refrigerator";
+  if (/(dishwasher)/.test(hay)) return "/category/dishwasher";
+  if (/(microwave|oven|induction|rice cooker|air fryer|air-fryer|toaster|kettle|coffee)/.test(hay)) return "/category/microwave";
+  if (/(geyser|water heater|water-heater|\bro\b|purifier)/.test(hay)) return "/category/geyser";
+  if (/(mixer|grinder|juicer|food processor|chimney|blender|iron|hair dryer|straightener|trimmer|shaver|toothbrush|massager|baby warmer|warmer)/.test(hay)) return "/category/mixer";
+  if (/(vacuum|roborock|roomba|irobot|dyson)/.test(hay)) return "/category/vacuum-cleaner";
+  if (/(treadmill|exercise cycle|fitness|smartwatch|smart ring|smart shoes|weighing scale)/.test(hay)) return "/category/treadmill";
+  if (/(casio|g-shock|watch)/.test(hay)) return "/category/casio-watch";
+  if (/(bp machine|bp monitor|glucometer|sugar machine|oximeter|nebulizer|thermometer|ecg|cpap|oxygen|hearing aid|medical)/.test(hay)) return "/category/medical-devices";
+  if (/(printer|laserjet|pixma|ecotank|deskjet|photocopier|scanner|fax|shredder|laminator|drum|projector|calculator|camera|dslr|mirrorless|gopro|lens|action cam)/.test(hay)) return "/category/printer";
+  if (/(smart tv|led tv|\btv\b|bravia|qled|oled|dth|set-top|xstream|xfinity|fire tv|streaming|soundbar|home theatre|speaker|headphone|earbud|audio|radio|dvd|dvr|cctv|doorbell|dashcam|amplifier|synthesizer|microphone)/.test(hay)) return "/category/tv";
+  if (/(car |car-|obd2|ev |ev-|scooter|inverter|ups|battery|charger|gps navigator|automotive)/.test(hay)) return "/category/car";
+  if (/(iphone|smartphone|android|fold phone|feature phone|mobile|sim |landline|tablet|ios|kindle|epabx|earbuds|power bank)/.test(hay)) return "/category/mobile";
+  if (/(laptop|macbook|macos|windows|chromebook|desktop|gaming pc|browser|office|router|modem|dns|nas|hdd|ssd|pen drive|memory card|ps5|xbox|nintendo|steam|valorant|free fire|roblox|vr headset|smart hub|smart plug|smart lock|smart bulb|smart switch|smart sensor|smart glass|echo|alexa|google home|monitor|driver|system & electronics|error-code-minus-11)/.test(hay)) return "/category/laptop";
+  return "/category/washing-machine";
+}
+
+function getEntriesByCategorySlug() {
+  if (cachedCatHubEntries) return cachedCatHubEntries;
+  const map = new Map();
+  const { catalog } = getCuratedIndexes();
+  const hiData = loadHighIntentData();
+  const seen = new Set();
+
+  const push = (e) => {
+    if (!e || !e.slug) return;
+    const slug = "/" + String(e.slug).replace(/^\/+/, "").replace(/\/+$/, "").toLowerCase();
+    if (seen.has(slug)) return;
+    seen.add(slug);
+    const catSlug = mapEntryToCategorySlug({ ...e, slug });
+    if (!map.has(catSlug)) map.set(catSlug, []);
+    map.get(catSlug).push({
+      slug,
+      brand: e.brand || "Device",
+      group: e.group || "",
+      code: e.code || "Error"
+    });
+  };
+
+  for (const g of Object.values(hiData.guides || {})) push(g);
+  for (const e of Object.values(catalog)) push(e);
+
+  for (const arr of map.values()) {
+    arr.sort((a, b) => a.slug.localeCompare(b.slug));
+  }
+  cachedCatHubEntries = map;
+  return map;
+}
+
+function getCategoryHubMeta(catSlug) {
+  const tc = loadTrustAndCategories();
+  const list = Array.isArray(tc.categories) ? tc.categories : [];
+  return list.find(c => c.slug === catSlug) || null;
+}
+
+function buildBreadcrumbListItem(items) {
+  return {
+    "@type": "BreadcrumbList",
+    itemListElement: items.map((it, idx) => ({
+      "@type": "ListItem",
+      position: idx + 1,
+      name: it.name,
+      item: it.url
+    }))
+  };
 }
 
 function clampDescription145to155(text) {
@@ -599,43 +761,45 @@ function applySeoShell(baseHtml, { lang, metaTitle, metaDescription, canonicalUr
   let out = stripHreflangLinks(baseHtml);
   const isNoindex = Boolean(robotsContent && /noindex/i.test(robotsContent));
   if (lang && lang !== "en") {
-    out = out.replace(/<html lang="[^"]*">/i, `<html lang="${escapeHtml(lang)}">`);
+    out = out.replace(/<html lang="[^"]*">/i, () => `<html lang="${escapeHtml(lang)}">`);
   }
-  out = out.replace(/<title>[\s\S]*?<\/title>/i, `<title>${escapeHtml(metaTitle)}</title>`);
-  out = out.replace(/<meta name="description" content="[^"]*"\s*\/?>/i, `<meta name="description" content="${escapeHtml(metaDescription)}" />`);
+  out = out.replace(/<title>[\s\S]*?<\/title>/i, () => `<title>${escapeHtml(metaTitle)}</title>`);
+  out = out.replace(/<meta name="description" content="[^"]*"\s*\/?>/i, () => `<meta name="description" content="${escapeHtml(metaDescription)}" />`);
   if (isNoindex) {
     out = out.replace(/<link\s+rel=["']canonical["'][^>]*\/?>/gi, "");
   } else {
-    out = out.replace(/<link rel="canonical" href="[^"]*"\s*\/?>/i, `<link rel="canonical" href="${escapeHtml(canonicalUrl)}" />`);
+    out = out.replace(/<link rel="canonical" href="[^"]*"\s*\/?>/i, () => `<link rel="canonical" href="${escapeHtml(canonicalUrl)}" />`);
   }
-  out = out.replace(/<meta property="og:title" content="[^"]*"\s*\/?>/i, `<meta property="og:title" content="${escapeHtml(metaTitle)}" />`);
-  out = out.replace(/<meta property="og:description" content="[^"]*"\s*\/?>/i, `<meta property="og:description" content="${escapeHtml(metaDescription)}" />`);
-  out = out.replace(/<meta property="og:url" content="[^"]*"\s*\/?>/i, `<meta property="og:url" content="${escapeHtml(canonicalUrl)}" />`);
-  out = out.replace(/<meta name="twitter:title" content="[^"]*"\s*\/?>/i, `<meta name="twitter:title" content="${escapeHtml(metaTitle)}" />`);
-  out = out.replace(/<meta name="twitter:description" content="[^"]*"\s*\/?>/i, `<meta name="twitter:description" content="${escapeHtml(metaDescription)}" />`);
+  out = out.replace(/<meta property="og:title" content="[^"]*"\s*\/?>/i, () => `<meta property="og:title" content="${escapeHtml(metaTitle)}" />`);
+  out = out.replace(/<meta property="og:description" content="[^"]*"\s*\/?>/i, () => `<meta property="og:description" content="${escapeHtml(metaDescription)}" />`);
+  out = out.replace(/<meta property="og:url" content="[^"]*"\s*\/?>/i, () => `<meta property="og:url" content="${escapeHtml(canonicalUrl)}" />`);
+  out = out.replace(/<meta name="twitter:title" content="[^"]*"\s*\/?>/i, () => `<meta name="twitter:title" content="${escapeHtml(metaTitle)}" />`);
+  out = out.replace(/<meta name="twitter:description" content="[^"]*"\s*\/?>/i, () => `<meta name="twitter:description" content="${escapeHtml(metaDescription)}" />`);
   if (robotsContent) {
     out = injectRobotsMeta(out, robotsContent);
   }
   const safeHreflang = isNoindex ? "" : (hreflangExtra || "");
   out = out.replace(/<script id="homeFaqSchema" type="application\/ld\+json">[\s\S]*?<\/script>/i, "");
+  out = out.replace(/<script id="websiteSchema" type="application\/ld\+json">[\s\S]*?<\/script>/i, "");
   if (schemaJson) {
-    out = out.replace("</head>", `${safeHreflang}<script id="dynamicFixSchema" type="application/ld+json">${schemaJson}</script></head>`);
+    const safeSchema = String(schemaJson).replace(/<\/script/gi, "<\\/script");
+    out = out.replace("</head>", () => `${safeHreflang}<script id="dynamicFixSchema" type="application/ld+json">${safeSchema}</script></head>`);
   } else if (safeHreflang) {
-    out = out.replace("</head>", `${safeHreflang}</head>`);
+    out = out.replace("</head>", () => `${safeHreflang}</head>`);
   }
 
-  out = out.replace(/<h1 id="i18nHeroTitle"([^>]*)>([\s\S]*?)<\/h1>/i, `<h2 id="i18nHeroTitle"$1>$2</h2>`);
+  out = out.replace(/<h1 id="i18nHeroTitle"([^>]*)>([\s\S]*?)<\/h1>/i, (_, attrs, inner) => `<h2 id="i18nHeroTitle"${attrs}>${inner}</h2>`);
   out = out.replace(
     /<div id="royalModalBackdrop" class="modal-backdrop"[^>]*>/i,
-    '<div id="royalModalBackdrop" class="modal-backdrop open" role="dialog" aria-modal="true" aria-labelledby="royalModalTitle" onclick="handleBackdropClick(event)">'
+    () => '<div id="royalModalBackdrop" class="modal-backdrop open" role="dialog" aria-modal="true" aria-labelledby="royalModalTitle" onclick="handleBackdropClick(event)">'
   );
   out = out.replace(
     '<h3 id="royalModalTitle">Details</h3>',
-    `<h3 id="royalModalTitle">${modalTitleHtml}</h3>`
+    () => `<h3 id="royalModalTitle">${modalTitleHtml}</h3>`
   );
   out = out.replace(
     '<div id="royalModalBody" class="royal-modal-body"></div>',
-    `<div id="royalModalBody" class="royal-modal-body">${fixBodyHtml}</div>`
+    () => `<div id="royalModalBody" class="royal-modal-body">${fixBodyHtml}</div>`
   );
 
   return out;
@@ -645,7 +809,7 @@ function renderCuratedGuideHtml(baseHtml, guide, robotsContent) {
   const brandShort = guide.slug === "/fix/error-code-minus-11" ? "Apple / Router" : guide.brand;
   const groupShort = guide.slug === "/fix/error-code-minus-11" ? "macOS & Wi-Fi" : guide.group;
   const codeShort = guide.slug === "/fix/foxsky-washing-machine-error-codes" ? "E1–UE" : (guide.slug === "/fix/error-code-minus-11" ? "-11" : guide.code);
-  const metaTitle = guide.metaTitle || buildFixTitle({ brand: brandShort, group: groupShort, code: codeShort });
+  const metaTitle = clampTitle60(guide.metaTitle || buildFixTitle({ brand: brandShort, group: groupShort, code: codeShort, model: guide.model, slug: guide.slug }));
   const metaDescription = guide.metaDescription || buildMetaDesc145to155({
     brand: brandShort,
     group: groupShort,
@@ -664,6 +828,12 @@ function renderCuratedGuideHtml(baseHtml, guide, robotsContent) {
     </div>`
     : "";
 
+  const guideCatSlug = mapEntryToCategorySlug({ ...guide, brand: brandShort, group: groupShort });
+  const guideCatMeta = getCategoryHubMeta(guideCatSlug);
+  const guideBreadcrumbs = [{ name: "Home", url: `${CANONICAL_ORIGIN}/` }];
+  if (guideCatMeta) guideBreadcrumbs.push({ name: guideCatMeta.name, url: `${CANONICAL_ORIGIN}${guideCatMeta.slug}` });
+  guideBreadcrumbs.push({ name: `${brandShort} ${codeShort}`, url: `${CANONICAL_ORIGIN}${guide.slug}` });
+
   const schemaJson = JSON.stringify({
     "@context": "https://schema.org",
     "@graph": [
@@ -681,7 +851,8 @@ function renderCuratedGuideHtml(baseHtml, guide, robotsContent) {
           name: f.q,
           acceptedAnswer: { "@type": "Answer", text: f.a }
         }))
-      }
+      },
+      buildBreadcrumbListItem(guideBreadcrumbs)
     ]
   });
 
@@ -771,7 +942,7 @@ function renderCuratedCatalogEntryHtml(baseHtml, entry, robotsContent) {
   const model = entry.model || `${brand} ${group} Series`;
   const code = entry.code || "Error";
   const meaning = entry.meaning || `${code} Diagnostic Fault`;
-  const metaTitle = entry.metaTitle || buildFixTitle({ brand, group, code });
+  const metaTitle = clampTitle60(entry.metaTitle || buildFixTitle({ brand, group, code, model, slug: entry.slug }));
   const metaDescription = entry.metaDescription || buildMetaDesc145to155({ brand, group, code, meaning });
 
   const causes = Array.isArray(entry.causes) && entry.causes.length
@@ -803,6 +974,12 @@ function renderCuratedCatalogEntryHtml(baseHtml, entry, robotsContent) {
   const stillNotFixed = entry.stillNotFixed || `Call a certified ${brand} service technician if error code ${code} immediately returns after completing all three steps or if breakers trip.`;
   const step3Check = entry.step3Check || `Run a 5-minute confirmation cycle under normal operating load and verify error code ${code} stays off the display.`;
 
+  const catSlug = mapEntryToCategorySlug(entry);
+  const catMeta = getCategoryHubMeta(catSlug);
+  const breadcrumbs = [{ name: "Home", url: `${CANONICAL_ORIGIN}/` }];
+  if (catMeta) breadcrumbs.push({ name: catMeta.name, url: `${CANONICAL_ORIGIN}${catMeta.slug}` });
+  breadcrumbs.push({ name: `${brand} ${code}`, url: canonicalUrl });
+
   const schemaJson = JSON.stringify({
     "@context": "https://schema.org",
     "@graph": [
@@ -820,7 +997,8 @@ function renderCuratedCatalogEntryHtml(baseHtml, entry, robotsContent) {
           name: f.q,
           acceptedAnswer: { "@type": "Answer", text: f.a }
         }))
-      }
+      },
+      buildBreadcrumbListItem(breadcrumbs)
     ]
   });
 
@@ -910,7 +1088,11 @@ function renderDanishHubHtml(baseHtml, hub, reqPath, robotsContent) {
           name: f.q,
           acceptedAnswer: { "@type": "Answer", text: f.a }
         }))
-      }
+      },
+      buildBreadcrumbListItem([
+        { name: "Home", url: `${CANONICAL_ORIGIN}/` },
+        { name: "Hvidevare Fejlkode", url: canonicalUrl }
+      ])
     ]
   });
 
@@ -1082,9 +1264,23 @@ function renderCategoryHubHtml(baseHtml, cat, allCats, robotsContent) {
           name: f.q,
           acceptedAnswer: { "@type": "Answer", text: f.a }
         }))
-      }
+      },
+      buildBreadcrumbListItem([
+        { name: "Home", url: `${CANONICAL_ORIGIN}/` },
+        { name: cat.name, url: canonicalUrl }
+      ])
     ]
   });
+
+  const allCatEntries = getEntriesByCategorySlug().get(cat.slug) || [];
+  const dirHtml = allCatEntries.length
+    ? `<details open class="fix-content-card" style="margin-top:16px;">
+      <summary class="fix-section-h2" style="cursor:pointer; user-select:none;">All Verified ${escapeHtml(cat.name)} Error Code Guides (${allCatEntries.length})</summary>
+      <ul class="internal-link-list" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(230px, 1fr)); gap:6px; margin-top:12px;">
+        ${allCatEntries.map(e => `<li><a href="${escapeHtml(e.slug)}" class="internal-fix-link" style="padding:6px 10px; font-size:0.82rem;"><span>${escapeHtml(e.brand)}${e.group ? " " + escapeHtml(e.group) : ""}</span><span translate="no" class="il-code notranslate">${escapeHtml(e.code)}</span></a></li>`).join("")}
+      </ul>
+    </details>`
+    : "";
 
   const modalTitleHtml = `${escapeHtml(cat.icon || "")} ${escapeHtml(cat.name)} Error Codes Hub`;
   const fixBodyHtml = `<main style="max-width:1000px; margin:0 auto;">
@@ -1094,7 +1290,7 @@ function renderCategoryHubHtml(baseHtml, cat, allCats, robotsContent) {
     <h1 class="fix-h1">${escapeHtml(cat.h1)}</h1>
     <div class="fix-last-updated-bar">
       <span><strong>Category Hub:</strong> ${escapeHtml(cat.productKey)}</span>
-      <span><span class="badge-verified">Brand &amp; Model Verified</span></span>
+      <span><span class="badge-verified">Brand &amp; Model Verified · ${allCatEntries.length} Guides</span></span>
     </div>
     <p class="fix-intro-para">${escapeHtml(cat.intro)}</p>
     <div class="fix-content-card">
@@ -1109,6 +1305,7 @@ function renderCategoryHubHtml(baseHtml, cat, allCats, robotsContent) {
         ${(cat.fixes || []).map(f => `<li><a href="${escapeHtml(f.slug)}" class="internal-fix-link" onclick="event.preventDefault(); navigateToFix('${escapeHtml(f.slug)}')"><span><strong>${escapeHtml(f.brand)}</strong> <span translate="no" class="notranslate">${escapeHtml(f.model)}</span> — ${escapeHtml(f.meaning)}</span><span translate="no" class="il-code notranslate">${escapeHtml(f.code)}</span></a></li>`).join("")}
       </ul>
     </div>
+    ${dirHtml}
     ${buildSafetyDisclaimerHtml()}
     <div class="fix-content-card" style="margin-top:16px;">
       <h2 class="fix-section-h2">All Device &amp; Appliance Category Hubs</h2>
@@ -1206,7 +1403,7 @@ function loadB2BPlatformErrors(platformId) {
 function renderB2BDirectoryHtml(baseHtml, robotsContent) {
   const platforms = loadB2BPlatforms();
   const canonicalUrl = `${CANONICAL_ORIGIN}/b2b-software`;
-  const metaTitle = "B2B & SaaS Error Code Directory — Accounting, E-Commerce, CRM & Cloud | errorcodefix.org";
+  const metaTitle = "B2B & SaaS Error Codes Directory (2026) | ErrorCodeFix";
   const metaDescription = "Troubleshoot enterprise SaaS & developer error codes across QuickBooks, Shopify, WooCommerce, Stripe, Zapier, Excel, and AWS. Zero-downtime fixes.";
 
   const activePlatforms = platforms.filter(p => p.active);
@@ -1384,7 +1581,17 @@ function renderB2BDirectoryHtml(baseHtml, robotsContent) {
 
 function renderB2BPlatformHubHtml(baseHtml, platform, errors, robotsContent) {
   const canonicalUrl = `${CANONICAL_ORIGIN}/b2b/${platform.id}`;
-  const metaTitle = `${platform.name} Error Codes & Troubleshooting Hub (2026) | errorcodefix.org`;
+  const metaTitle = (() => {
+    const candidates = [
+      `${platform.name} Error Codes & Fixes (2026) | ErrorCodeFix`,
+      `${platform.name} Error Codes & Fixes (2026)`,
+      `${platform.name} Error Codes (2026)`
+    ];
+    for (const c of candidates) {
+      if (c.length <= 60) return c;
+    }
+    return clampTitle60(`${platform.name} Error Fixes`);
+  })();
   const metaDescription = `Troubleshoot ${platform.name} error codes. Verified developer and IT admin fix guides, root causes, severity ratings, and recovery steps safely.`;
 
   const critCount = errors.filter(e => e.severity === "Critical").length;
@@ -1567,7 +1774,32 @@ function renderB2BPlatformHubHtml(baseHtml, platform, errors, robotsContent) {
 
 function renderB2BErrorDetailHtml(baseHtml, platform, errorEntry, allPlatformErrors, robotsContent) {
   const canonicalUrl = `${CANONICAL_ORIGIN}/b2b/${platform.id}/${errorEntry.slug}`;
-  const metaTitle = `${platform.name} ${errorEntry.errorCode}: ${errorEntry.title} — Fix Guide | errorcodefix.org`;
+  const metaTitle = (() => {
+    const code = String(errorEntry.errorCode || "").trim();
+    const t = String(errorEntry.title || "").trim();
+    const rawName = String(platform.name || "").trim();
+    const pName = rawName === "Amazon Web Services (AWS)" ? "AWS" : rawName;
+    const candidates = [
+      `${pName} ${code}: ${t} — Fix Guide`,
+      `${pName} ${code}: ${t} Fix`,
+      `${pName} ${code}: ${t}`,
+      `${pName} ${code} Error Fix (2026)`
+    ];
+    for (const c of candidates) {
+      if (c.length <= 60) return c;
+    }
+    const prefix = `${pName} ${code}: `;
+    const suffix = " Fix";
+    const room = 60 - prefix.length - suffix.length;
+    if (room >= 8) {
+      const trimmed = t.slice(0, room);
+      const sp = trimmed.lastIndexOf(" ");
+      const part = (sp >= 8 ? trimmed.slice(0, sp) : trimmed).replace(/[\s,;:–—|\-]+$/, "");
+      const out = `${prefix}${part}${suffix}`;
+      if (out.length <= 60) return out;
+    }
+    return clampTitle60(`${pName} ${code} Fix`);
+  })();
   const metaDescription = buildMetaDesc145to155({
     brand: platform.name,
     group: "Software",
@@ -1766,15 +1998,42 @@ export function renderFixHtml(baseHtml, reqPath, opts = {}) {
   if (normPath === "/hi") {
     let out = stripHreflangLinks(baseHtml);
     const isNoindex = Boolean(robotsContent && /noindex/i.test(robotsContent));
-    out = out.replace(/<html lang="[^"]*">/i, `<html lang="hi">`);
-    out = out.replace(/<title>[\s\S]*?<\/title>/i, `<title>किसी भी उपकरण और डिवाइस का एरर कोड 3 आसान चरणों में ठीक करें (2026) | errorcodefix.org</title>`);
+    const hiTitle = "ErrorCodeFix हिन्दी (2026): एरर कोड ठीक करने की गाइड";
+    const hiDesc = "वाशिंग मशीन, एसी, फ्रिज, प्रिंटर, राउटर और सॉफ्टवेयर के एरर कोड 3 आसान चरणों में ठीक करें। 2026 की सत्यापित रीसेट और ट्रबलशूटिंग गाइड।";
+    const hiUrl = `${CANONICAL_ORIGIN}/hi`;
+    const hiSchema = JSON.stringify({
+      "@context": "https://schema.org",
+      "@graph": [
+        {
+          "@type": "WebPage",
+          name: hiTitle,
+          description: hiDesc,
+          url: hiUrl,
+          inLanguage: "hi"
+        },
+        buildBreadcrumbListItem([
+          { name: "Home", url: `${CANONICAL_ORIGIN}/` },
+          { name: "हिन्दी", url: hiUrl }
+        ])
+      ]
+    }).replace(/<\/script/gi, "<\\/script");
+    out = out.replace(/<html lang="[^"]*">/i, () => `<html lang="hi">`);
+    out = out.replace(/<title>[\s\S]*?<\/title>/i, () => `<title>${escapeHtml(hiTitle)}</title>`);
+    out = out.replace(/<meta name="description" content="[^"]*"\s*\/?>/i, () => `<meta name="description" content="${escapeHtml(hiDesc)}" />`);
+    out = out.replace(/<meta property="og:title" content="[^"]*"\s*\/?>/i, () => `<meta property="og:title" content="${escapeHtml(hiTitle)}" />`);
+    out = out.replace(/<meta property="og:description" content="[^"]*"\s*\/?>/i, () => `<meta property="og:description" content="${escapeHtml(hiDesc)}" />`);
+    out = out.replace(/<meta property="og:url" content="[^"]*"\s*\/?>/i, () => `<meta property="og:url" content="${escapeHtml(hiUrl)}" />`);
+    out = out.replace(/<meta name="twitter:title" content="[^"]*"\s*\/?>/i, () => `<meta name="twitter:title" content="${escapeHtml(hiTitle)}" />`);
+    out = out.replace(/<meta name="twitter:description" content="[^"]*"\s*\/?>/i, () => `<meta name="twitter:description" content="${escapeHtml(hiDesc)}" />`);
+    out = out.replace(/<script id="homeFaqSchema" type="application\/ld\+json">[\s\S]*?<\/script>/i, "");
+    out = out.replace(/<script id="websiteSchema" type="application\/ld\+json">[\s\S]*?<\/script>/i, "");
     if (isNoindex) {
       out = out.replace(/<link\s+rel=["']canonical["'][^>]*\/?>/gi, "");
+      out = out.replace("</head>", () => `<script id="dynamicFixSchema" type="application/ld+json">${hiSchema}</script></head>`);
     } else {
-      out = out.replace(/<link rel="canonical" href="[^"]*"\s*\/?>/i, `<link rel="canonical" href="${CANONICAL_ORIGIN}/hi" />`);
-      out = out.replace("</head>", `<link rel="alternate" hreflang="x-default" href="${CANONICAL_ORIGIN}/" /><link rel="alternate" hreflang="en" href="${CANONICAL_ORIGIN}/" /><link rel="alternate" hreflang="hi" href="${CANONICAL_ORIGIN}/hi" /></head>`);
+      out = out.replace(/<link rel="canonical" href="[^"]*"\s*\/?>/i, () => `<link rel="canonical" href="${escapeHtml(hiUrl)}" />`);
+      out = out.replace("</head>", () => `<link rel="alternate" hreflang="x-default" href="${CANONICAL_ORIGIN}/" /><link rel="alternate" hreflang="en" href="${CANONICAL_ORIGIN}/" /><link rel="alternate" hreflang="hi" href="${escapeHtml(hiUrl)}" /><script id="dynamicFixSchema" type="application/ld+json">${hiSchema}</script></head>`);
     }
-    out = out.replace(/<meta property="og:url" content="[^"]*"\s*\/?>/i, `<meta property="og:url" content="${CANONICAL_ORIGIN}/hi" />`);
     if (robotsContent) out = injectRobotsMeta(out, robotsContent);
     return out;
   }
