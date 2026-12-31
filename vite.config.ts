@@ -40,23 +40,30 @@ export default defineConfig(() => {
               const targetFile = path.join(rootDir, relPath);
               if (fs.existsSync(targetFile) && fs.statSync(targetFile).isFile()) {
                 const ext = path.extname(targetFile).toLowerCase();
-                const contentType =
-                  ext === '.js'
-                    ? 'application/javascript; charset=utf-8'
-                    : ext === '.css'
-                      ? 'text/css; charset=utf-8'
-                      : 'application/octet-stream';
+                const mimeMap: Record<string, string> = {
+                  '.js': 'application/javascript; charset=utf-8',
+                  '.css': 'text/css; charset=utf-8',
+                  '.jpg': 'image/jpeg',
+                  '.jpeg': 'image/jpeg',
+                  '.png': 'image/png',
+                  '.webp': 'image/webp',
+                  '.svg': 'image/svg+xml',
+                  '.ico': 'image/x-icon',
+                };
+                const contentType = mimeMap[ext] || 'application/octet-stream';
+                const isCompressible = ext === '.js' || ext === '.css' || ext === '.svg';
                 res.statusCode = 200;
                 res.setHeader('Content-Type', contentType);
-                res.setHeader('Cache-Control', 'public, max-age=604800, s-maxage=604800, immutable');
-                res.setHeader('Vary', 'Accept-Encoding');
+                res.setHeader('Cache-Control', isCompressible ? 'public, max-age=604800, s-maxage=604800, immutable' : 'public, max-age=604800, s-maxage=604800');
                 const gzFile = targetFile + '.gz';
-                if (supportsGzip && fs.existsSync(gzFile)) {
+                if (isCompressible && supportsGzip && fs.existsSync(gzFile)) {
+                  res.setHeader('Vary', 'Accept-Encoding');
                   res.setHeader('Content-Encoding', 'gzip');
                   fs.createReadStream(gzFile).pipe(res);
                   return;
                 }
-                if (supportsGzip) {
+                if (isCompressible && supportsGzip) {
+                  res.setHeader('Vary', 'Accept-Encoding');
                   res.setHeader('Content-Encoding', 'gzip');
                   fs.createReadStream(targetFile).pipe(zlib.createGzip()).pipe(res);
                   return;

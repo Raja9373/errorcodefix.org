@@ -26,7 +26,8 @@ const metrics = {
   totalSitemapUrls: locs.length,
   uniqueSitemapUrls: uniqueLocs.length,
   sitemapIdentical: smPublic === null ? null : smRoot === smPublic,
-  ogImageFileExists: fs.existsSync(path.join(ROOT, "assets", "og-image.jpg")) && fs.existsSync(path.join(ROOT, "public", "assets", "og-image.jpg")),
+  ogImageFileExists: fs.existsSync(path.join(ROOT, "assets", "og-share.jpg")) && fs.existsSync(path.join(ROOT, "public", "assets", "og-share.jpg")),
+  ogImageUnder300KB: fs.existsSync(path.join(ROOT, "assets", "og-share.jpg")) && fs.statSync(path.join(ROOT, "assets", "og-share.jpg")).size <= 300 * 1024,
   non200: 0,
   titleOver60: 0,
   titleMissing: 0,
@@ -118,11 +119,13 @@ for (const url of uniqueLocs) {
     if (samples.canonMismatch.length < 10) samples.canonMismatch.push({ p, got: cm ? cm[1] : null, expectedCanon });
   }
 
-  // Social images
-  if (!/<meta property="og:image" content="https:\/\/www\.errorcodefix\.org\/assets\/og-image\.jpg"/i.test(html)) {
+  // Social images (WhatsApp/Facebook/Threads/X)
+  if (!/<meta property="og:image" content="https:\/\/www\.errorcodefix\.org\/assets\/og-share\.jpg"/i.test(html) ||
+      !/<meta property="og:image:secure_url" content="https:\/\/www\.errorcodefix\.org\/assets\/og-share\.jpg"/i.test(html) ||
+      !/<meta property="og:image:type" content="image\/jpeg"/i.test(html)) {
     metrics.missingOgImage++;
   }
-  if (!/<meta name="twitter:image" content="https:\/\/www\.errorcodefix\.org\/assets\/og-image\.jpg"/i.test(html)) {
+  if (!/<meta name="twitter:image" content="https:\/\/www\.errorcodefix\.org\/assets\/og-share\.jpg"/i.test(html)) {
     metrics.missingTwitterImage++;
   }
 
@@ -271,7 +274,8 @@ const criticalFail =
   !metrics.queryNoindexOk ||
   !metrics.dead404Ok ||
   metrics.sitemapIdentical === false ||
-  !metrics.ogImageFileExists;
+  !metrics.ogImageFileExists ||
+  !metrics.ogImageUnder300KB;
 
 if (criticalFail) {
   process.exitCode = 1;
